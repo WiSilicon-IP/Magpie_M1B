@@ -2,6 +2,11 @@
 # SPDX-License-Identifier: LicenseRef-WiSilicon-Proprietary
 set -euo pipefail
 fetch_opts=()
+case ${BUS_ERR_EN:-0} in
+    0) ;;
+    1) fetch_opts+=(+define+M1B_BUS_ERR) ;;
+    *) echo "BUS_ERR_EN must be 0 or 1" >&2; exit 2 ;;
+esac
 if [[ ${ISSUE_WIDTH:-1} == 2 ]]; then
     export FETCH64=1
     fetch_opts+=(+define+M1B_DUAL)
@@ -30,7 +35,7 @@ for tag in o2 ibex; do
     ticks=$(awk '/Total ticks/{print $NF}' "$log")
     [[ "$ticks" =~ ^[1-9][0-9]*$ ]]
     limit=1299499; [[ $tag == ibex ]] && limit=1192339
-    echo "$tag ticks=$ticks CRC=0x9f95 baseline=$limit"
+    echo "$tag bus_error=${BUS_ERR_EN:-0} ticks=$ticks CRC=0x9f95 baseline=$limit"
     if [[ ${FETCH64:-0} == 1 ]]; then
         grep -a SUPPLY "$log"
         grep -a ISSUE "$log"

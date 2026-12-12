@@ -53,7 +53,7 @@ bash dv/perf/compare_fetch.sh
 | 64-bit 單發射 | 3.096 | 3.364 |
 | 64-bit 雙發射 | 3.838 | 4.180 |
 
-以上是四次迭代、同步單週期記憶體的核心模擬估算。從根目錄執行下列命令可驗證雙提交並比較三種模式。
+以上是四次迭代、同步單週期記憶體、關閉匯流排錯誤回報的核心模擬估算。啟用與 SoC 相同的精確匯流排錯誤回報後，雙發射兩組得分為 3.817 和 4.156。從根目錄執行下列命令可驗證雙提交並比較三種模式。
 
 ```bash
 source flow/lib/env.sh
@@ -61,6 +61,7 @@ bash dv/cpu/unit/dual/run.sh
 ISSUE_WIDTH=2 bash dv/cpu/unit/ifetch/run.sh
 ISSUE_WIDTH=2 make -C dv/cpu/regress WORK="$PWD/build/p2b/reg" all
 ISSUE_WIDTH=2 bash dv/perf/compare_fetch.sh
+BUS_ERR_EN=1 ISSUE_WIDTH=2 bash dv/perf/compare_fetch.sh
 SOC_WORK="$PWD/build/p2b/native" SOC_VCS_EXTRA="+define+M1B_FETCH64 +define+M1B_DUAL" bash dv/soc/run_soc_tests.sh
 SOC_WORK="$PWD/build/p2b/split" SOC_VCS_EXTRA="+define+M1B_FETCH64 +define+M1B_DUAL +define+M1B_SPLIT" bash dv/soc/run_soc_tests.sh
 bash dv/formal/cpu/run.sh dual dual_reach

@@ -61,13 +61,18 @@ module tb_m1b_cm;
     initial begin repeat (5) @(negedge clk); rst_n = 1; end   // away from the active edge (no race with port sampling)
 
     wire c_valid, t_valid, t_stop, core_wfi; wire [31:0] c_pc, c_insn, c_wdata, t_pc, t_cause; wire [4:0] c_rd;
-    core #(.ISSUE_WIDTH(ISSUE), .FETCH64(WIDE)) dut (
+`ifdef M1B_BUS_ERR
+    localparam PRECISE = 1;
+`else
+    localparam PRECISE = 0;
+`endif
+    core #(.ISSUE_WIDTH(ISSUE), .FETCH64(WIDE), .BUS_ERR_EN(PRECISE)) dut (
         .clk(clk), .resetn(rst_n),
         .i_req(i_req), .i_addr(i_addr), .i_gnt(i_gnt), .i_rvalid(i_rvalid), .i_rdata(i_rdata), .i_err('0),
         .d_req(d_req), .d_we(d_we), .d_be(d_be), .d_addr(d_addr), .d_wdata(d_wdata),
         .d_gnt(d_gnt), .d_rvalid(d_rvalid), .d_rdata(d_rdata),
         .irq_external_pulse(1'b0), .mtip(1'b0), .msip(1'b0), .meip(1'b0),
-        // tie-offs for feature builds (CM_VCS_EXTRA core parameters): no bus errors, NMI or debug requests
+        // Fault-free memory for both error-handling policies.
         .d_err(1'b0), .nmi_i(1'b0), .reset_pc(32'h0),
         .dm_halt_req(1'b0), .dm_resume_req(1'b0), .dm_acc_en(1'b0), .dm_acc_write(1'b0),
         .dm_acc_regno(16'h0), .dm_acc_wdata(32'h0),

@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 work="$PWD/build/p2/compare"
+if [[ ${BUS_ERR_EN:-0} == 1 ]]; then work+="-precise"; fi
 modes=(0 1)
 if [[ ${ISSUE_WIDTH:-1} == 2 ]]; then modes+=(dual); fi
 for mode in "${modes[@]}"; do
