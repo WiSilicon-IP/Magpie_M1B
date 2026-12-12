@@ -1,0 +1,553 @@
+{
+  "name": "xip_qspi",
+  "desc": "QSPI NOR flash controller with execute-in-place (memory-mapped AXI4 read port) and direct command mode",
+  "width": 32,
+  "registers": [
+    {
+      "name": "CTRL",
+      "offset": "0x00",
+      "reset": "0x1",
+      "swmod": true,
+      "desc": "Control. Writes are applied when the XIP engine is idle (see STATUS.PEND). Write-protected while cfg_lock_i=1 (HSR-XIP-04).",
+      "fields": [
+        {
+          "name": "XIP_EN",
+          "lsb": 0,
+          "width": 1,
+          "access": "RW",
+          "reset": "0x1",
+          "desc": "1 = memory-mapped reads go to the flash; 0 = they get an immediate error response"
+        },
+        {
+          "name": "FETCH_ERR",
+          "lsb": 1,
+          "width": 1,
+          "access": "RW",
+          "desc": "Instruction fetch (ARPROT[2]=1) that cannot be served: 0 = OKAY with the fixed illegal-instruction word, 1 = SLVERR"
+        },
+        {
+          "name": "CRC_EN",
+          "lsb": 2,
+          "width": 1,
+          "access": "RW",
+          "desc": "Line integrity check (needs LINE_CRC=1; ignored otherwise): the window maps to 36-byte flash records (32 B data + CRC-32C over {line index, data}); a line that fails twice is answered with SLVERR"
+        }
+      ],
+      "wprot": true
+    },
+    {
+      "name": "STATUS",
+      "offset": "0x04",
+      "access": "RO",
+      "reset": "0x80",
+      "desc": "Status",
+      "fields": [
+        {
+          "name": "DMODE",
+          "lsb": 0,
+          "width": 1,
+          "desc": "Direct command mode active (XIP suspended)"
+        },
+        {
+          "name": "BUSY",
+          "lsb": 1,
+          "width": 1,
+          "desc": "Chip select asserted (transfer in progress or held open)"
+        },
+        {
+          "name": "PE",
+          "lsb": 2,
+          "width": 1,
+          "desc": "Flash is in continuous-read (performance enhance) mode"
+        },
+        {
+          "name": "HOLD",
+          "lsb": 3,
+          "width": 1,
+          "desc": "XIP read stream held open (CS low, SCK paused)"
+        },
+        {
+          "name": "DBUSY",
+          "lsb": 4,
+          "width": 1,
+          "desc": "Direct transfer in progress"
+        },
+        {
+          "name": "PEND",
+          "lsb": 5,
+          "width": 1,
+          "desc": "CTRL/CLK/XCFG/XOFS write waiting to be applied"
+        },
+        {
+          "name": "DREQ",
+          "lsb": 6,
+          "width": 1,
+          "desc": "Direct mode requested, waiting for the XIP engine to drain"
+        },
+        {
+          "name": "PEUNK",
+          "lsb": 7,
+          "width": 1,
+          "reset": "0x1",
+          "desc": "Continuous-read state of the flash unknown (after reset); a blind exit sequence is sent before the first transfer"
+        },
+        {
+          "name": "CRC",
+          "lsb": 8,
+          "width": 1,
+          "desc": "Line integrity check active (LINE_CRC=1 and CTRL.CRC_EN applied)"
+        }
+      ]
+    },
+    {
+      "name": "CLK",
+      "offset": "0x08",
+      "reset": "0x3004",
+      "swmod": true,
+      "desc": "SCK and sampling timing. f_SCK = f_clk / (2*(DIV+1)). Write-protected while cfg_lock_i=1 (HSR-XIP-04).",
+      "fields": [
+        {
+          "name": "DIV",
+          "lsb": 0,
+          "width": 8,
+          "access": "RW",
+          "reset": "0x4",
+          "desc": "SCK half period minus one, in clk cycles (reset 4: 50 MHz at a 500 MHz clk, inside every flash's plain READ limit)"
+        },
+        {
+          "name": "RXDLY",
+          "lsb": 8,
+          "width": 2,
+          "access": "RW",
+          "desc": "Input sampling point: clk cycles after the SCK rising edge (0 = on the rising edge). Must be <= DIV+1"
+        },
+        {
+          "name": "CSH",
+          "lsb": 12,
+          "width": 4,
+          "access": "RW",
+          "reset": "0x3",
+          "desc": "CS high time and CS-to-first-SCK setup, minus one, in clk cycles"
+        }
+      ],
+      "wprot": true
+    },
+    {
+      "name": "XCFG",
+      "offset": "0x0C",
+      "reset": "0xA5004003",
+      "swmod": true,
+      "desc": "XIP read command format. Reset = READ (03h), 1-1-1, 4-byte address. Write-protected while cfg_lock_i=1 (HSR-XIP-04).",
+      "fields": [
+        {
+          "name": "CMD",
+          "lsb": 0,
+          "width": 8,
+          "access": "RW",
+          "reset": "0x03",
+          "desc": "Read command opcode"
+        },
+        {
+          "name": "CLANES",
+          "lsb": 8,
+          "width": 2,
+          "access": "RW",
+          "desc": "Command lanes",
+          "enum": [
+            {
+              "name": "X1",
+              "value": 0
+            },
+            {
+              "name": "X2",
+              "value": 1
+            },
+            {
+              "name": "X4",
+              "value": 2
+            }
+          ]
+        },
+        {
+          "name": "ALANES",
+          "lsb": 10,
+          "width": 2,
+          "access": "RW",
+          "desc": "Address and mode-byte lanes (same encoding)"
+        },
+        {
+          "name": "DLANES",
+          "lsb": 12,
+          "width": 2,
+          "access": "RW",
+          "desc": "Data lanes (same encoding)"
+        },
+        {
+          "name": "ADDR4",
+          "lsb": 14,
+          "width": 1,
+          "access": "RW",
+          "reset": "0x1",
+          "desc": "1 = 4-byte address, 0 = 3-byte address"
+        },
+        {
+          "name": "MODE_EN",
+          "lsb": 15,
+          "width": 1,
+          "access": "RW",
+          "desc": "Send the MODE byte after the address"
+        },
+        {
+          "name": "DUMMY",
+          "lsb": 16,
+          "width": 5,
+          "access": "RW",
+          "desc": "Dummy clocks after the mode byte (the flash's dummy count minus the mode clocks)"
+        },
+        {
+          "name": "CONT",
+          "lsb": 21,
+          "width": 1,
+          "access": "RW",
+          "desc": "The MODE byte puts the flash into continuous-read mode: later transfers skip the command byte"
+        },
+        {
+          "name": "MODE",
+          "lsb": 24,
+          "width": 8,
+          "access": "RW",
+          "reset": "0xA5",
+          "desc": "Mode byte (Macronix performance enhance: A5h enters, FFh exits)"
+        }
+      ],
+      "wprot": true
+    },
+    {
+      "name": "XOFS",
+      "offset": "0x10",
+      "reset": "0x0",
+      "swmod": true,
+      "desc": "Flash byte address of XIP window offset 0 (4 KB aligned) Write-protected while cfg_lock_i=1 (HSR-XIP-04).",
+      "fields": [
+        {
+          "name": "OFS",
+          "lsb": 12,
+          "width": 20,
+          "access": "RW"
+        }
+      ],
+      "wprot": true
+    },
+    {
+      "name": "HOLD",
+      "offset": "0x14",
+      "reset": "0xFF",
+      "access": "RW",
+      "desc": "Idle clk cycles a read stream stays open waiting for the next sequential address. 0 = close at once, 0xFFFF = never close Write-protected while cfg_lock_i=1 (HSR-XIP-04).",
+      "fields": [
+        {
+          "name": "MAX",
+          "lsb": 0,
+          "width": 16
+        }
+      ],
+      "wprot": true
+    },
+    {
+      "name": "DCTRL",
+      "offset": "0x18",
+      "reset": "0x0",
+      "swmod": true,
+      "rwtest": false,
+      "desc": "Direct command mode request Write-protected while cfg_lock_i=1 (HSR-XIP-04).",
+      "fields": [
+        {
+          "name": "REQ",
+          "lsb": 0,
+          "width": 1,
+          "access": "RW",
+          "hwwe": true,
+          "desc": "1 = enter direct mode (STATUS.DMODE=1 when entered); 0 = leave. Cleared by hardware on time-out"
+        }
+      ],
+      "wprot": true
+    },
+    {
+      "name": "DCMD",
+      "offset": "0x1C",
+      "reset": "0x0",
+      "swmod": true,
+      "rwtest": false,
+      "desc": "Direct transfer. A write starts one transfer when STATUS.DMODE=1 and STATUS.DBUSY=0 (ignored otherwise) Write-protected while cfg_lock_i=1 (HSR-XIP-04).",
+      "fields": [
+        {
+          "name": "TYPE",
+          "lsb": 0,
+          "width": 2,
+          "access": "WO",
+          "desc": "Transfer type",
+          "enum": [
+            {
+              "name": "TX",
+              "value": 0
+            },
+            {
+              "name": "RX",
+              "value": 1
+            },
+            {
+              "name": "DUMMY",
+              "value": 2
+            }
+          ]
+        },
+        {
+          "name": "LANES",
+          "lsb": 2,
+          "width": 2,
+          "access": "WO",
+          "desc": "Lanes (0 = x1, 1 = x2, 2 = x4)"
+        },
+        {
+          "name": "NBYTES",
+          "lsb": 4,
+          "width": 2,
+          "access": "WO",
+          "desc": "Bytes minus one (TX/RX, 1-4 bytes, byte 0 = DDATA[7:0] first)"
+        },
+        {
+          "name": "KEEP",
+          "lsb": 6,
+          "width": 1,
+          "access": "WO",
+          "desc": "Keep CS asserted after this transfer"
+        },
+        {
+          "name": "NCLK",
+          "lsb": 8,
+          "width": 5,
+          "access": "WO",
+          "desc": "Clocks for TYPE=DUMMY (0 = 32)"
+        }
+      ],
+      "wprot": true
+    },
+    {
+      "name": "DDATA",
+      "offset": "0x20",
+      "reset": "0x0",
+      "access": "RW",
+      "desc": "Direct transfer data: TX bytes before the transfer, RX bytes after it",
+      "fields": [
+        {
+          "name": "DATA",
+          "lsb": 0,
+          "width": 32,
+          "hwwe": true
+        }
+      ]
+    },
+    {
+      "name": "DTO",
+      "offset": "0x24",
+      "reset": "0x0",
+      "access": "RW",
+      "desc": "Direct mode time-out: leave direct mode after TIMEOUT*1024 clk cycles without an access to DCTRL/DCMD/DDATA. 0 = off Write-protected while cfg_lock_i=1 (HSR-XIP-04).",
+      "fields": [
+        {
+          "name": "TIMEOUT",
+          "lsb": 0,
+          "width": 16
+        }
+      ],
+      "wprot": true
+    },
+    {
+      "name": "INT_EN",
+      "offset": "0x28",
+      "reset": "0x0",
+      "access": "RW",
+      "desc": "Interrupt enable",
+      "fields": [
+        {
+          "name": "DDONE",
+          "lsb": 0,
+          "width": 1
+        },
+        {
+          "name": "DTO",
+          "lsb": 1,
+          "width": 1
+        },
+        {
+          "name": "DERR",
+          "lsb": 2,
+          "width": 1
+        },
+        {
+          "name": "DENTER",
+          "lsb": 3,
+          "width": 1
+        },
+        {
+          "name": "CRCERR",
+          "lsb": 4,
+          "width": 1
+        }
+      ]
+    },
+    {
+      "name": "INT_STAT",
+      "offset": "0x2C",
+      "reset": "0x0",
+      "access": "W1C",
+      "desc": "Interrupt status (write 1 to clear); irq_o = |(INT_STAT & INT_EN)",
+      "fields": [
+        {
+          "name": "DDONE",
+          "lsb": 0,
+          "width": 1,
+          "desc": "Direct transfer finished"
+        },
+        {
+          "name": "DTO",
+          "lsb": 1,
+          "width": 1,
+          "desc": "Direct mode left by time-out"
+        },
+        {
+          "name": "DERR",
+          "lsb": 2,
+          "width": 1,
+          "desc": "Memory-mapped read answered with an error / illegal word (direct mode or XIP disabled)"
+        },
+        {
+          "name": "DENTER",
+          "lsb": 3,
+          "width": 1,
+          "desc": "Direct mode entered"
+        },
+        {
+          "name": "CRCERR",
+          "lsb": 4,
+          "width": 1,
+          "desc": "A line failed its CRC check twice (answered with SLVERR)"
+        }
+      ]
+    },
+    {
+      "name": "CNT_CMD",
+      "offset": "0x30",
+      "access": "RO",
+      "reset": "0x0",
+      "desc": "XIP transfers started with a command byte",
+      "fields": [
+        {
+          "name": "N",
+          "lsb": 0,
+          "width": 32
+        }
+      ]
+    },
+    {
+      "name": "CNT_PE",
+      "offset": "0x34",
+      "access": "RO",
+      "reset": "0x0",
+      "desc": "XIP transfers started without a command byte (continuous-read mode)",
+      "fields": [
+        {
+          "name": "N",
+          "lsb": 0,
+          "width": 32
+        }
+      ]
+    },
+    {
+      "name": "CNT_SEQ",
+      "offset": "0x38",
+      "access": "RO",
+      "reset": "0x0",
+      "desc": "Bursts whose first word continued the open read stream (no new command or address)",
+      "fields": [
+        {
+          "name": "N",
+          "lsb": 0,
+          "width": 32
+        }
+      ]
+    },
+    {
+      "name": "CNT_CLR",
+      "offset": "0x3C",
+      "reset": "0x0",
+      "rwtest": false,
+      "desc": "Counter clear",
+      "fields": [
+        {
+          "name": "CLR",
+          "lsb": 0,
+          "width": 1,
+          "access": "W1P"
+        }
+      ]
+    },
+    {
+      "name": "CNT_CRCERR",
+      "offset": "0x40",
+      "access": "RO",
+      "reset": "0x0",
+      "desc": "Lines that failed the CRC check twice",
+      "fields": [
+        {
+          "name": "N",
+          "lsb": 0,
+          "width": 32
+        }
+      ]
+    },
+    {
+      "name": "CNT_CRCRETRY",
+      "offset": "0x44",
+      "access": "RO",
+      "reset": "0x0",
+      "desc": "Lines that failed once and passed on the re-read (transient errors)",
+      "fields": [
+        {
+          "name": "N",
+          "lsb": 0,
+          "width": 32
+        }
+      ]
+    },
+    {
+      "name": "CRC_EADDR",
+      "offset": "0x48",
+      "access": "RO",
+      "reset": "0x0",
+      "desc": "Window offset of the last line that failed the CRC check twice",
+      "fields": [
+        {
+          "name": "ADDR",
+          "lsb": 0,
+          "width": 32
+        }
+      ]
+    },
+    {
+      "name": "ID",
+      "offset": "0xFFC",
+      "access": "RO",
+      "reset": "0x58510100",
+      "desc": "IP identification ('XQ', v1.0)",
+      "fields": [
+        {
+          "name": "ID",
+          "lsb": 0,
+          "width": 32,
+          "value": "0x58510100"
+        }
+      ]
+    }
+  ]
+}

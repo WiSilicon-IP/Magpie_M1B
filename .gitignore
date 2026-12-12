@@ -1,0 +1,46 @@
+# Verilator / simulation build artifacts
+obj_dir/
+*.vcd
+*.fst
+*.log
+# OS / editor
+.DS_Store
+*.swp
+
+# ---- Magpie_M1B v2 additions ----
+# proprietary reference IP copies: NEVER commit
+dv/ip/ref_ip/*
+!dv/ip/ref_ip/.keep
+!dv/ip/ref_ip/MANIFEST.json
+# tool working dirs / outputs
+csrc/
+simv*
+*.daidir/
+ucli.key
+*.vpd
+*.fsdb
+*.vcd
+novas*
+verdiLog/
+DVEfiles/
+urgReport/
+*.vdb/
+flow/**/work/
+flow/**/out/
+flow/**/logs/
+WORK/
+alib-52/
+command.log
+default.svf
+spyglass-*/
+build/
+__pycache__/
+*.pyc
+
+sw/flow/
+dv/common/sim/work/
+dv/formal/cpu/out/
+
+.skill/out/
+flow/asic/tech/process.cfg
+.venv/

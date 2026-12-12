@@ -1,0 +1,4 @@
+####################################################################################################
+# Magpie_M1A APB peripheral lint waivers shared by all ip/periph/* blocks (reviewed 2026-11-26).
+####################################################################################################
+waive -rules {W240} -regexp -msg {Input 'pprot\[2:0\]' declared but not read.*} -comment {APB4 PPROT is part of the uniform peripheral port list; these peripherals do not implement protection checks (documented in each manual).}

@@ -1,0 +1,28 @@
+{
+  "id": "periph.apb_wdt",
+  "name": "apb_wdt",
+  "version": "1.0",
+  "kind": "peripheral",
+  "parameters": [ { "name": "RST_CYCLES", "default": 16, "range": "1..255", "desc": "wdt_rst_o pulse width in pclk cycles" } ],
+  "description": "Two-stage watchdog, feed key, lock key, reset request pulse",
+  "license": "LicenseRef-WiSilicon-Proprietary (clean-room design, see LICENSE)",
+  "bus": { "protocol": "apb4", "role": "subordinate", "addr_bits": 12, "wait_states": 0, "pslverr": "unmapped offsets" },
+  "clock_reset": { "clock": "pclk", "clock_enable": "pclken", "reset": "presetn", "reset_type": "async-active-low" },
+  "interrupts": [ { "name": "irq_o", "type": "level-high", "plic_source": 6 } ],
+  "pins": [
+    { "name": "dbg_halt_i", "dir": "in", "width": 1 },
+    { "name": "wdt_rst_o", "dir": "out", "width": 1 }
+  ],
+  "soc_base": "0x10005000",
+  "ipid": "0x57440100 @ 0xFFC",
+  "files": {
+    "regs_spec": "regs/apb_wdt.yaml",
+    "filelist": "rtl/apb_wdt.f",
+    "top": "rtl/apb_wdt.v",
+    "c_header": "sw/apb_wdt_regs.h",
+    "manual": "docs/apb_wdt.html",
+    "register_table": "docs/apb_wdt_regs.html",
+    "testbench": "dv/tb_apb_wdt.sv"
+  },
+  "generator": "ip/common/regs/regtool.py"
+}

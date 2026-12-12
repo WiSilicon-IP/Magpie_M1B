@@ -1,0 +1,1763 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>soc_sec 暫存器表</title><style>
+:root{--bg:#f7f8f9;--fg:#1c2127;--muted:#5d6874;--line:#d8dde2;--panel:#fff;--acc:#0f6e6a;--accs:#e3f1ef;
+--rw:#e3f1ef;--ro:#eceff3;--w1:#fbefdc;--rsv:repeating-linear-gradient(45deg,#f1f2f4 0 4px,#e6e8eb 4px 8px)}
+@media (prefers-color-scheme:dark){:root{--bg:#13171b;--fg:#e3e7eb;--muted:#9aa5b0;--line:#2f3841;--panel:#1a2026;
+--acc:#4cc2b9;--accs:#163331;--rw:#163331;--ro:#232a31;--w1:#3a2a12;--rsv:repeating-linear-gradient(45deg,#1d2329 0 4px,#252c33 4px 8px)}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);
+font:15px/1.6 "Noto Sans TC","Segoe UI",system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:40px 0 8px;padding-top:8px;border-top:1px solid var(--line)}
+.meta{color:var(--muted);font-size:13px}code,.mono{font-family:"IBM Plex Mono",Consolas,monospace;font-size:.9em}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--panel);margin:10px 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:6px 10px;border-bottom:1px solid var(--line);
+text-align:left;vertical-align:top}th{background:var(--bg);color:var(--muted);font-size:12px}tr:last-child td{border-bottom:0}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap;font-family:"IBM Plex Mono",Consolas,monospace}
+.bits{display:grid;grid-template-columns:repeat(32,minmax(18px,1fr));min-width:640px;font-size:11px;text-align:center}
+.bits div{border:1px solid var(--line);margin:-1px 0 0 -1px;padding:3px 1px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bits .h{color:var(--muted);border:0}.bits .rsv{background:var(--rsv)}.bits .RW,.bits .WO{background:var(--rw)}
+.bits .RO{background:var(--ro)}.bits .W1C,.bits .W1S,.bits .RC,.bits .W1P{background:var(--w1)}
+.tag{font-size:11px;font-weight:700;padding:0 6px;border-radius:9px;background:var(--accs);color:var(--acc)}
+a{color:var(--acc)}p{max-width:80ch}.desc{white-space:pre-line}
+</style></head><body><main>
+<h1><code>soc_sec</code> 暫存器表</h1>
+<div class="meta">版本 1.0 · 位址視窗 4096 bytes · 由 <code>regtool.py</code> v1.0 從 <code>regs/soc_sec.yaml</code> 自動產生，請勿手改</div>
+<p class="desc">APB slot 10（0x1000_A000），只在 magpie_soc_top SECURE=1 時存在。
+lifecycle 由 lc_state_i 解碼：0xA5 = DEV、0xC3 = RMA，其他值（含空白 OTP）一律視為 PROD。
+硬體 SHA-256：軟體寫 SHA_MSG0..15（一個已填充的 64 位元組區塊，W0 在 SHA_MSG0），再寫 SHA_CTRL.START；
+引擎在 65 個時脈內處理完，結果累積在 SHA_DIGEST0..7。START 之後 SHA_MSG 立刻可以寫下一個區塊（雙緩衝）；
+STATUS.SHA_PEND=1 時區塊還在排隊，不可改寫 SHA_MSG。除錯認證（RMA）與軟體共用引擎，認證優先，軟體的雜湊鏈不受影響。</p>
+<h2>存取屬性</h2><div class="tw"><table><tr><th>屬性</th><th>軟體讀</th><th>軟體寫</th></tr>
+<tr><td><span class="tag">RW</span></td><td>讀回寫入值</td><td>寫入</td></tr>
+<tr><td><span class="tag">RO</span></td><td>讀硬體狀態</td><td>忽略</td></tr>
+<tr><td><span class="tag">W1C</span></td><td>讀回旗標</td><td>寫 1 清除；硬體可設定</td></tr>
+<tr><td><span class="tag">W1S</span></td><td>讀回旗標</td><td>寫 1 設定；硬體可清除</td></tr>
+<tr><td><span class="tag">W1P</span></td><td>讀回 0</td><td>寫入值只在寫入當拍送給硬體（不保存）；單一位元欄位即寫 1 產生脈衝</td></tr>
+</table></div>
+<p>未對應的位址：讀回 0，回應 PSLVERR。所有暫存器為 32 位元，需以字組對齊存取；寫入依 <code>PSTRB</code> 逐位元組生效。</p>
+<h2>暫存器總覽</h2><div class="tw"><table><tr><th>位移</th><th>名稱</th><th>重置值</th><th>說明</th></tr>
+<tr><td class="n">0x000</td><td><a href="#STATUS"><code>STATUS</code></a></td><td class="n">0x00000000</td><td>lifecycle、除錯認證與 SHA 引擎狀態。</td></tr>
+<tr><td class="n">0x004</td><td><a href="#CTRL"><code>CTRL</code></a></td><td class="n">0x00000000</td><td>一次性鎖定，寫 1 設定，只有系統重置能清除。</td></tr>
+<tr><td class="n">0x008</td><td><a href="#BOOT_STAT"><code>BOOT_STAT</code></a></td><td class="n">0x00000000</td><td>開機紀錄（POR 網域，系統重置後保留）。內容由開機 ROM 定義，見手冊。</td></tr>
+<tr><td class="n">0x00C</td><td><a href="#BOOT_REC"><code>BOOT_REC</code></a></td><td class="n">0x00000000</td><td>寫入開機紀錄（BOOT_LOCK=0 時寫入 BOOT_STAT，PSTRB 必須全為 1）。</td></tr>
+<tr><td class="n">0x010</td><td><a href="#MIN_VERSION"><code>MIN_VERSION</code></a></td><td class="n">0x00000000</td><td>防回滾的最低映像版本（otp_min_version_i；KEY_LOCK=1 時讀 0）。</td></tr>
+<tr><td class="n">0x014</td><td><a href="#IS"><code>IS</code></a></td><td class="n">0x00000000</td><td>中斷狀態（PLIC 12），寫 1 清除。</td></tr>
+<tr><td class="n">0x018</td><td><a href="#IE"><code>IE</code></a></td><td class="n">0x00000000</td><td>中斷致能，位元同 IS。</td></tr>
+<tr><td class="n">0x020</td><td><a href="#ROT_HASH0"><code>ROT_HASH0</code></a></td><td class="n">0x00000000</td><td>開機公鑰雜湊第 0 字（otp_rot_key_hash_i，字 0 = 雜湊的最高 32 位元；KEY_LOCK=1 時讀 0）。</td></tr>
+<tr><td class="n">0x024</td><td><a href="#ROT_HASH1"><code>ROT_HASH1</code></a></td><td class="n">0x00000000</td><td>開機公鑰雜湊第 1 字（otp_rot_key_hash_i，字 0 = 雜湊的最高 32 位元；KEY_LOCK=1 時讀 0）。</td></tr>
+<tr><td class="n">0x028</td><td><a href="#ROT_HASH2"><code>ROT_HASH2</code></a></td><td class="n">0x00000000</td><td>開機公鑰雜湊第 2 字（otp_rot_key_hash_i，字 0 = 雜湊的最高 32 位元；KEY_LOCK=1 時讀 0）。</td></tr>
+<tr><td class="n">0x02C</td><td><a href="#ROT_HASH3"><code>ROT_HASH3</code></a></td><td class="n">0x00000000</td><td>開機公鑰雜湊第 3 字（otp_rot_key_hash_i，字 0 = 雜湊的最高 32 位元；KEY_LOCK=1 時讀 0）。</td></tr>
+<tr><td class="n">0x030</td><td><a href="#ROT_HASH4"><code>ROT_HASH4</code></a></td><td class="n">0x00000000</td><td>開機公鑰雜湊第 4 字（otp_rot_key_hash_i，字 0 = 雜湊的最高 32 位元；KEY_LOCK=1 時讀 0）。</td></tr>
+<tr><td class="n">0x034</td><td><a href="#ROT_HASH5"><code>ROT_HASH5</code></a></td><td class="n">0x00000000</td><td>開機公鑰雜湊第 5 字（otp_rot_key_hash_i，字 0 = 雜湊的最高 32 位元；KEY_LOCK=1 時讀 0）。</td></tr>
+<tr><td class="n">0x038</td><td><a href="#ROT_HASH6"><code>ROT_HASH6</code></a></td><td class="n">0x00000000</td><td>開機公鑰雜湊第 6 字（otp_rot_key_hash_i，字 0 = 雜湊的最高 32 位元；KEY_LOCK=1 時讀 0）。</td></tr>
+<tr><td class="n">0x03C</td><td><a href="#ROT_HASH7"><code>ROT_HASH7</code></a></td><td class="n">0x00000000</td><td>開機公鑰雜湊第 7 字（otp_rot_key_hash_i，字 0 = 雜湊的最高 32 位元；KEY_LOCK=1 時讀 0）。</td></tr>
+<tr><td class="n">0x040</td><td><a href="#SHA_CTRL"><code>SHA_CTRL</code></a></td><td class="n">0x00000000</td><td>SHA 控制，寫入當拍生效。同時寫 INIT 和 START 時先 INIT。</td></tr>
+<tr><td class="n">0x080</td><td><a href="#SHA_MSG0"><code>SHA_MSG0</code></a></td><td class="n">0x00000000</td><td>訊息區塊第 0 字（大端序的 W0）。</td></tr>
+<tr><td class="n">0x084</td><td><a href="#SHA_MSG1"><code>SHA_MSG1</code></a></td><td class="n">0x00000000</td><td>訊息區塊第 1 字（大端序的 W1）。</td></tr>
+<tr><td class="n">0x088</td><td><a href="#SHA_MSG2"><code>SHA_MSG2</code></a></td><td class="n">0x00000000</td><td>訊息區塊第 2 字（大端序的 W2）。</td></tr>
+<tr><td class="n">0x08C</td><td><a href="#SHA_MSG3"><code>SHA_MSG3</code></a></td><td class="n">0x00000000</td><td>訊息區塊第 3 字（大端序的 W3）。</td></tr>
+<tr><td class="n">0x090</td><td><a href="#SHA_MSG4"><code>SHA_MSG4</code></a></td><td class="n">0x00000000</td><td>訊息區塊第 4 字（大端序的 W4）。</td></tr>
+<tr><td class="n">0x094</td><td><a href="#SHA_MSG5"><code>SHA_MSG5</code></a></td><td class="n">0x00000000</td><td>訊息區塊第 5 字（大端序的 W5）。</td></tr>
+<tr><td class="n">0x098</td><td><a href="#SHA_MSG6"><code>SHA_MSG6</code></a></td><td class="n">0x00000000</td><td>訊息區塊第 6 字（大端序的 W6）。</td></tr>
+<tr><td class="n">0x09C</td><td><a href="#SHA_MSG7"><code>SHA_MSG7</code></a></td><td class="n">0x00000000</td><td>訊息區塊第 7 字（大端序的 W7）。</td></tr>
+<tr><td class="n">0x0A0</td><td><a href="#SHA_MSG8"><code>SHA_MSG8</code></a></td><td class="n">0x00000000</td><td>訊息區塊第 8 字（大端序的 W8）。</td></tr>
+<tr><td class="n">0x0A4</td><td><a href="#SHA_MSG9"><code>SHA_MSG9</code></a></td><td class="n">0x00000000</td><td>訊息區塊第 9 字（大端序的 W9）。</td></tr>
+<tr><td class="n">0x0A8</td><td><a href="#SHA_MSG10"><code>SHA_MSG10</code></a></td><td class="n">0x00000000</td><td>訊息區塊第 10 字（大端序的 W10）。</td></tr>
+<tr><td class="n">0x0AC</td><td><a href="#SHA_MSG11"><code>SHA_MSG11</code></a></td><td class="n">0x00000000</td><td>訊息區塊第 11 字（大端序的 W11）。</td></tr>
+<tr><td class="n">0x0B0</td><td><a href="#SHA_MSG12"><code>SHA_MSG12</code></a></td><td class="n">0x00000000</td><td>訊息區塊第 12 字（大端序的 W12）。</td></tr>
+<tr><td class="n">0x0B4</td><td><a href="#SHA_MSG13"><code>SHA_MSG13</code></a></td><td class="n">0x00000000</td><td>訊息區塊第 13 字（大端序的 W13）。</td></tr>
+<tr><td class="n">0x0B8</td><td><a href="#SHA_MSG14"><code>SHA_MSG14</code></a></td><td class="n">0x00000000</td><td>訊息區塊第 14 字（大端序的 W14）。</td></tr>
+<tr><td class="n">0x0BC</td><td><a href="#SHA_MSG15"><code>SHA_MSG15</code></a></td><td class="n">0x00000000</td><td>訊息區塊第 15 字（大端序的 W15）。</td></tr>
+<tr><td class="n">0x0C0</td><td><a href="#SHA_DIGEST0"><code>SHA_DIGEST0</code></a></td><td class="n">0x00000000</td><td>雜湊值第 0 字（H0）。</td></tr>
+<tr><td class="n">0x0C4</td><td><a href="#SHA_DIGEST1"><code>SHA_DIGEST1</code></a></td><td class="n">0x00000000</td><td>雜湊值第 1 字（H1）。</td></tr>
+<tr><td class="n">0x0C8</td><td><a href="#SHA_DIGEST2"><code>SHA_DIGEST2</code></a></td><td class="n">0x00000000</td><td>雜湊值第 2 字（H2）。</td></tr>
+<tr><td class="n">0x0CC</td><td><a href="#SHA_DIGEST3"><code>SHA_DIGEST3</code></a></td><td class="n">0x00000000</td><td>雜湊值第 3 字（H3）。</td></tr>
+<tr><td class="n">0x0D0</td><td><a href="#SHA_DIGEST4"><code>SHA_DIGEST4</code></a></td><td class="n">0x00000000</td><td>雜湊值第 4 字（H4）。</td></tr>
+<tr><td class="n">0x0D4</td><td><a href="#SHA_DIGEST5"><code>SHA_DIGEST5</code></a></td><td class="n">0x00000000</td><td>雜湊值第 5 字（H5）。</td></tr>
+<tr><td class="n">0x0D8</td><td><a href="#SHA_DIGEST6"><code>SHA_DIGEST6</code></a></td><td class="n">0x00000000</td><td>雜湊值第 6 字（H6）。</td></tr>
+<tr><td class="n">0x0DC</td><td><a href="#SHA_DIGEST7"><code>SHA_DIGEST7</code></a></td><td class="n">0x00000000</td><td>雜湊值第 7 字（H7）。</td></tr>
+<tr><td class="n">0xFFC</td><td><a href="#IPID"><code>IPID</code></a></td><td class="n">0x53450100</td><td>IP 識別碼。</td></tr>
+</table></div>
+<h2 id="STATUS"><code>STATUS</code> <span class="meta">位移 0x000 · 重置 0x00000000</span></h2>
+<p class="desc">lifecycle、除錯認證與 SHA 引擎狀態。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 13" title=""></div>
+<div class="RO" style="grid-column:span 1" title="SHA_AUTH">SHA_AUTH</div>
+<div class="RO" style="grid-column:span 1" title="SHA_PEND">SHA_PEND</div>
+<div class="RO" style="grid-column:span 1" title="SHA_BUSY">SHA_BUSY</div>
+<div class="rsv" style="grid-column:span 4" title=""></div>
+<div class="RO" style="grid-column:span 4" title="AUTH_FAILS">AUTH_FAILS</div>
+<div class="rsv" style="grid-column:span 1" title=""></div>
+<div class="RO" style="grid-column:span 1" title="AUTH_BUSY">AUTH_BUSY</div>
+<div class="RO" style="grid-column:span 1" title="AUTH_LOCKOUT">AUTH_LOCKOUT</div>
+<div class="RO" style="grid-column:span 1" title="DBG_UNLOCKED">DBG_UNLOCKED</div>
+<div class="RO" style="grid-column:span 1" title="OTP_VALID">OTP_VALID</div>
+<div class="RO" style="grid-column:span 1" title="LC_BAD">LC_BAD</div>
+<div class="RO" style="grid-column:span 2" title="LC">LC</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">18</td><td><code>SHA_AUTH</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">引擎正被除錯認證使用</td></tr>
+<tr><td class="n">17</td><td><code>SHA_PEND</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">軟體區塊已排隊、尚未載入引擎；此時不可寫 SHA_MSG</td></tr>
+<tr><td class="n">16</td><td><code>SHA_BUSY</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">引擎正在處理軟體的區塊</td></tr>
+<tr><td class="n">11:8</td><td><code>AUTH_FAILS</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">認證失敗次數（POR 網域）</td></tr>
+<tr><td class="n">6</td><td><code>AUTH_BUSY</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">認證雜湊計算中或失敗後的等待期間</td></tr>
+<tr><td class="n">5</td><td><code>AUTH_LOCKOUT</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">認證失敗次數已達上限，鎖到下一次 POR</td></tr>
+<tr><td class="n">4</td><td><code>DBG_UNLOCKED</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">除錯模組目前為已認證（DEV，或 RMA 解鎖成功）</td></tr>
+<tr><td class="n">3</td><td><code>OTP_VALID</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">otp_valid_i 已拉高</td></tr>
+<tr><td class="n">2</td><td><code>LC_BAD</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">lc_state_i 不是任何有效編碼（DEV/PROD/RMA）</td></tr>
+<tr><td class="n">1:0</td><td><code>LC</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">解碼後的 lifecycle（OTP_VALID=0 時讀到 PROD）<br><code>0</code> DEV — 開發，除錯全開<br><code>1</code> PROD — 量產，除錯鎖死、SBA 關閉<br><code>2</code> RMA — 退貨分析，除錯需 authdata token 解鎖</td></tr>
+</table></div>
+<h2 id="CTRL"><code>CTRL</code> <span class="meta">位移 0x004 · 重置 0x00000000</span></h2>
+<p class="desc">一次性鎖定，寫 1 設定，只有系統重置能清除。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 30" title=""></div>
+<div class="W1S" style="grid-column:span 1" title="BOOT_LOCK">BOOT_LOCK</div>
+<div class="W1S" style="grid-column:span 1" title="KEY_LOCK">KEY_LOCK</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">1</td><td><code>BOOT_LOCK</code></td><td><span class="tag">W1S</span></td><td class="n">0x0</td><td class="desc">之後 BOOT_REC 的寫入被忽略</td></tr>
+<tr><td class="n">0</td><td><code>KEY_LOCK</code></td><td><span class="tag">W1S</span></td><td class="n">0x0</td><td class="desc">之後 ROT_HASH 與 MIN_VERSION 讀回 0（開機 ROM 跳轉前設定）</td></tr>
+</table></div>
+<h2 id="BOOT_STAT"><code>BOOT_STAT</code> <span class="meta">位移 0x008 · 重置 0x00000000</span></h2>
+<p class="desc">開機紀錄（POR 網域，系統重置後保留）。內容由開機 ROM 定義，見手冊。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RO</span></td><td class="n">0x0</td><td class="desc">最後一次寫入 BOOT_REC 的值</td></tr>
+</table></div>
+<h2 id="BOOT_REC"><code>BOOT_REC</code> <span class="meta">位移 0x00C · 重置 0x00000000</span></h2>
+<p class="desc">寫入開機紀錄（BOOT_LOCK=0 時寫入 BOOT_STAT，PSTRB 必須全為 1）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="W1P" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">W1P</span></td><td class="n">—</td><td class="desc">開機紀錄值</td></tr>
+</table></div>
+<h2 id="MIN_VERSION"><code>MIN_VERSION</code> <span class="meta">位移 0x010 · 重置 0x00000000</span></h2>
+<p class="desc">防回滾的最低映像版本（otp_min_version_i；KEY_LOCK=1 時讀 0）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">最低版本</td></tr>
+</table></div>
+<h2 id="IS"><code>IS</code> <span class="meta">位移 0x014 · 重置 0x00000000</span></h2>
+<p class="desc">中斷狀態（PLIC 12），寫 1 清除。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 28" title=""></div>
+<div class="W1C" style="grid-column:span 1" title="LOCKOUT">LOCKOUT</div>
+<div class="W1C" style="grid-column:span 1" title="AUTH_OK">AUTH_OK</div>
+<div class="W1C" style="grid-column:span 1" title="AUTH_FAIL">AUTH_FAIL</div>
+<div class="W1C" style="grid-column:span 1" title="SHA_DONE">SHA_DONE</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">3</td><td><code>LOCKOUT</code></td><td><span class="tag">W1C</span></td><td class="n">0x0</td><td class="desc">認證失敗達上限</td></tr>
+<tr><td class="n">2</td><td><code>AUTH_OK</code></td><td><span class="tag">W1C</span></td><td class="n">0x0</td><td class="desc">除錯認證成功（除錯已解鎖）</td></tr>
+<tr><td class="n">1</td><td><code>AUTH_FAIL</code></td><td><span class="tag">W1C</span></td><td class="n">0x0</td><td class="desc">一次除錯認證失敗</td></tr>
+<tr><td class="n">0</td><td><code>SHA_DONE</code></td><td><span class="tag">W1C</span></td><td class="n">0x0</td><td class="desc">軟體區塊處理完成</td></tr>
+</table></div>
+<h2 id="IE"><code>IE</code> <span class="meta">位移 0x018 · 重置 0x00000000</span></h2>
+<p class="desc">中斷致能，位元同 IS。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 28" title=""></div>
+<div class="RW" style="grid-column:span 1" title="LOCKOUT">LOCKOUT</div>
+<div class="RW" style="grid-column:span 1" title="AUTH_OK">AUTH_OK</div>
+<div class="RW" style="grid-column:span 1" title="AUTH_FAIL">AUTH_FAIL</div>
+<div class="RW" style="grid-column:span 1" title="SHA_DONE">SHA_DONE</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">3</td><td><code>LOCKOUT</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">致能</td></tr>
+<tr><td class="n">2</td><td><code>AUTH_OK</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">致能</td></tr>
+<tr><td class="n">1</td><td><code>AUTH_FAIL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">致能</td></tr>
+<tr><td class="n">0</td><td><code>SHA_DONE</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">致能</td></tr>
+</table></div>
+<h2 id="ROT_HASH0"><code>ROT_HASH0</code> <span class="meta">位移 0x020 · 重置 0x00000000</span></h2>
+<p class="desc">開機公鑰雜湊第 0 字（otp_rot_key_hash_i，字 0 = 雜湊的最高 32 位元；KEY_LOCK=1 時讀 0）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">雜湊字</td></tr>
+</table></div>
+<h2 id="ROT_HASH1"><code>ROT_HASH1</code> <span class="meta">位移 0x024 · 重置 0x00000000</span></h2>
+<p class="desc">開機公鑰雜湊第 1 字（otp_rot_key_hash_i，字 0 = 雜湊的最高 32 位元；KEY_LOCK=1 時讀 0）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">雜湊字</td></tr>
+</table></div>
+<h2 id="ROT_HASH2"><code>ROT_HASH2</code> <span class="meta">位移 0x028 · 重置 0x00000000</span></h2>
+<p class="desc">開機公鑰雜湊第 2 字（otp_rot_key_hash_i，字 0 = 雜湊的最高 32 位元；KEY_LOCK=1 時讀 0）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">雜湊字</td></tr>
+</table></div>
+<h2 id="ROT_HASH3"><code>ROT_HASH3</code> <span class="meta">位移 0x02C · 重置 0x00000000</span></h2>
+<p class="desc">開機公鑰雜湊第 3 字（otp_rot_key_hash_i，字 0 = 雜湊的最高 32 位元；KEY_LOCK=1 時讀 0）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">雜湊字</td></tr>
+</table></div>
+<h2 id="ROT_HASH4"><code>ROT_HASH4</code> <span class="meta">位移 0x030 · 重置 0x00000000</span></h2>
+<p class="desc">開機公鑰雜湊第 4 字（otp_rot_key_hash_i，字 0 = 雜湊的最高 32 位元；KEY_LOCK=1 時讀 0）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">雜湊字</td></tr>
+</table></div>
+<h2 id="ROT_HASH5"><code>ROT_HASH5</code> <span class="meta">位移 0x034 · 重置 0x00000000</span></h2>
+<p class="desc">開機公鑰雜湊第 5 字（otp_rot_key_hash_i，字 0 = 雜湊的最高 32 位元；KEY_LOCK=1 時讀 0）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">雜湊字</td></tr>
+</table></div>
+<h2 id="ROT_HASH6"><code>ROT_HASH6</code> <span class="meta">位移 0x038 · 重置 0x00000000</span></h2>
+<p class="desc">開機公鑰雜湊第 6 字（otp_rot_key_hash_i，字 0 = 雜湊的最高 32 位元；KEY_LOCK=1 時讀 0）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">雜湊字</td></tr>
+</table></div>
+<h2 id="ROT_HASH7"><code>ROT_HASH7</code> <span class="meta">位移 0x03C · 重置 0x00000000</span></h2>
+<p class="desc">開機公鑰雜湊第 7 字（otp_rot_key_hash_i，字 0 = 雜湊的最高 32 位元；KEY_LOCK=1 時讀 0）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">雜湊字</td></tr>
+</table></div>
+<h2 id="SHA_CTRL"><code>SHA_CTRL</code> <span class="meta">位移 0x040 · 重置 0x00000000</span></h2>
+<p class="desc">SHA 控制，寫入當拍生效。同時寫 INIT 和 START 時先 INIT。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 30" title=""></div>
+<div class="W1P" style="grid-column:span 1" title="START">START</div>
+<div class="W1P" style="grid-column:span 1" title="INIT">INIT</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">1</td><td><code>START</code></td><td><span class="tag">W1P</span></td><td class="n">—</td><td class="desc">把 SHA_MSG 排入引擎（SHA_PEND=1 時忽略）</td></tr>
+<tr><td class="n">0</td><td><code>INIT</code></td><td><span class="tag">W1P</span></td><td class="n">—</td><td class="desc">SHA_DIGEST 設為 FIPS 180-4 初始值（只在 SHA_BUSY=0 且 SHA_PEND=0 時寫）</td></tr>
+</table></div>
+<h2 id="SHA_MSG0"><code>SHA_MSG0</code> <span class="meta">位移 0x080 · 重置 0x00000000</span></h2>
+<p class="desc">訊息區塊第 0 字（大端序的 W0）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">訊息字</td></tr>
+</table></div>
+<h2 id="SHA_MSG1"><code>SHA_MSG1</code> <span class="meta">位移 0x084 · 重置 0x00000000</span></h2>
+<p class="desc">訊息區塊第 1 字（大端序的 W1）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">訊息字</td></tr>
+</table></div>
+<h2 id="SHA_MSG2"><code>SHA_MSG2</code> <span class="meta">位移 0x088 · 重置 0x00000000</span></h2>
+<p class="desc">訊息區塊第 2 字（大端序的 W2）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">訊息字</td></tr>
+</table></div>
+<h2 id="SHA_MSG3"><code>SHA_MSG3</code> <span class="meta">位移 0x08C · 重置 0x00000000</span></h2>
+<p class="desc">訊息區塊第 3 字（大端序的 W3）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">訊息字</td></tr>
+</table></div>
+<h2 id="SHA_MSG4"><code>SHA_MSG4</code> <span class="meta">位移 0x090 · 重置 0x00000000</span></h2>
+<p class="desc">訊息區塊第 4 字（大端序的 W4）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">訊息字</td></tr>
+</table></div>
+<h2 id="SHA_MSG5"><code>SHA_MSG5</code> <span class="meta">位移 0x094 · 重置 0x00000000</span></h2>
+<p class="desc">訊息區塊第 5 字（大端序的 W5）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">訊息字</td></tr>
+</table></div>
+<h2 id="SHA_MSG6"><code>SHA_MSG6</code> <span class="meta">位移 0x098 · 重置 0x00000000</span></h2>
+<p class="desc">訊息區塊第 6 字（大端序的 W6）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">訊息字</td></tr>
+</table></div>
+<h2 id="SHA_MSG7"><code>SHA_MSG7</code> <span class="meta">位移 0x09C · 重置 0x00000000</span></h2>
+<p class="desc">訊息區塊第 7 字（大端序的 W7）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">訊息字</td></tr>
+</table></div>
+<h2 id="SHA_MSG8"><code>SHA_MSG8</code> <span class="meta">位移 0x0A0 · 重置 0x00000000</span></h2>
+<p class="desc">訊息區塊第 8 字（大端序的 W8）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">訊息字</td></tr>
+</table></div>
+<h2 id="SHA_MSG9"><code>SHA_MSG9</code> <span class="meta">位移 0x0A4 · 重置 0x00000000</span></h2>
+<p class="desc">訊息區塊第 9 字（大端序的 W9）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">訊息字</td></tr>
+</table></div>
+<h2 id="SHA_MSG10"><code>SHA_MSG10</code> <span class="meta">位移 0x0A8 · 重置 0x00000000</span></h2>
+<p class="desc">訊息區塊第 10 字（大端序的 W10）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">訊息字</td></tr>
+</table></div>
+<h2 id="SHA_MSG11"><code>SHA_MSG11</code> <span class="meta">位移 0x0AC · 重置 0x00000000</span></h2>
+<p class="desc">訊息區塊第 11 字（大端序的 W11）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">訊息字</td></tr>
+</table></div>
+<h2 id="SHA_MSG12"><code>SHA_MSG12</code> <span class="meta">位移 0x0B0 · 重置 0x00000000</span></h2>
+<p class="desc">訊息區塊第 12 字（大端序的 W12）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">訊息字</td></tr>
+</table></div>
+<h2 id="SHA_MSG13"><code>SHA_MSG13</code> <span class="meta">位移 0x0B4 · 重置 0x00000000</span></h2>
+<p class="desc">訊息區塊第 13 字（大端序的 W13）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">訊息字</td></tr>
+</table></div>
+<h2 id="SHA_MSG14"><code>SHA_MSG14</code> <span class="meta">位移 0x0B8 · 重置 0x00000000</span></h2>
+<p class="desc">訊息區塊第 14 字（大端序的 W14）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">訊息字</td></tr>
+</table></div>
+<h2 id="SHA_MSG15"><code>SHA_MSG15</code> <span class="meta">位移 0x0BC · 重置 0x00000000</span></h2>
+<p class="desc">訊息區塊第 15 字（大端序的 W15）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">訊息字</td></tr>
+</table></div>
+<h2 id="SHA_DIGEST0"><code>SHA_DIGEST0</code> <span class="meta">位移 0x0C0 · 重置 0x00000000</span></h2>
+<p class="desc">雜湊值第 0 字（H0）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">雜湊字</td></tr>
+</table></div>
+<h2 id="SHA_DIGEST1"><code>SHA_DIGEST1</code> <span class="meta">位移 0x0C4 · 重置 0x00000000</span></h2>
+<p class="desc">雜湊值第 1 字（H1）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">雜湊字</td></tr>
+</table></div>
+<h2 id="SHA_DIGEST2"><code>SHA_DIGEST2</code> <span class="meta">位移 0x0C8 · 重置 0x00000000</span></h2>
+<p class="desc">雜湊值第 2 字（H2）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">雜湊字</td></tr>
+</table></div>
+<h2 id="SHA_DIGEST3"><code>SHA_DIGEST3</code> <span class="meta">位移 0x0CC · 重置 0x00000000</span></h2>
+<p class="desc">雜湊值第 3 字（H3）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">雜湊字</td></tr>
+</table></div>
+<h2 id="SHA_DIGEST4"><code>SHA_DIGEST4</code> <span class="meta">位移 0x0D0 · 重置 0x00000000</span></h2>
+<p class="desc">雜湊值第 4 字（H4）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">雜湊字</td></tr>
+</table></div>
+<h2 id="SHA_DIGEST5"><code>SHA_DIGEST5</code> <span class="meta">位移 0x0D4 · 重置 0x00000000</span></h2>
+<p class="desc">雜湊值第 5 字（H5）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">雜湊字</td></tr>
+</table></div>
+<h2 id="SHA_DIGEST6"><code>SHA_DIGEST6</code> <span class="meta">位移 0x0D8 · 重置 0x00000000</span></h2>
+<p class="desc">雜湊值第 6 字（H6）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">雜湊字</td></tr>
+</table></div>
+<h2 id="SHA_DIGEST7"><code>SHA_DIGEST7</code> <span class="meta">位移 0x0DC · 重置 0x00000000</span></h2>
+<p class="desc">雜湊值第 7 字（H7）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">雜湊字</td></tr>
+</table></div>
+<h2 id="IPID"><code>IPID</code> <span class="meta">位移 0xFFC · 重置 0x53450100</span></h2>
+<p class="desc">IP 識別碼。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="ID">ID</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>ID</code></td><td><span class="tag">RO</span></td><td class="n">0x53450100</td><td class="desc">&quot;SE&quot; v1.0</td></tr>
+</table></div>
+</main></body></html>

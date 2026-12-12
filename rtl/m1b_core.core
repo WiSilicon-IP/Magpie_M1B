@@ -1,0 +1,41 @@
+CAPI=2:
+# SPDX-License-Identifier: LicenseRef-WiSilicon-Proprietary
+name: "wisilicon:m1b:core:0.1.0"
+
+filesets:
+  rtl:
+    files:
+      - def.vh: {is_include_file: true}
+      - rfu.v
+      - alu.v
+      - bmu.v
+      - idu.v
+      - cdec.v
+      - lsu.v
+      - csr.v
+      - pmp.v
+      - trigger.v
+      - mul.v
+      - div.v
+      - ras.v
+      - bp_fa.v
+      - fetch.v
+      - core.v
+    file_type: systemVerilogSource
+
+parameters:
+  BTB_ENTRIES: {datatype: int, paramtype: vlogparam}
+  FETCH_QDEPTH: {datatype: int, paramtype: vlogparam}
+
+targets:
+  default:
+    filesets: [rtl]
+    toplevel: core
+  lint:
+    filesets: [rtl]
+    toplevel: core
+    parameters: [BTB_ENTRIES, FETCH_QDEPTH]
+    flow: lint
+    flow_options:
+      tool: verilator
+      verilator_options: [-Wno-fatal]

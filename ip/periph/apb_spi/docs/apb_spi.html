@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>apb_spi 使用手冊</title>
+<style>
+:root{--bg:#f7f8f9;--fg:#1c2127;--muted:#5d6874;--line:#d8dde2;--panel:#fff;--acc:#0f6e6a;--accs:#e3f1ef}
+@media (prefers-color-scheme:dark){:root{--bg:#13171b;--fg:#e3e7eb;--muted:#9aa5b0;--line:#2f3841;--panel:#1a2026;--acc:#4cc2b9;--accs:#163331}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 "Noto Sans TC","Segoe UI",system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:32px 20px 64px}h1{font-size:26px;margin:0 0 4px}
+h2{font-size:19px;margin:36px 0 8px;padding-top:8px;border-top:1px solid var(--line)}h3{font-size:16px;margin:22px 0 6px}p,li{max-width:78ch}.meta{color:var(--muted);font-size:13px}
+code,pre{font-family:"IBM Plex Mono",Consolas,monospace;font-size:.88em}code{background:var(--accs);padding:1px 5px;border-radius:3px}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px;overflow-x:auto;line-height:1.5}pre code{background:none;padding:0}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--panel);margin:10px 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--bg);color:var(--muted);font-size:12px}tr:last-child td{border-bottom:0}a{color:var(--acc)}
+svg{display:block;max-width:100%;height:auto}svg text{fill:var(--fg);font:12px "IBM Plex Mono",Consolas,monospace}svg .ln{stroke:var(--fg);fill:none;stroke-width:1.5}svg .gr{stroke:var(--line);stroke-dasharray:3 3}svg .bx{fill:var(--panel);stroke:var(--fg)}
+</style></head><body><main>
+<h1>apb_spi 使用手冊</h1>
+<div class="meta">版本 1.0 · APB4 從端 · Magpie_M1A 周邊（基底 0x1000_2000、PLIC 來源 3）· 暫存器表：<a href="apb_spi_regs.html">apb_spi_regs.html</a></div>
+
+<h2>功能</h2>
+<ul>
+<li>SPI master 與 slave 兩種模式（<code>CTRL.MSTR</code>），四種時序模式（CPOL / CPHA）</li>
+<li>訊框 8、16、32 位元，MSB 或 LSB 先送</li>
+<li>Master SCK = PCLK / (2 × (DIV+1))，DIV 為 16 位元</li>
+<li>4 條晶片選擇線：自動模式（TX FIFO 有資料時拉低，連續訊框之間保持）或手動模式（軟體控制）</li>
+<li>TX、RX 各 8 筆 × 32 位元 FIFO，可分別清除，門檻中斷可設定</li>
+<li>中斷：TX 門檻、RX 門檻、RX 溢位、slave TX 欠載、傳輸完成</li>
+<li>內部迴路（MOSI→MISO）與只送不收（<code>RXDIS</code>）模式</li>
+<li>單一時脈域：slave 模式以兩級同步器超取樣外部 SCK，不需第二個時脈</li>
+</ul>
+
+<h2>介面</h2>
+<div class="tw"><table>
+<tr><th>埠</th><th>方向</th><th>寬度</th><th>說明</th></tr>
+<tr><td><code>pclk</code></td><td>in</td><td>1</td><td>APB 時脈，也是 SPI 核心時脈</td></tr>
+<tr><td><code>presetn</code></td><td>in</td><td>1</td><td>非同步重置，低態有效</td></tr>
+<tr><td><code>pclken</code></td><td>in</td><td>1</td><td>APB 傳輸限定（PCLKEN 慣例），同頻時接 1。只限定 APB 存取</td></tr>
+<tr><td><code>psel penable pwrite paddr[11:0] pwdata pstrb pprot</code></td><td>in</td><td></td><td>APB4；pstrb 逐位元組寫入；pprot 不檢查</td></tr>
+<tr><td><code>prdata pready pslverr</code></td><td>out</td><td></td><td>零等待；未對應位址回 PSLVERR</td></tr>
+<tr><td><code>irq_o</code></td><td>out</td><td>1</td><td>高準位中斷 = |(INT_STAT &amp; INT_EN)</td></tr>
+<tr><td><code>sck_o / sck_oe / sck_i</code></td><td>out/out/in</td><td>1</td><td>master 驅動 SCK（oe = EN&amp;MSTR）；slave 由 sck_i 輸入</td></tr>
+<tr><td><code>mosi_o / mosi_oe / mosi_i</code></td><td>out/out/in</td><td>1</td><td>master 輸出 MOSI；slave 由 mosi_i 輸入</td></tr>
+<tr><td><code>miso_i / miso_o / miso_oe</code></td><td>in/out/out</td><td>1</td><td>master 取樣 miso_i；slave 在被選中時驅動 miso_o（oe = 選中）</td></tr>
+<tr><td><code>cs_n_o[3:0] / cs_n_oe / cs_n_i</code></td><td>out/out/in</td><td>4/1/1</td><td>master 晶片選擇（低態有效）；slave 使用 cs_n_i</td></tr>
+</table></div>
+
+<h2>整合注意事項</h2>
+<ul>
+<li>所有 SPI 輸入在核心內做兩級同步；腳位不需外加同步器。</li>
+<li>Slave 模式下外部 SCK 必須 ≤ PCLK/8（同步延遲約 3 個 PCLK，需在半週期內完成 MISO 更新）。</li>
+<li>Master 在 SCK 邊緣的同一個 PCLK 週期取樣 MISO，可支援到 PCLK/2（DIV=0），實際上限取決於板級延遲。</li>
+<li>若 SoC 只用 master 模式，<code>sck_i / mosi_i / cs_n_i</code> 可分別接 0 / 0 / 1；<code>miso_o / miso_oe</code> 可懸空。</li>
+</ul>
+
+<h2>時序模式</h2>
+<p>CPOL 決定 SCK 閒置準位，CPHA 決定取樣邊緣。CPHA=0 時第一個位元在 CS 拉低時就放上資料線，在前緣取樣；CPHA=1 時在前緣放資料、後緣取樣。</p>
+<svg viewBox="0 0 760 170" role="img" aria-label="SPI CPHA 0 與 1 的時序">
+  <text x="4" y="30">CS_n</text><path class="ln" d="M90 22 H140 V42 H700 V22 H740"/>
+  <text x="4" y="72">SCK</text>
+  <path class="ln" d="M90 80 H200 V60 H260 V80 H320 V60 H380 V80 H440 V60 H500 V80 H740"/>
+  <text x="4" y="112">CPHA=0</text>
+  <path class="ln" d="M140 104 L148 96 H282 L290 104 L282 112 H148 Z"/><text x="196" y="108">b7</text>
+  <path class="ln" d="M290 104 L298 96 H402 L410 104 L402 112 H298 Z"/><text x="342" y="108">b6</text>
+  <path class="ln" d="M410 104 L418 96 H522 L530 104 L522 112 H418 Z"/><text x="462" y="108">b5…</text>
+  <text x="4" y="152">CPHA=1</text>
+  <path class="ln" d="M200 144 L208 136 H312 L320 144 L312 152 H208 Z"/><text x="252" y="148">b7</text>
+  <path class="ln" d="M320 144 L328 136 H432 L440 144 L432 152 H328 Z"/><text x="372" y="148">b6</text>
+  <path class="ln" d="M440 144 L448 136 H552 L560 144 L552 152 H448 Z"/><text x="490" y="148">b5…</text>
+  <path class="gr" d="M200 50 V160 M260 50 V160 M320 50 V160 M380 50 V160"/>
+  <text x="560" y="72">（CPOL=0；CPOL=1 時 SCK 反相）</text>
+</svg>
+<ul>
+<li>Master（以 DIV=4、pclk 100 MHz 實測）：CS 拉低後一個完整 SCK 週期（2×(DIV+1) 個 pclk）才出現第一個邊緣；最後一個邊緣後半個週期，若 TX FIFO 還有資料就接著送下一個訊框（CS 保持低，兩個訊框之間 SCK 多停半個週期，即上一框最後邊緣到下一框第一邊緣為一個完整週期），否則釋放 CS，CS 高準位至少保持半個週期加 1 個 pclk。</li>
+<li>Slave：訊框第一個位元以「預看」TX FIFO 取得，等到第一個取樣邊緣才真正彈出；CPHA=0 最後一個訊框結束時的預取不會消耗資料。</li>
+</ul>
+
+<h2>程式設計</h2>
+<h3>Master 傳送 / 接收</h3>
+<pre><code>SPI-&gt;CTRL   = 0;                       // 先關閉再改設定
+SPI-&gt;CLKDIV = 4;                       // SCK = PCLK/10
+SPI-&gt;CS     = 0x1;                     // 自動 CS，使用 cs_n[0]
+SPI-&gt;FIFO_CTRL = (1u&lt;&lt;31)|(1u&lt;&lt;30);    // 清除兩個 FIFO
+SPI-&gt;CTRL   = EN | MSTR | (cpol&lt;&lt;2) | (cpha&lt;&lt;3) | (FSIZE_8&lt;&lt;8);  // SPI mode = cpol*2 + cpha
+for (i = 0; i &lt; n; i++) {              // n ≤ 8 可一次寫完
+    SPI-&gt;TXDATA = tx[i];
+}
+while (SPI-&gt;STATUS &amp; BUSY || !(SPI-&gt;STATUS &amp; TXE)) ;
+for (i = 0; i &lt; n; i++) rx[i] = SPI-&gt;RXDATA;</code></pre>
+<p>超過 8 筆時用 TX 門檻中斷（<code>FIFO_CTRL.TXWM</code>，TX 數量 ≤ 門檻時觸發）補資料，用 RX 門檻（RX 數量 &gt; 門檻）收資料。寫入用的 Flash 命令可設 <code>CTRL.RXDIS</code> 免讀 RX。</p>
+<h3>手動 CS（多段命令保持選中）</h3>
+<pre><code>SPI-&gt;CS = 0x1 | MANUAL | ASSERT;       // 拉低 cs_n[0]
+... 寫入命令、位址、資料，等 DONE ...
+SPI-&gt;CS = 0x1 | MANUAL;                // 釋放</code></pre>
+<h3>Slave</h3>
+<pre><code>SPI-&gt;CTRL = EN | (cpol&lt;&lt;2) | (cpha&lt;&lt;3);   // MSTR=0 (slave)
+SPI-&gt;TXDATA = reply0; ...              // 預先放好要回給 master 的資料
+// INT_STAT.DONE：master 釋放 CS；RXDATA 取得 master 送來的訊框</code></pre>
+<p>Slave 的 TX FIFO 為空時送出 0 並設 <code>TXUNF</code>。收到訊框時 RX FIFO 已滿則丟棄並設 <code>RXOVF</code>（master 模式同樣適用）。</p>
+
+<h2>驗證與實作狀態</h2>
+<div class="tw"><table>
+<tr><th>項目</th><th>結果</th></tr>
+<tr><td>單元測試 <code>dv/run_unit.sh</code>（VCS）</td><td>PASS，84 個 APB 檢查 + 72 組傳輸矩陣：4 模式 × 3 字長 × MSB/LSB，各跑三種對接：DUT master→行為級 slave、行為級 master→DUT slave、DUT master↔DUT slave；另測迴路、手動 CS、RX 溢位、門檻、清除</td></tr>
+<tr><td>暫存器自動測試（regtool）</td><td>重置值、讀寫、PSTRB、未對應位址 PSLVERR 全過</td></tr>
+<tr><td>APB4 協定檢查器（ip/bus/axi2apb/sva）</td><td>0 fail</td></tr>
+<tr><td>SpyGlass lint_rtl（rtl_handoff）</td><td>0 error / 0 warning（waiver 見 <code>lint/apb_spi.awl</code>）</td></tr>
+<tr><td>DC 試合成（SVT SS 0.81 V 125 °C，1.40 ns）</td><td>7.80 kGE（2,949 µm²），WNS +0.079 ns，無 latch。試合成，非簽核</td></tr>
+<tr><td>與內部參考模型對接（僅內部）</td><td>master 與 slave 兩個方向，待內部參考環境接上</td></tr>
+</table></div>
+
+<h2>限制</h2>
+<ul>
+<li>Slave 模式 SCK ≤ PCLK/8；不支援 SCK 作為獨立時脈域的高速 slave。</li>
+<li>CS 建立（1 個 SCK 週期）、保持（半個週期）與訊框間隔（1 個週期）固定，不可程式化。</li>
+<li>只有 1 位元資料線（無 Dual / Quad SPI）。</li>
+<li><code>pclken</code> 只限定 APB 存取；SCK 除數以 pclk 計數。</li>
+</ul>
+</main></body></html>

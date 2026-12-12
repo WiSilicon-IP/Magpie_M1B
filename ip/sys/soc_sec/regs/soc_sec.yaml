@@ -1,0 +1,121 @@
+# SPDX-License-Identifier: LicenseRef-WiSilicon-Proprietary
+# Copyright (c) 2026 WiSilicon. All rights reserved.
+# Magpie_M1A — see LICENSE for terms.
+# soc_sec register map -- source of truth. Run:
+#   python3 ip/common/regs/regtool.py ip/sys/soc_sec/regs/soc_sec.yaml
+name: soc_sec
+title: Security controller (lifecycle, debug authentication, SHA-256)
+version: "1.0"
+addr_bits: 12
+desc: |
+  APB slot 10（0x1000_A000），只在 magpie_soc_top SECURE=1 時存在。
+  lifecycle 由 lc_state_i 解碼：0xA5 = DEV、0xC3 = RMA，其他值（含空白 OTP）一律視為 PROD。
+  硬體 SHA-256：軟體寫 SHA_MSG0..15（一個已填充的 64 位元組區塊，W0 在 SHA_MSG0），再寫 SHA_CTRL.START；
+  引擎在 65 個時脈內處理完，結果累積在 SHA_DIGEST0..7。START 之後 SHA_MSG 立刻可以寫下一個區塊（雙緩衝）；
+  STATUS.SHA_PEND=1 時區塊還在排隊，不可改寫 SHA_MSG。除錯認證（RMA）與軟體共用引擎，認證優先，軟體的雜湊鏈不受影響。
+registers:
+  - name: STATUS
+    offset: 0x00
+    desc: lifecycle、除錯認證與 SHA 引擎狀態。
+    fields:
+      - name: LC
+        bits: "1:0"
+        access: RO
+        desc: 解碼後的 lifecycle（OTP_VALID=0 時讀到 PROD）
+        enum:
+          - {name: DEV, value: 0, desc: 開發，除錯全開}
+          - {name: PROD, value: 1, desc: 量產，除錯鎖死、SBA 關閉}
+          - {name: RMA, value: 2, desc: 退貨分析，除錯需 authdata token 解鎖}
+      - {name: LC_BAD, bits: 2, access: RO, desc: lc_state_i 不是任何有效編碼（DEV/PROD/RMA）}
+      - {name: OTP_VALID, bits: 3, access: RO, desc: otp_valid_i 已拉高}
+      - {name: DBG_UNLOCKED, bits: 4, access: RO, desc: 除錯模組目前為已認證（DEV，或 RMA 解鎖成功）}
+      - {name: AUTH_LOCKOUT, bits: 5, access: RO, desc: 認證失敗次數已達上限，鎖到下一次 POR}
+      - {name: AUTH_BUSY, bits: 6, access: RO, desc: 認證雜湊計算中或失敗後的等待期間}
+      - {name: AUTH_FAILS, bits: "11:8", access: RO, desc: 認證失敗次數（POR 網域）}
+      - {name: SHA_BUSY, bits: 16, access: RO, desc: 引擎正在處理軟體的區塊}
+      - {name: SHA_PEND, bits: 17, access: RO, desc: 軟體區塊已排隊、尚未載入引擎；此時不可寫 SHA_MSG}
+      - {name: SHA_AUTH, bits: 18, access: RO, desc: 引擎正被除錯認證使用}
+
+  - name: CTRL
+    offset: 0x04
+    desc: 一次性鎖定，寫 1 設定，只有系統重置能清除。
+    fields:
+      - {name: KEY_LOCK, bits: 0, access: W1S, desc: 之後 ROT_HASH 與 MIN_VERSION 讀回 0（開機 ROM 跳轉前設定）}
+      - {name: BOOT_LOCK, bits: 1, access: W1S, desc: 之後 BOOT_REC 的寫入被忽略}
+
+  - name: BOOT_STAT
+    offset: 0x08
+    desc: 開機紀錄（POR 網域，系統重置後保留）。內容由開機 ROM 定義，見手冊。
+    fields:
+      - {name: VAL, bits: "31:0", access: RO, reset: 0, desc: 最後一次寫入 BOOT_REC 的值}
+
+  - name: BOOT_REC
+    offset: 0x0C
+    swmod: true
+    rwtest: false
+    desc: 寫入開機紀錄（BOOT_LOCK=0 時寫入 BOOT_STAT，PSTRB 必須全為 1）。
+    fields:
+      - {name: VAL, bits: "31:0", access: W1P, desc: 開機紀錄值}
+
+  - name: MIN_VERSION
+    offset: 0x10
+    desc: 防回滾的最低映像版本（otp_min_version_i；KEY_LOCK=1 時讀 0）。
+    fields:
+      - {name: VAL, bits: "31:0", access: RO, desc: 最低版本}
+
+  - name: IS
+    offset: 0x14
+    desc: 中斷狀態（PLIC 12），寫 1 清除。
+    fields:
+      - {name: SHA_DONE, bits: 0, access: W1C, desc: 軟體區塊處理完成}
+      - {name: AUTH_FAIL, bits: 1, access: W1C, desc: 一次除錯認證失敗}
+      - {name: AUTH_OK, bits: 2, access: W1C, desc: 除錯認證成功（除錯已解鎖）}
+      - {name: LOCKOUT, bits: 3, access: W1C, desc: 認證失敗達上限}
+
+  - name: IE
+    offset: 0x18
+    desc: 中斷致能，位元同 IS。
+    fields:
+      - {name: SHA_DONE, bits: 0, access: RW, reset: 0, desc: 致能}
+      - {name: AUTH_FAIL, bits: 1, access: RW, reset: 0, desc: 致能}
+      - {name: AUTH_OK, bits: 2, access: RW, reset: 0, desc: 致能}
+      - {name: LOCKOUT, bits: 3, access: RW, reset: 0, desc: 致能}
+
+  - name: ROT_HASH
+    offset: 0x20
+    count: 8
+    stride: 0x4
+    desc: 開機公鑰雜湊第 {n} 字（otp_rot_key_hash_i，字 0 = 雜湊的最高 32 位元；KEY_LOCK=1 時讀 0）。
+    fields:
+      - {name: VAL, bits: "31:0", access: RO, desc: 雜湊字}
+
+  - name: SHA_CTRL
+    offset: 0x40
+    swmod: true
+    rwtest: false
+    desc: SHA 控制，寫入當拍生效。同時寫 INIT 和 START 時先 INIT。
+    fields:
+      - {name: INIT, bits: 0, access: W1P, desc: SHA_DIGEST 設為 FIPS 180-4 初始值（只在 SHA_BUSY=0 且 SHA_PEND=0 時寫）}
+      - {name: START, bits: 1, access: W1P, desc: 把 SHA_MSG 排入引擎（SHA_PEND=1 時忽略）}
+
+  - name: SHA_MSG
+    offset: 0x80
+    count: 16
+    stride: 0x4
+    desc: 訊息區塊第 {n} 字（大端序的 W{n}）。
+    fields:
+      - {name: VAL, bits: "31:0", access: RW, reset: 0, desc: 訊息字}
+
+  - name: SHA_DIGEST
+    offset: 0xC0
+    count: 8
+    stride: 0x4
+    desc: 雜湊值第 {n} 字（H{n}）。
+    fields:
+      - {name: VAL, bits: "31:0", access: RO, desc: 雜湊字}
+
+  - name: IPID
+    offset: 0xFFC
+    desc: IP 識別碼。
+    fields:
+      - {name: ID, bits: "31:0", access: RO, value: 0x53450100, desc: "\"SE\" v1.0"}

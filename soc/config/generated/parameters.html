@@ -1,0 +1,82 @@
+<!-- SPDX-License-Identifier: LicenseRef-WiSilicon-Proprietary
+     Copyright (c) 2026 WiSilicon. All rights reserved.
+     Magpie_M1B — see LICENSE for terms. -->
+<style>table{border-collapse:collapse;color:var(--text,#222)}th,td{border:1px solid var(--border,#aaa);padding:.35em}th{background:var(--surface,#eee)}</style>
+<table><thead><tr><th>Block</th><th>Parameter</th><th>Default</th></tr></thead><tbody>
+<tr><td>apb_i2c</td><td>FIFO_DEPTH</td><td>8</td></tr>
+<tr><td>apb_i2c</td><td>FIFO_AW</td><td>3</td></tr>
+<tr><td>apb_i2c</td><td>FILT</td><td>4</td></tr>
+<tr><td>apb_spi</td><td>FIFO_DEPTH</td><td>8</td></tr>
+<tr><td>apb_spi</td><td>FIFO_AW</td><td>3</td></tr>
+<tr><td>apb_gpio</td><td>SAFETY</td><td>0</td></tr>
+<tr><td>apb_timer</td><td>SAFETY</td><td>0</td></tr>
+<tr><td>apb_wdt</td><td>RST_CYCLES</td><td>16</td></tr>
+<tr><td>apb_wdt</td><td>SAFETY</td><td>0</td></tr>
+<tr><td>apb_wdt</td><td>AUTO_EN</td><td>0</td></tr>
+<tr><td>apb_can</td><td>RXF_DEPTH</td><td>4</td></tr>
+<tr><td>apb_can</td><td>RXF_AW</td><td>2</td></tr>
+<tr><td>axi_xbar</td><td>NM</td><td>2</td></tr>
+<tr><td>axi_xbar</td><td>NS</td><td>5</td></tr>
+<tr><td>axi_xbar</td><td>IDW</td><td>4</td></tr>
+<tr><td>axi_xbar</td><td>AW</td><td>32</td></tr>
+<tr><td>axi_xbar</td><td>DW</td><td>32</td></tr>
+<tr><td>axi_xbar</td><td>MAXO</td><td>4</td></tr>
+<tr><td>axi_xbar</td><td>S_BASE</td><td>{32&#x27;h1000_0000, 32&#x27;h0C00_0000, 32&#x27;h0200_0000,
+                                    32&#x27;h2000_0000, 32&#x27;h0000_0000}</td></tr>
+<tr><td>axi_xbar</td><td>S_MASK</td><td>{32&#x27;hFFFF_0000, 32&#x27;hFC00_0000, 32&#x27;hFFFF_0000,
+                                    32&#x27;hFFFE_0000, 32&#x27;hFFFF_C000}</td></tr>
+<tr><td>axi_xbar</td><td>CONN</td><td>{NM*NS{1&#x27;b1}}</td></tr>
+<tr><td>axi_xbar</td><td>PARITY</td><td>0</td></tr>
+<tr><td>axi_xbar</td><td>MIW</td><td>(NM &gt; 1) ? $clog2(NM) : 1</td></tr>
+<tr><td>axi_xbar</td><td>SIDW</td><td>IDW + MIW</td></tr>
+<tr><td>axi_xbar</td><td>SW</td><td>$clog2(NS + 1)</td></tr>
+<tr><td>axi_xbar</td><td>CW</td><td>$clog2(MAXO + 1)</td></tr>
+<tr><td>axi_xbar</td><td>SBW</td><td>DW / 8</td></tr>
+<tr><td>axi_xbar</td><td>IDC</td><td>(IDW + 7) / 8</td></tr>
+<tr><td>axi_xbar</td><td>SIDC</td><td>(SIDW + 7) / 8</td></tr>
+<tr><td>axi_xbar</td><td>AXCK</td><td>AW / 8 + IDC + 3</td></tr>
+<tr><td>axi_xbar</td><td>SXCK</td><td>AW / 8 + SIDC + 3</td></tr>
+<tr><td>axi_xbar</td><td>WCK</td><td>DW / 8 + 1</td></tr>
+<tr><td>axi_xbar</td><td>BCK</td><td>IDC + 1</td></tr>
+<tr><td>axi_xbar</td><td>SBCK</td><td>SIDC + 1</td></tr>
+<tr><td>axi_xbar</td><td>RCK</td><td>DW / 8 + IDC + 1</td></tr>
+<tr><td>axi_xbar</td><td>SRCK</td><td>DW / 8 + SIDC + 1</td></tr>
+<tr><td>axi2apb</td><td>IDW</td><td>5</td></tr>
+<tr><td>axi2apb</td><td>AW</td><td>32</td></tr>
+<tr><td>axi2apb</td><td>NSLV</td><td>8</td></tr>
+<tr><td>axi2apb</td><td>BASE</td><td>32&#x27;h1000_0000</td></tr>
+<tr><td>axi2apb</td><td>WIN_BITS</td><td>16</td></tr>
+<tr><td>axi2apb</td><td>SLOT_BITS</td><td>12</td></tr>
+<tr><td>axi2apb</td><td>PARITY</td><td>0</td></tr>
+<tr><td>axi2apb</td><td>APB_PARITY</td><td>0</td></tr>
+<tr><td>axi2apb</td><td>SLW</td><td>(NSLV &gt; 1) ? $clog2(NSLV) : 1</td></tr>
+<tr><td>axi2apb</td><td>IDC</td><td>(IDW + 7) / 8</td></tr>
+<tr><td>axi2apb</td><td>AXCK</td><td>AW / 8 + IDC + 3</td></tr>
+<tr><td>axi2apb</td><td>WCK</td><td>32 / 8 + 1</td></tr>
+<tr><td>axi2apb</td><td>BCK</td><td>IDC + 1</td></tr>
+<tr><td>axi2apb</td><td>RCK</td><td>32 / 8 + IDC + 1</td></tr>
+<tr><td>CPU</td><td>RESET_PC</td><td>32&#x27;h0000_0000</td></tr>
+<tr><td>CPU</td><td>ROM_HEX</td><td>&quot;&quot;</td></tr>
+<tr><td>CPU</td><td>SRAM_HEX</td><td>&quot;&quot;</td></tr>
+<tr><td>CPU</td><td>ROM_WORDS</td><td>4096</td></tr>
+<tr><td>CPU</td><td>SRAM_WORDS</td><td>32768</td></tr>
+<tr><td>CPU</td><td>MEM_READ_LATENCY</td><td>0</td></tr>
+<tr><td>CPU</td><td>RV32A</td><td>0</td></tr>
+<tr><td>CPU</td><td>PMP_ENTRIES</td><td>0</td></tr>
+<tr><td>CPU</td><td>PMP_GRANULARITY</td><td>0</td></tr>
+<tr><td>CPU</td><td>LOCKSTEP</td><td>0</td></tr>
+<tr><td>CPU</td><td>LOCKSTEP_OFFSET</td><td>2</td></tr>
+<tr><td>CPU</td><td>LOCKSTEP_SHADOW_BP</td><td>0</td></tr>
+<tr><td>CPU</td><td>MEM_ECC</td><td>0</td></tr>
+<tr><td>CPU</td><td>MEM_FASTPATH</td><td>0</td></tr>
+<tr><td>CPU</td><td>FASTPATH_FETCH_REG</td><td>0</td></tr>
+<tr><td>CPU</td><td>MEM_SCRUB</td><td>0</td></tr>
+<tr><td>CPU</td><td>SAFETY_NMI</td><td>0</td></tr>
+<tr><td>CPU</td><td>SAFETY_PINS</td><td>0</td></tr>
+<tr><td>CPU</td><td>SAFETY_WDT_ASYNC</td><td>0</td></tr>
+<tr><td>CPU</td><td>BUS_ERR_EN</td><td>0</td></tr>
+<tr><td>CPU</td><td>SAFETY_WDT</td><td>0</td></tr>
+<tr><td>CPU</td><td>FLASH_XIP</td><td>0</td></tr>
+<tr><td>CPU</td><td>FLASH_LINE_CRC</td><td>0</td></tr>
+<tr><td>CPU</td><td>ICACHE_BYTES</td><td>0</td></tr>
+</tbody></table>

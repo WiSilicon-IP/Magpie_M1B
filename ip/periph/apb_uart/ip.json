@@ -1,0 +1,27 @@
+{
+  "id": "periph.apb_uart",
+  "name": "apb_uart",
+  "version": "1.0",
+  "kind": "peripheral",
+  "description": "UART, 16x oversampling, 5-8N/E/O 1/2, 16-deep FIFOs",
+  "license": "LicenseRef-WiSilicon-Proprietary (clean-room design, see LICENSE)",
+  "bus": { "protocol": "apb4", "role": "subordinate", "addr_bits": 12, "wait_states": 0, "pslverr": "unmapped offsets" },
+  "clock_reset": { "clock": "pclk", "clock_enable": "pclken", "reset": "presetn", "reset_type": "async-active-low" },
+  "interrupts": [ { "name": "irq_o", "type": "level-high", "plic_source": 1 } ],
+  "pins": [
+    { "name": "uart_tx_o", "dir": "out", "width": 1 },
+    { "name": "uart_rx_i", "dir": "in", "width": 1 }
+  ],
+  "soc_base": "0x10000000",
+  "ipid": "0x55410100 @ 0xFFC",
+  "files": {
+    "regs_spec": "regs/apb_uart.yaml",
+    "filelist": "rtl/apb_uart.f",
+    "top": "rtl/apb_uart.v",
+    "c_header": "sw/apb_uart_regs.h",
+    "manual": "docs/apb_uart.html",
+    "register_table": "docs/apb_uart_regs.html",
+    "testbench": "dv/tb_apb_uart.sv"
+  },
+  "generator": "ip/common/regs/regtool.py"
+}

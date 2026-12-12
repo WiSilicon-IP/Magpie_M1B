@@ -1,0 +1,100 @@
+{
+  "copyright": "Copyright (c) 2026 WiSilicon. All rights reserved. LicenseRef-WiSilicon-Proprietary; see LICENSE.",
+  "name": "apb_i2c",
+  "version": "1.1",
+  "desc": "APB4 I2C master + 7-bit slave controller",
+  "width": 32,
+  "registers": [
+    { "name": "CTRL", "offset": "0x00", "access": "RW", "reset": "0x0",
+      "desc": "Control",
+      "fields": [
+        { "name": "EN",    "lsb": 0, "width": 1, "desc": "Controller enable (master engine)" },
+        { "name": "SLVEN", "lsb": 1, "width": 1, "desc": "Slave engine enable (needs EN)" }
+      ] },
+    { "name": "STATUS", "offset": "0x04", "access": "RO", "reset": "0x00000044",
+      "desc": "Status",
+      "fields": [
+        { "name": "MBUSY",   "lsb": 0,  "width": 1, "desc": "Master executing a command" },
+        { "name": "BUSBUSY", "lsb": 1,  "width": 1, "desc": "START seen on the bus, no STOP yet" },
+        { "name": "CMDE",    "lsb": 2,  "width": 1, "reset": "0x1", "desc": "Command FIFO empty" },
+        { "name": "CMDF",    "lsb": 3,  "width": 1, "desc": "Command FIFO full" },
+        { "name": "RXNE",    "lsb": 4,  "width": 1, "desc": "Master RX FIFO not empty" },
+        { "name": "SADDR",   "lsb": 5,  "width": 1, "desc": "Slave currently addressed" },
+        { "name": "STXE",    "lsb": 6,  "width": 1, "reset": "0x1", "desc": "Slave TX FIFO empty" },
+        { "name": "SDIR",    "lsb": 7,  "width": 1, "desc": "Slave direction: 1 = master reads" },
+        { "name": "SRXNE",   "lsb": 8,  "width": 1, "desc": "Slave RX FIFO not empty" },
+        { "name": "CMDLVL",  "lsb": 12, "width": 4, "desc": "Command FIFO level" },
+        { "name": "RXLVL",   "lsb": 16, "width": 4, "desc": "Master RX FIFO level" },
+        { "name": "STXLVL",  "lsb": 20, "width": 4, "desc": "Slave TX FIFO level" },
+        { "name": "SRXLVL",  "lsb": 24, "width": 4, "desc": "Slave RX FIFO level" }
+      ] },
+    { "name": "CMD", "offset": "0x08", "access": "WO", "reset": "0x0", "swmod": true, "rwtest": false,
+      "desc": "Master command, pushed into the 8-entry command FIFO",
+      "fields": [
+        { "name": "DATA",   "lsb": 0,  "width": 8, "desc": "Byte to transmit (ignored for READ)" },
+        { "name": "START",  "lsb": 8,  "width": 1, "desc": "Generate (repeated) START before the byte" },
+        { "name": "STOP",   "lsb": 9,  "width": 1, "desc": "Generate STOP after the byte" },
+        { "name": "READ",   "lsb": 10, "width": 1, "desc": "Receive a byte instead of transmitting" },
+        { "name": "NACK",   "lsb": 11, "width": 1, "desc": "READ: answer NACK (last byte)" },
+        { "name": "NOBYTE", "lsb": 12, "width": 1, "desc": "No byte phase (pure START and/or STOP)" }
+      ] },
+    { "name": "RXDATA", "offset": "0x0C", "access": "RO", "reset": "0x0", "swacc": true, "rwtest": false,
+      "desc": "Read pops one byte from the master RX FIFO (0 when empty)",
+      "fields": [ { "name": "DATA", "lsb": 0, "width": 8 } ] },
+    { "name": "CLKDIV", "offset": "0x10", "access": "RW", "reset": "0xF9",
+      "desc": "Master base tick = DIV+1 PCLK cycles. With SCLT zero, nominal f_SCL = f_PCLK/(4*(DIV+1)), excluding filter delay and stretching. Reset 0xF9. DIV >= 7 recommended.",
+      "fields": [ { "name": "DIV", "lsb": 0, "width": 16 } ] },
+    { "name": "SADDR", "offset": "0x14", "access": "RW", "reset": "0x0",
+      "desc": "Slave own address",
+      "fields": [ { "name": "ADDR", "lsb": 0, "width": 7 } ] },
+    { "name": "STXDATA", "offset": "0x18", "access": "WO", "reset": "0x0", "swmod": true, "rwtest": false,
+      "desc": "Write pushes a byte into the slave TX FIFO (data returned to a reading master)",
+      "fields": [ { "name": "DATA", "lsb": 0, "width": 8 } ] },
+    { "name": "SRXDATA", "offset": "0x1C", "access": "RO", "reset": "0x0", "swacc": true, "rwtest": false,
+      "desc": "Read pops one byte written to us by a master (0 when empty)",
+      "fields": [ { "name": "DATA", "lsb": 0, "width": 8 } ] },
+    { "name": "INT_EN", "offset": "0x20", "access": "RW", "reset": "0x0",
+      "desc": "Interrupt enable",
+      "fields": [
+        { "name": "CMDE",   "lsb": 0, "width": 1 },
+        { "name": "RXNE",   "lsb": 1, "width": 1 },
+        { "name": "NACK",   "lsb": 2, "width": 1 },
+        { "name": "ARBLOST","lsb": 3, "width": 1 },
+        { "name": "DONE",   "lsb": 4, "width": 1 },
+        { "name": "SADDR",  "lsb": 5, "width": 1 },
+        { "name": "SSTOP",  "lsb": 6, "width": 1 },
+        { "name": "STXREQ", "lsb": 7, "width": 1 },
+        { "name": "SRXNE",  "lsb": 8, "width": 1 }
+      ] },
+    { "name": "INT_STAT", "offset": "0x24", "reset": "0x1",
+      "desc": "Interrupt status; irq = |(INT_STAT & INT_EN). Master halts while NACK or ARBLOST is set.",
+      "fields": [
+        { "name": "CMDE",   "lsb": 0, "width": 1, "access": "RO", "reset": "0x1", "desc": "Command FIFO empty and master idle" },
+        { "name": "RXNE",   "lsb": 1, "width": 1, "access": "RO",  "desc": "Master RX FIFO not empty" },
+        { "name": "NACK",   "lsb": 2, "width": 1, "access": "W1C", "desc": "Transmitted byte was not acknowledged (bus held)" },
+        { "name": "ARBLOST","lsb": 3, "width": 1, "access": "W1C", "desc": "Arbitration lost (bus released)" },
+        { "name": "DONE",   "lsb": 4, "width": 1, "access": "W1C", "desc": "STOP generated, or last queued command finished" },
+        { "name": "SADDR",  "lsb": 5, "width": 1, "access": "W1C", "desc": "Slave addressed" },
+        { "name": "SSTOP",  "lsb": 6, "width": 1, "access": "W1C", "desc": "STOP after slave transaction" },
+        { "name": "STXREQ", "lsb": 7, "width": 1, "access": "RO",  "desc": "Slave stretching SCL, waiting for STXDATA" },
+        { "name": "SRXNE",  "lsb": 8, "width": 1, "access": "RO",  "desc": "Slave RX FIFO not empty" }
+      ] },
+    { "name": "FIFO_CTRL", "offset": "0x28", "reset": "0x0",
+      "desc": "FIFO flush",
+      "fields": [
+        { "name": "CMDFLUSH", "lsb": 0, "width": 1, "access": "W1P" },
+        { "name": "RXFLUSH",  "lsb": 1, "width": 1, "access": "W1P" },
+        { "name": "STXFLUSH", "lsb": 2, "width": 1, "access": "W1P" },
+        { "name": "SRXFLUSH", "lsb": 3, "width": 1, "access": "W1P" }
+      ] },
+    { "name": "SCLT", "offset": "0x2C", "access": "RW", "reset": "0x0",
+      "desc": "Extra PCLK cycles in master data-bit low and high phases; LOW also extends bus-free time after STOP. Any nonzero SCLT changes START and STOP setup from one base tick to two base ticks plus LOW. Zero preserves legacy timing. Program only while disabled.",
+      "fields": [
+        { "name": "LOW", "lsb": 0, "width": 16 },
+        { "name": "HIGH", "lsb": 16, "width": 16 }
+      ] },
+    { "name": "ID", "offset": "0xFFC", "access": "RO", "reset": "0x49320100",
+      "desc": "IP identification ('I2', v1.0)",
+      "fields": [ { "name": "ID", "lsb": 0, "width": 32, "value": "0x49320100" } ] }
+  ]
+}

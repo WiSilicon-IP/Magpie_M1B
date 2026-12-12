@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apb_timer Datasheet</title>
+<meta name="magpie:doc" content="datasheet">
+<meta name="magpie:ip" content="periph.apb_timer">
+<meta name="magpie:version" content="1.0">
+<style>
+:root{--bg:#ffffff;--fg:#1b2026;--muted:#5b6672;--line:#d6dbe0;--panel:#f5f7f8;--accent:#0f6e6a;
+--ok:#2d7a3a;--okbg:#e3f2e5;--warn:#a45a00;--warnbg:#fbefdc;--bad:#b0322b;--badbg:#f8e4e2}
+@media (prefers-color-scheme:dark){:root{--bg:#14181c;--fg:#e4e8ec;--muted:#9aa5b0;--line:#2e3740;--panel:#1b2127;
+--accent:#4cc2b9;--ok:#6fcf7e;--okbg:#173320;--warn:#f0a94a;--warnbg:#3a2a12;--bad:#f07a72;--badbg:#3d1c1a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14.5px/1.65 "Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 16px 64px}
+header{border-bottom:2px solid var(--accent);padding-bottom:14px;margin-bottom:6px}
+.brand{font:600 12px/1 Consolas,monospace;letter-spacing:.08em;color:var(--accent);text-transform:uppercase}
+h1{font-size:28px;margin:6px 0 2px}
+.sub{color:var(--muted)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:var(--muted);margin-top:8px}
+h2{font-size:18px;margin:34px 0 10px;padding-top:6px;border-top:1px solid var(--line)}
+h2 .n{color:var(--accent);font-family:Consolas,monospace;margin-right:8px}
+h3{font-size:15px;margin:20px 0 6px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{border-bottom:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--panel);color:var(--muted);font-size:12px;letter-spacing:.03em}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:5px;margin:8px 0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+code{font-family:Consolas,"IBM Plex Mono",monospace;font-size:.9em}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:10px 12px;overflow-x:auto;font-size:12.5px;line-height:1.5}
+.chip{display:inline-block;font-size:11.5px;font-weight:700;padding:0 8px;border-radius:10px;line-height:20px}
+.ok{background:var(--okbg);color:var(--ok)}.warn{background:var(--warnbg);color:var(--warn)}.bad{background:var(--badbg);color:var(--bad)}
+.feat{columns:2 320px;padding-left:18px}
+.fig{border:1px solid var(--line);border-radius:5px;padding:10px;overflow-x:auto;background:var(--panel)}
+.fig svg{display:block;width:100%;height:auto;min-width:640px}
+.fig svg .box{fill:var(--bg);stroke:var(--fg);stroke-width:1.3}
+.fig svg .hi{fill:var(--okbg);stroke:var(--accent);stroke-width:1.5}
+.fig svg text{fill:var(--fg);font:13px system-ui,sans-serif}
+.fig svg .s{fill:var(--muted);font-size:11px}
+.fig svg .ln{stroke:var(--fg);stroke-width:1.5;fill:none}
+.cap{font-size:12px;color:var(--muted);margin-top:4px}
+.note{background:var(--warnbg);border-radius:4px;padding:10px 14px}
+@media print{h2{break-after:avoid}.tw,.fig{break-inside:avoid}}
+</style>
+</head>
+<body><main>
+
+<header>
+  <div class="brand">Magpie_M1A · Datasheet</div>
+  <h1>apb_timer</h1>
+  <div class="sub">APB4 雙通道 32 位元遞減計時器：8 位元預除、週期 / 單次 / 自由執行、除錯暫停</div>
+  <div class="meta">
+    <span>design_id <code>periph.apb_timer</code></span>
+    <span>version 1.0</span>
+    <span>RTL commit <code>e91426c</code></span>
+    <span>date 2026-11-26</span>
+    <span>status <span class="chip warn">draft</span></span>
+  </div>
+</header>
+
+<section id="overview">
+<h2><span class="n">1</span>概述與特色</h2>
+<p>apb_timer 提供兩個獨立的 32 位元遞減計數器，用於作業系統節拍、逾時與時間戳，位於 SoC APB 區第 4 個 4 KB 視窗。CPU 在除錯暫停時，計數器跟著暫停，單步除錯不會被計時中斷打斷。設計為自行撰寫（clean-room），以 WiSilicon 專有授權交付（見 LICENSE）。</p>
+<ul class="feat">
+  <li>APB4 從端，零等待讀寫，支援 PSTRB，未對應位址回 PSLVERR</li>
+  <li>兩個 32 位元遞減計數器，各有 8 位元預除器（÷1–÷256）</li>
+  <li>週期、單次（到期自動關閉 EN）、自由執行（繞回 0xFFFFFFFF）三種模式</li>
+  <li>寫 LOAD 立即重新開始，VALUE 隨時可讀</li>
+  <li>週期 = (LOAD+1) × (PRESC+1) 個 pclk，以週期精確的測試驗證</li>
+  <li>dbg_halt_i 凍結兩個通道</li>
+</ul>
+</section>
+
+<section id="block-diagram">
+<h2><span class="n">2</span>方塊圖</h2>
+<div class="fig">
+<svg viewBox="0 0 760 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="apb_timer block diagram">
+  <text class="s" x="10" y="16">時脈域：全部 pclk</text>
+  <rect class="box" x="10" y="80" width="120" height="60" rx="4"/><text x="70" y="107" text-anchor="middle">APB4 slave</text><text class="s" x="70" y="125" text-anchor="middle">pclken / PSLVERR</text>
+  <rect class="hi" x="170" y="25" width="160" height="170" rx="4"/><text x="250" y="50" text-anchor="middle">apb_timer_regs</text><text class="s" x="250" y="70" text-anchor="middle">regtool 產生</text>
+  <text class="s" x="250" y="105" text-anchor="middle">CH_LOAD0/1 CH_VALUE0/1</text><text class="s" x="250" y="125" text-anchor="middle">CH_CTRL0/1 CH_IS0/1</text><text class="s" x="250" y="145" text-anchor="middle">IPID</text>
+  <rect class="box" x="400" y="30" width="200" height="60" rx="4"/><text x="500" y="55" text-anchor="middle">通道 0</text><text class="s" x="500" y="75" text-anchor="middle">預除 → 32 位元遞減 → 到期</text>
+  <rect class="box" x="400" y="125" width="200" height="60" rx="4"/><text x="500" y="150" text-anchor="middle">通道 1</text><text class="s" x="500" y="170" text-anchor="middle">預除 → 32 位元遞減 → 到期</text>
+  <path class="ln" d="M130 110 H170 M330 60 H400 M330 155 H400 M600 60 H640 V155 H600"/>
+  <text class="s" x="650" y="105">dbg_halt_i</text>
+  <path class="ln" d="M250 195 V210 H40"/><text class="s" x="50" y="207">irq_o</text>
+</svg>
+</div>
+<div class="cap">圖 1. apb_timer 架構。到期事件設定 CH_IS.EXP；單次模式到期時硬體清除 CH_CTRL.EN。</div>
+</section>
+
+<section id="interfaces">
+<h2><span class="n">3</span>介面與腳位</h2>
+<div class="tw"><table>
+<tr><th>訊號</th><th>方向</th><th class="num">寬度</th><th>時脈域</th><th>說明</th></tr>
+<tr><td><code>pclk</code></td><td>in</td><td class="num">1</td><td>—</td><td>APB 與計數時脈</td></tr>
+<tr><td><code>presetn</code></td><td>in</td><td class="num">1</td><td>非同步</td><td>重置，低態有效</td></tr>
+<tr><td><code>pclken</code></td><td>in</td><td class="num">1</td><td>pclk</td><td>APB 時脈致能；同頻時接 1。不影響計數</td></tr>
+<tr><td><code>psel / penable / pwrite</code></td><td>in</td><td class="num">1</td><td>pclk</td><td>APB4 控制</td></tr>
+<tr><td><code>paddr</code></td><td>in</td><td class="num">12</td><td>pclk</td><td>視窗內位址</td></tr>
+<tr><td><code>pwdata / pstrb / pprot</code></td><td>in</td><td class="num">32 / 4 / 3</td><td>pclk</td><td>寫入資料、位元組致能；pprot 不檢查</td></tr>
+<tr><td><code>prdata</code></td><td>out</td><td class="num">32</td><td>pclk</td><td>讀取資料（組合輸出）</td></tr>
+<tr><td><code>pready / pslverr</code></td><td>out</td><td class="num">1</td><td>pclk</td><td>恆 1；未對應位址回 PSLVERR</td></tr>
+<tr><td><code>dbg_halt_i</code></td><td>in</td><td class="num">1</td><td>pclk</td><td>1 = 暫停兩個通道的預除與計數；暫存器仍可讀寫。須與 pclk 同步</td></tr>
+<tr><td><code>irq_o</code></td><td>out</td><td class="num">1</td><td>pclk</td><td>中斷，高準位有效</td></tr>
+</table></div>
+<p>APB4 支援程度：零等待；PSTRB 逐位元組生效；PPROT 忽略；PSLVERR 只在未對應位址回 1。寫 CH_LOAD 時，計數器載入的是依 PSTRB 合併後的 LOAD 值（與 LOAD 暫存器一致）。</p>
+</section>
+
+<section id="parameters">
+<h2><span class="n">4</span>參數</h2>
+<p>N/A — apb_timer 沒有對外參數，通道數固定 2。</p>
+</section>
+
+<section id="registers">
+<h2><span class="n">5</span>暫存器摘要</h2>
+<p>基底位址 <code>0x1000_4000</code>（SoC 預設），通道 1 暫存器在通道 0 + 0x20。完整位元欄位見 <a href="apb_timer_regs.html">暫存器手冊</a>；C header <code>sw/apb_timer_regs.h</code>。表格由 regtool 產生，勿手改。</p>
+<div class="tw"><table>
+<tr><th class="num">偏移</th><th>名稱</th><th>存取</th><th class="num">重置值</th><th>說明</th></tr>
+<!-- regtool:summary:begin -->
+<tr><td class="num"><code>0x000</code></td><td><code>CH_LOAD0</code></td><td>RW</td><td class="num"><code>0x00000000</code></td><td>通道 0 重載值。寫入時立即把計數器設為此值並重置預除器。</td></tr>
+<tr><td class="num"><code>0x004</code></td><td><code>CH_VALUE0</code></td><td>RO</td><td class="num"><code>0x00000000</code></td><td>通道 0 目前計數值。</td></tr>
+<tr><td class="num"><code>0x008</code></td><td><code>CH_CTRL0</code></td><td>RW</td><td class="num"><code>0x00000000</code></td><td>通道 0 控制。</td></tr>
+<tr><td class="num"><code>0x00C</code></td><td><code>CH_IS0</code></td><td>W1C</td><td class="num"><code>0x00000000</code></td><td>通道 0 中斷狀態，寫 1 清除。</td></tr>
+<tr><td class="num"><code>0x020</code></td><td><code>CH_LOAD1</code></td><td>RW</td><td class="num"><code>0x00000000</code></td><td>通道 1 重載值。寫入時立即把計數器設為此值並重置預除器。</td></tr>
+<tr><td class="num"><code>0x024</code></td><td><code>CH_VALUE1</code></td><td>RO</td><td class="num"><code>0x00000000</code></td><td>通道 1 目前計數值。</td></tr>
+<tr><td class="num"><code>0x028</code></td><td><code>CH_CTRL1</code></td><td>RW</td><td class="num"><code>0x00000000</code></td><td>通道 1 控制。</td></tr>
+<tr><td class="num"><code>0x02C</code></td><td><code>CH_IS1</code></td><td>W1C</td><td class="num"><code>0x00000000</code></td><td>通道 1 中斷狀態，寫 1 清除。</td></tr>
+<tr><td class="num"><code>0x040</code></td><td><code>SFT_CTRL</code></td><td>RW</td><td class="num"><code>0x00000000</code></td><td>安全控制。上鎖後不可寫。</td></tr>
+<tr><td class="num"><code>0x044</code></td><td><code>SFT_LOCK</code></td><td>W1S</td><td class="num"><code>0x00000000</code></td><td>一次性鎖定（HSR-TMR-01）。LOCK 寫 1 後 CH_LOAD、CH_CTRL、SFT_CTRL 的寫入被忽略，直到重置。</td></tr>
+<tr><td class="num"><code>0x048</code></td><td><code>SFT_STAT</code></td><td>RO</td><td class="num"><code>0x00000000</code></td><td>安全狀態（唯讀）。CMPERR、PERR 保持到重置並送出 safety_req_o。</td></tr>
+<tr><td class="num"><code>0xFFC</code></td><td><code>IPID</code></td><td>RO</td><td class="num"><code>0x544D0101</code></td><td>IP 識別碼。</td></tr>
+<!-- regtool:summary:end -->
+</table></div>
+</section>
+
+<section id="operation">
+<h2><span class="n">6</span>功能說明與操作流程</h2>
+<p>每 PRESC+1 個 pclk 產生一個計數節拍（EN=1 且 dbg_halt_i=0）。每個節拍 VALUE&gt;0 時減 1；VALUE=0 時到期，設 CH_IS.EXP，並依模式處理：</p>
+<div class="tw"><table>
+<tr><th>MODE</th><th>到期後</th><th>中斷間隔</th></tr>
+<tr><td>0 週期</td><td>VALUE ← LOAD</td><td>(LOAD+1) × (PRESC+1) pclk</td></tr>
+<tr><td>1 單次</td><td>停在 0，CTRL.EN 由硬體清 0</td><td>一次</td></tr>
+<tr><td>2 自由執行</td><td>VALUE ← 0xFFFFFFFF</td><td>第一次 (LOAD+1)×(PRESC+1)，之後每 2<sup>32</sup> 個節拍</td></tr>
+</table></div>
+<p>寫 LOAD 同時把 VALUE 設為該值並重置預除器。起算點：EN 已為 1 時寫 LOAD，從寫 LOAD 那一拍起算；EN 為 0 時寫 LOAD，計數器停在 LOAD，從之後寫 EN=1 那一拍起算（第一個計數節拍在 PRESC+1 拍後）。兩種情況到期時間都是 (LOAD+1) × (PRESC+1) 個 PCLK。EN 由 0 變 1 不會重新載入 LOAD，計數器從當時的 VALUE 繼續；需要從頭開始時先寫 LOAD。</p>
+<pre><code>#include "apb_timer_regs.h"
+#define TIMER0 ((apb_timer_regs_t *)0x10004000u)
+
+void tick_init(void) {                      /* 通道 0：PCLK 100 MHz，每 1 ms */
+    TIMER0-&gt;CH_CTRL0 = 0;
+    TIMER0-&gt;CH_LOAD0 = 100000u - 1u;
+    TIMER0-&gt;CH_IS0   = 1u;
+    TIMER0-&gt;CH_CTRL0 = APB_TIMER_FIELD_SET(CH_CTRL0, MODE, APB_TIMER_CH_CTRL0_MODE_PERIODIC)
+                     | APB_TIMER_CH_CTRL0_IE_MASK | APB_TIMER_CH_CTRL0_EN_MASK;
+}
+void stamp_init(void) {                     /* 通道 1：1 MHz 自由執行時間戳 */
+    TIMER0-&gt;CH_LOAD1 = 0xFFFFFFFFu;
+    TIMER0-&gt;CH_CTRL1 = APB_TIMER_FIELD_SET(CH_CTRL1, PRESC, 99)
+                     | APB_TIMER_FIELD_SET(CH_CTRL1, MODE, APB_TIMER_CH_CTRL1_MODE_FREERUN)
+                     | APB_TIMER_CH_CTRL1_EN_MASK;
+}
+uint32_t now_us(void) { return ~TIMER0-&gt;CH_VALUE1; }
+void timer_isr(void) {
+    if (TIMER0-&gt;CH_IS0) { TIMER0-&gt;CH_IS0 = 1u; /* 1 ms tick */ }
+}</code></pre>
+</section>
+
+<section id="timing">
+<h2><span class="n">7</span>時序</h2>
+<div class="tw"><table>
+<tr><th>項目</th><th>數值</th><th>說明</th></tr>
+<tr><td>APB 存取</td><td class="num">2 pclk</td><td>零等待；經 SoC 橋同頻讀約 4 拍、寫約 5 拍</td></tr>
+<tr><td>週期模式中斷間隔</td><td class="num">(LOAD+1)×(PRESC+1) pclk</td><td>LOAD 0–2<sup>32</sup>−1、PRESC 0–255；100 MHz 時最長約 11 000 s</td></tr>
+<tr><td>到期 → IS / irq_o</td><td class="num">1 pclk</td><td>到期那一拍的時脈邊緣設定 IS；irq_o = IS &amp; IE（組合）</td></tr>
+<tr><td>VALUE 讀取</td><td class="num">即時</td><td>讀到的是存取階段當拍的計數值</td></tr>
+<tr><td>dbg_halt_i 生效</td><td class="num">當拍</td><td>為 1 的拍不計數</td></tr>
+</table></div>
+</section>
+
+<section id="clock-reset-irq">
+<h2><span class="n">8</span>時脈、重置與中斷</h2>
+<ul>
+  <li>時脈：單一 pclk；pclken 只限定 APB 存取，計數每個 pclk 進行。</li>
+  <li>重置：presetn 低態非同步。重置後兩個通道 EN=0、LOAD=VALUE=0、PRESC=0、MODE=週期、IE=0、IS=0。</li>
+  <li>中斷：irq_o = |(CH_IS.EXP &amp; CH_CTRL.IE)（兩通道合併），高準位。CH_IS 寫 1 清除。SoC PLIC source ID = 5。</li>
+</ul>
+</section>
+
+<section id="ppa">
+<h2><span class="n">9</span>PPA（含條件）</h2>
+<div class="tw"><table>
+<tr><th>項目</th><th class="num">數值</th><th>條件</th><th>來源</th><th>狀態</th></tr>
+<tr><td><strong>設計目標</strong></td><td class="num"><strong>500 MHz（2.0 ns）</strong></td><td>SoC 設計目標，全 SVT、SS 0.81 V / 125 °C（Hans 2026-11-26 決定）。本 IP 單獨試合成於 2.0 ns：setup 達標（WNS 0.00 ns，0 條違規路徑），面積 851 µm²（2.25 kGE），功耗 0.266 mW（預設切換率，500 MHz）。關鍵路徑為 paddr → prdata 的組合讀取，受 IO 預算（輸入/輸出延遲各 40% 週期）限制；暫存器之間的路徑有餘裕。同條件 28 nm STDCELL_SVT、DC X-2025.06-SP3。下列 2.5 ns 數字保留作對照。</td><td><code>ip/common/regs/syn/run_dc.sh apb_timer 2.0</code> → <code>build/syn/apb_timer/qor.rpt</code></td><td><span class="chip warn">trial</span></td></tr>
+<tr><td>面積</td><td class="num">787 µm²（2.08 kGE）</td><td>28 nm STDCELL_SVT，ssg0p81v125c，DC X-2025.06-SP3 compile_ultra -no_autoungroup</td><td><code>build/syn/apb_timer/area.rpt</code></td><td><span class="chip warn">trial</span></td></tr>
+<tr><td>時序目標</td><td class="num">WNS +0.02 ns @ 2.5 ns</td><td>pclk 2.5 ns（400 MHz），不確定度 0.1 ns，輸入/輸出延遲各 40% 週期，理想時脈</td><td><code>build/syn/apb_timer/qor.rpt</code></td><td><span class="chip warn">trial</span></td></tr>
+<tr><td>功耗</td><td class="num">0.211 mW（動態 200 µW、漏電 10.6 µW）</td><td>DC report_power，預設切換率（未提供 SAIF），400 MHz，同上角落</td><td><code>build/syn/apb_timer/power.rpt</code></td><td><span class="chip warn">trial</span></td></tr>
+</table></div>
+<p class="note">trial = DC 試合成，無 DFT／實體資訊，hold 未修（由 CTS 後處理）；sign-off = APR 後 PT 多角落。kGE 以 STDCELL_SVT 2 輸入 NAND x1（STDCELL_NAND2_CELL）面積 0.378 µm² 換算。報告由 <code>ip/common/regs/syn/run_dc.sh apb_timer 2.5</code> 產生。</p>
+</section>
+
+<section id="verification">
+<h2><span class="n">10</span>驗證狀態</h2>
+<div class="tw"><table>
+<tr><th>項目</th><th>結果</th><th>工具</th><th>證據</th></tr>
+<tr><td>Unit testbench</td><td>PASS，72 項檢查，0 錯誤</td><td>VCS X-2025.06-SP1</td><td><code>dv/tb_apb_timer.sv</code> → <code>build/sim/apb_timer/sim.log</code></td></tr>
+<tr><td>Code coverage</td><td>line 99.1%、branch 97.1%、toggle 97.2%、cond 84.2%</td><td>VCS urg</td><td><code>build/sim/apb_timer/urg/dashboard.txt</code></td></tr>
+<tr><td>協定檢查 / SVA</td><td>0 fail（124 筆傳輸）</td><td>共用 apb4_checker</td><td><code>build/sim/apb_timer/sim.log</code></td></tr>
+<tr><td>Lint</td><td>0 error / 0 warning（waiver 1 條：pprot 未使用）</td><td>SpyGlass X-2025.06-SP1，lint/lint_rtl</td><td><code>build/lint/apb_timer/lint_rtl.moresimple.rpt</code></td></tr>
+<tr><td>參考 IP 比對（內部）</td><td>PASS</td><td>testbench/</td><td>僅內部，交付版不含</td></tr>
+</table></div>
+<p>單元測試以週期精確時間戳檢查週期模式（LOAD 0/3/9/17、PRESC 0/2/4/255），以及單次、自由執行、IE 分通道遮罩、dbg_halt 暫停與恢復、執行中重寫 LOAD。重現：<code>bash ip/common/regs/sim/run_vcs.sh apb_timer --cov</code>。</p>
+</section>
+
+<section id="limitations">
+<h2><span class="n">11</span>限制與已知問題</h2>
+<ul>
+  <li>不支援：PWM 輸出、輸入捕捉、兩通道串接成 64 位元、背景重載（寫 LOAD 立即生效）、每通道獨立中斷輸出。</li>
+  <li>MODE=3 保留，行為同週期模式。</li>
+  <li>無已知功能錯誤（截至 commit <code>e91426c</code>）。</li>
+</ul>
+</section>
+
+<section id="integration">
+<h2><span class="n">12</span>整合注意事項與交付內容</h2>
+<ul>
+  <li>Filelist：<code>rtl/apb_timer.f</code>；頂層模組 <code>apb_timer</code>（內含子模組 <code>apb_timer_ch</code>）。</li>
+  <li>dbg_halt_i 接 CPU debug-mode 訊號（同 pclk 時脈域）；不需要時接 0。</li>
+  <li>SDC：單一時脈 pclk，沒有非同步輸入。</li>
+  <li>交付檔案：<code>rtl/</code>、<code>regs/apb_timer.yaml</code>、<code>sw/apb_timer_regs.h</code>、<code>docs/</code>（本 datasheet、<a href="apb_timer.html">使用手冊</a>、<a href="apb_timer_regs.html">暫存器手冊</a>）、<code>dv/</code>、<code>ip.json</code>。</li>
+</ul>
+</section>
+
+<section id="revision">
+<h2><span class="n">13</span>修訂紀錄</h2>
+<div class="tw"><table>
+<tr><th>版本</th><th>日期</th><th>內容</th></tr>
+<tr><td>1.0</td><td>2026-11-26</td><td>初版：雙通道 32 位元計時器，三種模式，dbg_halt_i，pclken 介面。</td></tr>
+</table></div>
+</section>
+
+</main></body>
+</html>

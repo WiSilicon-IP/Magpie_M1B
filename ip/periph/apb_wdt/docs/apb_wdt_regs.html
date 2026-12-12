@@ -1,0 +1,577 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>apb_wdt 暫存器表</title><style>
+:root{--bg:#f7f8f9;--fg:#1c2127;--muted:#5d6874;--line:#d8dde2;--panel:#fff;--acc:#0f6e6a;--accs:#e3f1ef;
+--rw:#e3f1ef;--ro:#eceff3;--w1:#fbefdc;--rsv:repeating-linear-gradient(45deg,#f1f2f4 0 4px,#e6e8eb 4px 8px)}
+@media (prefers-color-scheme:dark){:root{--bg:#13171b;--fg:#e3e7eb;--muted:#9aa5b0;--line:#2f3841;--panel:#1a2026;
+--acc:#4cc2b9;--accs:#163331;--rw:#163331;--ro:#232a31;--w1:#3a2a12;--rsv:repeating-linear-gradient(45deg,#1d2329 0 4px,#252c33 4px 8px)}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);
+font:15px/1.6 "Noto Sans TC","Segoe UI",system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:40px 0 8px;padding-top:8px;border-top:1px solid var(--line)}
+.meta{color:var(--muted);font-size:13px}code,.mono{font-family:"IBM Plex Mono",Consolas,monospace;font-size:.9em}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--panel);margin:10px 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:6px 10px;border-bottom:1px solid var(--line);
+text-align:left;vertical-align:top}th{background:var(--bg);color:var(--muted);font-size:12px}tr:last-child td{border-bottom:0}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap;font-family:"IBM Plex Mono",Consolas,monospace}
+.bits{display:grid;grid-template-columns:repeat(32,minmax(18px,1fr));min-width:640px;font-size:11px;text-align:center}
+.bits div{border:1px solid var(--line);margin:-1px 0 0 -1px;padding:3px 1px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bits .h{color:var(--muted);border:0}.bits .rsv{background:var(--rsv)}.bits .RW,.bits .WO{background:var(--rw)}
+.bits .RO{background:var(--ro)}.bits .W1C,.bits .W1S,.bits .RC,.bits .W1P{background:var(--w1)}
+.tag{font-size:11px;font-weight:700;padding:0 6px;border-radius:9px;background:var(--accs);color:var(--acc)}
+a{color:var(--acc)}p{max-width:80ch}.desc{white-space:pre-line}
+</style></head><body><main>
+<h1><code>apb_wdt</code> 暫存器表</h1>
+<div class="meta">版本 1.1 · 位址視窗 4096 bytes · 由 <code>regtool.py</code> v1.0 從 <code>regs/apb_wdt.yaml</code> 自動產生，請勿手改</div>
+<p class="desc">32 位元遞減看門狗，兩階段逾時：
+第一次計到 0 設定 IS.TO（可發中斷）並重新載入 LOAD；
+若 IS.TO 在第二次計到 0 之前沒有被清除，且 CTRL.RSTEN=1，則輸出 wdt_rst_o 重置脈衝。
+軟體以寫入金鑰到 FEED 重新載入計數器。LOAD 與 CTRL 可用 LOCK 鎖定，防止失控程式關閉看門狗。
+dbg_halt_i=1 時暫停計數。逾時時間 = (LOAD + 1) × (PRESC + 1) 個 PCLK。</p>
+<h2>存取屬性</h2><div class="tw"><table><tr><th>屬性</th><th>軟體讀</th><th>軟體寫</th></tr>
+<tr><td><span class="tag">RW</span></td><td>讀回寫入值</td><td>寫入</td></tr>
+<tr><td><span class="tag">RO</span></td><td>讀硬體狀態</td><td>忽略</td></tr>
+<tr><td><span class="tag">W1C</span></td><td>讀回旗標</td><td>寫 1 清除；硬體可設定</td></tr>
+<tr><td><span class="tag">W1P</span></td><td>讀回 0</td><td>寫入值只在寫入當拍送給硬體（不保存）；單一位元欄位即寫 1 產生脈衝</td></tr>
+</table></div>
+<p>未對應的位址：讀回 0，回應 PSLVERR。所有暫存器為 32 位元，需以字組對齊存取；寫入依 <code>PSTRB</code> 逐位元組生效。</p>
+<h2>暫存器總覽</h2><div class="tw"><table><tr><th>位移</th><th>名稱</th><th>重置值</th><th>說明</th></tr>
+<tr><td class="n">0x000</td><td><a href="#LOAD"><code>LOAD</code></a></td><td class="n">0xFFFFFFFF</td><td>重載值。鎖定時寫入被忽略。EN=1 時寫入不會立即改變計數器，下次 FEED 或逾時重載時生效；EN=0 時 VALUE 立即跟著更新。</td></tr>
+<tr><td class="n">0x004</td><td><a href="#VALUE"><code>VALUE</code></a></td><td class="n">0xFFFFFFFF</td><td>目前計數值。</td></tr>
+<tr><td class="n">0x008</td><td><a href="#CTRL"><code>CTRL</code></a></td><td class="n">0x00000000</td><td>控制。鎖定時寫入被忽略。EN=0 時 VALUE 持續等於 LOAD；EN 寫 1 後從 LOAD 開始倒數。</td></tr>
+<tr><td class="n">0x00C</td><td><a href="#FEED"><code>FEED</code></a></td><td class="n">0x00000000</td><td>餵狗。寫入 0xFEEDC0DE 時計數器重新載入 LOAD；其他值被忽略並設定 IS.BADFEED。讀回 0。</td></tr>
+<tr><td class="n">0x010</td><td><a href="#IS"><code>IS</code></a></td><td class="n">0x00000000</td><td>中斷狀態，寫 1 清除。irq_o = IS.TO &amp; CTRL.IE。</td></tr>
+<tr><td class="n">0x014</td><td><a href="#LOCK"><code>LOCK</code></a></td><td class="n">0x00000000</td><td>寫入 0xC0DE5AFE 解鎖；寫入其他任何值鎖定 LOAD 與 CTRL。重置後為解鎖。讀回 bit 0 = LOCKED。</td></tr>
+<tr><td class="n">0x018</td><td><a href="#WINDOW"><code>WINDOW</code></a></td><td class="n">0xFFFFFFFF</td><td>SAFETY=1：窗口（HSR-WDT-01）。計數值 &gt; WINDOW 時餵狗視為窗口違規。重置值 = 無窗口。</td></tr>
+<tr><td class="n">0x01C</td><td><a href="#WARN"><code>WARN</code></a></td><td class="n">0x00000000</td><td>SAFETY=1：預警門檻（HSR-WDT-05）。計數到 WARN 時設 IS.WARN；0 = 不預警。</td></tr>
+<tr><td class="n">0x020</td><td><a href="#CLKMON"><code>CLKMON</code></a></td><td class="n">0x00FFFFFF</td><td>SAFETY=1：pclk 端判定 wdt_clk 停止的門檻（pclk 週期，HSR-WDT-04）。應大於數個 wdt_clk 週期。</td></tr>
+<tr><td class="n">0x024</td><td><a href="#SFT_STAT"><code>SFT_STAT</code></a></td><td class="n">0x00000000</td><td>SAFETY=1 狀態（唯讀）。</td></tr>
+<tr><td class="n">0x028</td><td><a href="#FAILCLR"><code>FAILCLR</code></a></td><td class="n">0x00000000</td><td>SAFETY=1：寫 1 清除 POR 域保存的失效狀態並 re-arm（safety_req_o、wdt_err_o、wdt_cause_o 回到正常）。</td></tr>
+<tr><td class="n">0xFFC</td><td><a href="#IPID"><code>IPID</code></a></td><td class="n">0x57440101</td><td>IP 識別碼。</td></tr>
+</table></div>
+<h2 id="LOAD"><code>LOAD</code> <span class="meta">位移 0x000 · 重置 0xFFFFFFFF · 鎖定保護</span></h2>
+<p class="desc">重載值。鎖定時寫入被忽略。EN=1 時寫入不會立即改變計數器，下次 FEED 或逾時重載時生效；EN=0 時 VALUE 立即跟著更新。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0xFFFFFFFF</td><td class="desc">重載值</td></tr>
+</table></div>
+<h2 id="VALUE"><code>VALUE</code> <span class="meta">位移 0x004 · 重置 0xFFFFFFFF</span></h2>
+<p class="desc">目前計數值。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RO</span></td><td class="n">0xFFFFFFFF</td><td class="desc">計數值（關閉時等於 LOAD，重置值同 LOAD 的重置值）</td></tr>
+</table></div>
+<h2 id="CTRL"><code>CTRL</code> <span class="meta">位移 0x008 · 重置 0x00000000 · 鎖定保護</span></h2>
+<p class="desc">控制。鎖定時寫入被忽略。EN=0 時 VALUE 持續等於 LOAD；EN 寫 1 後從 LOAD 開始倒數。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 16" title=""></div>
+<div class="RW" style="grid-column:span 8" title="PRESC">PRESC</div>
+<div class="rsv" style="grid-column:span 3" title=""></div>
+<div class="RW" style="grid-column:span 1" title="TEST">TEST</div>
+<div class="rsv" style="grid-column:span 1" title=""></div>
+<div class="RW" style="grid-column:span 1" title="RSTEN">RSTEN</div>
+<div class="RW" style="grid-column:span 1" title="IE">IE</div>
+<div class="RW" style="grid-column:span 1" title="EN">EN</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">15:8</td><td><code>PRESC</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">預除：每 PRESC+1 個 PCLK 計數一次</td></tr>
+<tr><td class="n">4</td><td><code>TEST</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">SAFETY=1：自測模式，失效只設 IS 旗標不重置（HSR-WDT-07）；上鎖後無效</td></tr>
+<tr><td class="n">2</td><td><code>RSTEN</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">第二次逾時輸出 wdt_rst_o</td></tr>
+<tr><td class="n">1</td><td><code>IE</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">第一次逾時中斷致能</td></tr>
+<tr><td class="n">0</td><td><code>EN</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">看門狗致能。SAFETY=1 且非自測時寫 1 後只有重置能清除（HSR-WDT-03）<br><span class="meta">硬體也會更新此欄位</span></td></tr>
+</table></div>
+<h2 id="FEED"><code>FEED</code> <span class="meta">位移 0x00C · 重置 0x00000000</span></h2>
+<p class="desc">餵狗。寫入 0xFEEDC0DE 時計數器重新載入 LOAD；其他值被忽略並設定 IS.BADFEED。讀回 0。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="W1P" style="grid-column:span 32" title="KEY">KEY</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>KEY</code></td><td><span class="tag">W1P</span></td><td class="n">—</td><td class="desc">餵狗金鑰 0xFEEDC0DE</td></tr>
+</table></div>
+<h2 id="IS"><code>IS</code> <span class="meta">位移 0x010 · 重置 0x00000000</span></h2>
+<p class="desc">中斷狀態，寫 1 清除。irq_o = IS.TO &amp; CTRL.IE。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 25" title=""></div>
+<div class="W1C" style="grid-column:span 1" title="CNTERR">CNTERR</div>
+<div class="W1C" style="grid-column:span 1" title="CLKERR">CLKERR</div>
+<div class="W1C" style="grid-column:span 1" title="SEQERR">SEQERR</div>
+<div class="W1C" style="grid-column:span 1" title="WINERR">WINERR</div>
+<div class="W1C" style="grid-column:span 1" title="WARN">WARN</div>
+<div class="W1C" style="grid-column:span 1" title="BADFEED">BADFEED</div>
+<div class="W1C" style="grid-column:span 1" title="TO">TO</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">6</td><td><code>CNTERR</code></td><td><span class="tag">W1C</span></td><td class="n">0x0</td><td class="desc">SAFETY=1：雙計數器不一致</td></tr>
+<tr><td class="n">5</td><td><code>CLKERR</code></td><td><span class="tag">W1C</span></td><td class="n">0x0</td><td class="desc">SAFETY=1：pclk 或 wdt_clk 停止</td></tr>
+<tr><td class="n">4</td><td><code>SEQERR</code></td><td><span class="tag">W1C</span></td><td class="n">0x0</td><td class="desc">SAFETY=1：餵狗金鑰值或順序錯誤</td></tr>
+<tr><td class="n">3</td><td><code>WINERR</code></td><td><span class="tag">W1C</span></td><td class="n">0x0</td><td class="desc">SAFETY=1：窗口開啟前餵狗</td></tr>
+<tr><td class="n">2</td><td><code>WARN</code></td><td><span class="tag">W1C</span></td><td class="n">0x0</td><td class="desc">SAFETY=1：計數到 WARN（預警）</td></tr>
+<tr><td class="n">1</td><td><code>BADFEED</code></td><td><span class="tag">W1C</span></td><td class="n">0x0</td><td class="desc">FEED 寫入了錯誤的金鑰（只記錄，不觸發中斷）</td></tr>
+<tr><td class="n">0</td><td><code>TO</code></td><td><span class="tag">W1C</span></td><td class="n">0x0</td><td class="desc">第一次逾時；第二次逾時前需清除，否則重置</td></tr>
+</table></div>
+<h2 id="LOCK"><code>LOCK</code> <span class="meta">位移 0x014 · 重置 0x00000000</span></h2>
+<p class="desc">寫入 0xC0DE5AFE 解鎖；寫入其他任何值鎖定 LOAD 與 CTRL。重置後為解鎖。讀回 bit 0 = LOCKED。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="W1P" style="grid-column:span 31" title="KEY">KEY</div>
+<div class="RO" style="grid-column:span 1" title="LOCKED">LOCKED</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:1</td><td><code>KEY</code></td><td><span class="tag">W1P</span></td><td class="n">—</td><td class="desc">金鑰高 31 位元</td></tr>
+<tr><td class="n">0</td><td><code>LOCKED</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">1 = 已鎖定（寫入時此位元為金鑰最低位元）</td></tr>
+</table></div>
+<h2 id="WINDOW"><code>WINDOW</code> <span class="meta">位移 0x018 · 重置 0xFFFFFFFF · 鎖定保護</span></h2>
+<p class="desc">SAFETY=1：窗口（HSR-WDT-01）。計數值 &gt; WINDOW 時餵狗視為窗口違規。重置值 = 無窗口。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0xFFFFFFFF</td><td class="desc">窗口上限</td></tr>
+</table></div>
+<h2 id="WARN"><code>WARN</code> <span class="meta">位移 0x01C · 重置 0x00000000 · 鎖定保護</span></h2>
+<p class="desc">SAFETY=1：預警門檻（HSR-WDT-05）。計數到 WARN 時設 IS.WARN；0 = 不預警。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">預警計數值</td></tr>
+</table></div>
+<h2 id="CLKMON"><code>CLKMON</code> <span class="meta">位移 0x020 · 重置 0x00FFFFFF · 鎖定保護</span></h2>
+<p class="desc">SAFETY=1：pclk 端判定 wdt_clk 停止的門檻（pclk 週期，HSR-WDT-04）。應大於數個 wdt_clk 週期。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 8" title=""></div>
+<div class="RW" style="grid-column:span 24" title="CYC">CYC</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">23:0</td><td><code>CYC</code></td><td><span class="tag">RW</span></td><td class="n">0xFFFFFF</td><td class="desc">門檻</td></tr>
+</table></div>
+<h2 id="SFT_STAT"><code>SFT_STAT</code> <span class="meta">位移 0x024 · 重置 0x00000000</span></h2>
+<p class="desc">SAFETY=1 狀態（唯讀）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 21" title=""></div>
+<div class="RO" style="grid-column:span 5" title="CAUSE">CAUSE</div>
+<div class="RO" style="grid-column:span 1" title="FAIL">FAIL</div>
+<div class="RO" style="grid-column:span 1" title="TEST">TEST</div>
+<div class="RO" style="grid-column:span 1" title="CFGBUSY">CFGBUSY</div>
+<div class="RO" style="grid-column:span 1" title="RUN">RUN</div>
+<div class="RO" style="grid-column:span 1" title="LOCKED">LOCKED</div>
+<div class="RO" style="grid-column:span 1" title="SAFETY">SAFETY</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">10:6</td><td><code>CAUSE</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">失效原因 {計數器不一致, 時脈停止, 序列, 窗口, 逾時}，POR 域保存，FAILCLR 清除</td></tr>
+<tr><td class="n">5</td><td><code>FAIL</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">已失效（safety_req_o 拉起）；POR 域保存，系統重置不清除，FAILCLR 清除</td></tr>
+<tr><td class="n">4</td><td><code>TEST</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">自測模式有效</td></tr>
+<tr><td class="n">3</td><td><code>CFGBUSY</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">設定正在同步到 wdt_clk 域</td></tr>
+<tr><td class="n">2</td><td><code>RUN</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">wdt_clk 域正在計數</td></tr>
+<tr><td class="n">1</td><td><code>LOCKED</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">已上鎖</td></tr>
+<tr><td class="n">0</td><td><code>SAFETY</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">參數 SAFETY</td></tr>
+</table></div>
+<h2 id="FAILCLR"><code>FAILCLR</code> <span class="meta">位移 0x028 · 重置 0x00000000</span></h2>
+<p class="desc">SAFETY=1：寫 1 清除 POR 域保存的失效狀態並 re-arm（safety_req_o、wdt_err_o、wdt_cause_o 回到正常）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 31" title=""></div>
+<div class="W1P" style="grid-column:span 1" title="CLR">CLR</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">0</td><td><code>CLR</code></td><td><span class="tag">W1P</span></td><td class="n">—</td><td class="desc">寫 1 清除失效</td></tr>
+</table></div>
+<h2 id="IPID"><code>IPID</code> <span class="meta">位移 0xFFC · 重置 0x57440101</span></h2>
+<p class="desc">IP 識別碼。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 16" title="CODE">CODE</div>
+<div class="RO" style="grid-column:span 8" title="MAJOR">MAJOR</div>
+<div class="RO" style="grid-column:span 8" title="MINOR">MINOR</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:16</td><td><code>CODE</code></td><td><span class="tag">RO</span></td><td class="n">0x5744</td><td class="desc">&#x27;WD&#x27;</td></tr>
+<tr><td class="n">15:8</td><td><code>MAJOR</code></td><td><span class="tag">RO</span></td><td class="n">0x1</td><td class="desc">主版本</td></tr>
+<tr><td class="n">7:0</td><td><code>MINOR</code></td><td><span class="tag">RO</span></td><td class="n">0x1</td><td class="desc">次版本</td></tr>
+</table></div>
+</main></body></html>

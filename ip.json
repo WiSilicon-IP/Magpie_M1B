@@ -1,0 +1,68 @@
+{
+  "id": "cpu.cpu_m1b",
+  "name": "cpu_m1b",
+  "display_name": "Magpie M1B",
+  "version": "0.1.0",
+  "status": "development",
+  "microarchitecture": {
+    "pipeline": "F/X/W",
+    "issue_width": 1,
+    "fetch_bits": 32,
+    "experimental_frontend": "rtl/p2"
+  },
+  "kind": "cpu",
+  "isa": "RV32IMC_Zba_Zbb_Zbs_Zicond_Zicsr_Zifencei",
+  "privilege": "machine",
+  "misa": "0x40001106",
+  "top_modules": {
+    "native": "cpu_m1b_top",
+    "axi4_lite": "cpu_m1b_axil_top",
+    "reference_soc": "magpie_m1b_soc_top",
+    "dcls": "cpu_m1b_dcls_top"
+  },
+  "rtl": {
+    "filelist": "rtl/filelist.f",
+    "soc_dir": "soc/rtl",
+    "core_filelist": "rtl/core.f"
+  },
+  "reference_soc": {
+    "top": "magpie_m1b_soc_top",
+    "filelist": "soc/rtl/magpie_soc.f",
+    "interconnect": "AXI4 3 initiators, 5 targets (6 with XIP), AXI4 to APB4",
+    "peripherals": [
+      "boot-rom",
+      "sram",
+      "clint",
+      "plic(15 src, level gateways)",
+      "apb_uart",
+      "apb_i2c",
+      "apb_spi",
+      "apb_gpio",
+      "apb_timer",
+      "apb_wdt",
+      "apb_can",
+      "soc_sysctl",
+      "debug-module(jtag)"
+    ],
+    "address_map": {
+      "boot_rom": "0x0000_0000/16KB",
+      "clint": "0x0200_0000/64KB",
+      "plic": "0x0C00_0000/64MB",
+      "apb": "0x1000_0000/64KB",
+      "sram": "0x2000_0000/128KB",
+      "xip": "0x3000_0000/16MB (optional)"
+    },
+    "plic_sources": {
+      "1": "uart",
+      "2": "i2c",
+      "3": "spi",
+      "4": "gpio",
+      "5": "timer",
+      "6": "wdt",
+      "7": "can",
+      "8": "bus_error",
+      "9": "xip",
+      "10": "safety"
+    }
+  }
+}

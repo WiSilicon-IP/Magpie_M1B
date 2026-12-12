@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>apb_gpio 使用手冊</title>
+<style>
+:root{--bg:#f7f8f9;--fg:#1c2127;--muted:#5d6874;--line:#d8dde2;--panel:#fff;--acc:#0f6e6a;--accs:#e3f1ef}
+@media (prefers-color-scheme:dark){:root{--bg:#13171b;--fg:#e3e7eb;--muted:#9aa5b0;--line:#2f3841;--panel:#1a2026;--acc:#4cc2b9;--accs:#163331}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 "Noto Sans TC","Segoe UI",system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:32px 20px 64px}h1{font-size:26px;margin:0 0 4px}
+h2{font-size:19px;margin:36px 0 8px;padding-top:8px;border-top:1px solid var(--line)}p,li{max-width:78ch}.meta{color:var(--muted);font-size:13px}
+code,pre{font-family:"IBM Plex Mono",Consolas,monospace;font-size:.88em}code{background:var(--accs);padding:1px 5px;border-radius:3px}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px;overflow-x:auto;line-height:1.5}pre code{background:none;padding:0}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--panel);margin:10px 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--bg);color:var(--muted);font-size:12px}tr:last-child td{border-bottom:0}a{color:var(--acc)}
+</style></head><body><main>
+<h1>apb_gpio 使用手冊</h1>
+<div class="meta">版本 1.0 · APB4 從端 · Magpie_M1A 周邊 · 暫存器表：<a href="apb_gpio_regs.html">apb_gpio_regs.html</a> · <a href="apb_gpio_datasheet.html">Datasheet</a></div>
+
+<h2>功能</h2>
+<ul>
+<li>32 支 GPIO，每支腳個別設定方向（OE）與輸出值</li>
+<li>原子化輸出操作：DOUT_SET / DOUT_CLR / DOUT_TGL，免讀改寫，ISR 與主程式同時操作不同腳也不會互相覆蓋</li>
+<li>輸入經兩級同步，DIN 比腳位晚 2 個 PCLK</li>
+<li>每支腳的中斷：高 / 低準位，或上升 / 下降 / 雙邊緣；單一 irq_o</li>
+</ul>
+
+<h2>介面</h2>
+<div class="tw"><table>
+<tr><th>埠</th><th>方向</th><th>寬度</th><th>說明</th></tr>
+<tr><td><code>pclk, presetn</code></td><td>in</td><td>1</td><td>時脈、非同步低態重置</td></tr>
+<tr><td><code>pclken</code></td><td>in</td><td>1</td><td>APB 時脈致能（PCLKEN 慣例）：傳輸在 PSEL &amp; PENABLE &amp; PREADY &amp; pclken 時完成。PCLK 與匯流排同頻時接 1。只限定 APB 存取，功能邏輯每個 pclk 都在跑</td></tr>
+<tr><td>APB4（<code>psel penable pwrite paddr[11:0] pwdata pstrb pprot prdata pready pslverr</code>）</td><td></td><td></td><td>零等待；pprot 不檢查</td></tr>
+<tr><td><code>gpio_i</code></td><td>in</td><td>32</td><td>腳位輸入（非同步）</td></tr>
+<tr><td><code>gpio_o</code></td><td>out</td><td>32</td><td>輸出值（= DOUT）</td></tr>
+<tr><td><code>gpio_oe</code></td><td>out</td><td>32</td><td>輸出致能（= OE），接 pad 的 OEN 時注意極性</td></tr>
+<tr><td><code>irq_o</code></td><td>out</td><td>1</td><td>|(IS &amp; IE)，高準位有效</td></tr>
+</table></div>
+
+<h2>整合注意事項</h2>
+<ul>
+<li>pad 連接：<code>gpio_o</code>/<code>gpio_oe</code> 接三態 pad 的 I/OE，pad 的 C（輸入）接 <code>gpio_i</code>。輸出腳的 DIN 讀回的是 pad 實際電位。</li>
+<li>每位元獨立同步：多支腳組成的匯流排值在同一拍讀取時，若腳位正在變化，可能讀到新舊混合的值。</li>
+<li>中斷偵測在同步後進行：寬度至少 1 個 PCLK 且被取樣到的脈衝會被捕捉；更短的脈衝不保證。</li>
+<li>檔案清單：<code>rtl/apb_gpio.f</code>。</li>
+</ul>
+
+<h2>中斷設定</h2>
+<div class="tw"><table>
+<tr><th>ITYPE</th><th>IBOTH</th><th>IPOL</th><th>觸發條件</th></tr>
+<tr><td>0</td><td>—</td><td>1</td><td>高準位（重置值）</td></tr>
+<tr><td>0</td><td>—</td><td>0</td><td>低準位</td></tr>
+<tr><td>1</td><td>0</td><td>1</td><td>上升緣</td></tr>
+<tr><td>1</td><td>0</td><td>0</td><td>下降緣</td></tr>
+<tr><td>1</td><td>1</td><td>—</td><td>雙邊緣</td></tr>
+</table></div>
+<p>IS 不論 IE 都會記錄事件，所以設定順序是：設 ITYPE / IPOL / IBOTH → 寫 IS 清除 → 設 IE。準位型的腳在準位持續期間 IS 會一直被重新設定，ISR 要先處理掉中斷來源再清 IS。</p>
+
+<h2>程式設計</h2>
+<pre><code>#include "apb_gpio_regs.h"
+#define GPIO0 ((apb_gpio_regs_t *)0x10003000u)
+
+GPIO0-&gt;OE       = 0x0000FFFFu;        /* GPIO[15:0] 輸出 */
+GPIO0-&gt;DOUT_SET = 1u &lt;&lt; 3;            /* 只改 GPIO3，不用讀改寫 */
+GPIO0-&gt;DOUT_TGL = 1u &lt;&lt; 4;
+
+/* GPIO20 下降緣中斷 */
+GPIO0-&gt;ITYPE |= 1u &lt;&lt; 20;
+GPIO0-&gt;IPOL  &amp;= ~(1u &lt;&lt; 20);
+GPIO0-&gt;IS     = 1u &lt;&lt; 20;
+GPIO0-&gt;IE    |= 1u &lt;&lt; 20;
+
+void gpio_isr(void) {
+    uint32_t s = GPIO0-&gt;IS &amp; GPIO0-&gt;IE;
+    GPIO0-&gt;IS = s;                       /* 先清再處理，避免漏掉新邊緣 */
+    /* ... */
+}</code></pre>
+
+<h2>驗證與實作狀態</h2>
+<div class="tw"><table>
+<tr><th>項目</th><th>結果</th></tr>
+<tr><td>單元模擬（VCS，<code>dv/tb_apb_gpio.sv</code>）</td><td>PASS，325 項檢查，0 錯誤；APB4 協定檢查器 374 筆傳輸 0 失敗</td></tr>
+<tr><td>Code coverage</td><td>line 100%、branch 100%、toggle 99.4%、cond 97.4%</td></tr>
+<tr><td>SpyGlass lint/lint_rtl</td><td>0 error、0 warning（waiver：pprot 未使用）</td></tr>
+<tr><td>DC 試合成（SVT SS 0.81V 125C，2.5 ns）</td><td>約 1,306 µm²，WNS 0.00 ns @ 2.5 ns（關鍵路徑為 paddr→prdata 組合讀取）（setup 達標；理想時脈，hold 由 CTS 後處理，非簽核數字）</td></tr>
+</table></div>
+<p>單元測試涵蓋：自動暫存器測試、SET/CLR/TGL 與 PSTRB、200 次隨機輸出操作對照模型、DIN 同步、三種邊緣模式、1 拍脈衝捕捉、高 / 低準位與準位持續時的重新觸發。</p>
+
+<h2>限制</h2>
+<ul><li>沒有去彈跳濾波、沒有開汲極模式、沒有每腳獨立中斷輸出（需要可外加）。腳數固定 32。</li></ul>
+</main></body></html>

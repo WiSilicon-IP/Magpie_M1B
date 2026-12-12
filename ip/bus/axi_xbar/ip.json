@@ -1,0 +1,43 @@
+{
+  "id": "bus.axi_xbar",
+  "name": "axi_xbar",
+  "display_name": "AXI4 NM x NS crossbar",
+  "kind": "interconnect",
+  "version": "0.2.0",
+  "maturity": "draft",
+  "license": "Apache-2.0",
+  "language": "Verilog-2001 (RTL), SystemVerilog (DV/SVA)",
+  "top_module": "axi_xbar",
+  "rtl": ["rtl/axi_xbar.v", "rtl/axi_xbar_decerr.v"],
+  "parameters": {
+    "NM": "number of masters (default 2)",
+    "NS": "number of slaves (default 5)",
+    "IDW": "master-side ID width (default 4); slave-side ID width = IDW + clog2(NM)",
+    "AW": "address width (32)",
+    "DW": "data width (32)",
+    "MAXO": "outstanding transactions per master per direction (default 4)",
+    "S_BASE": "NS x AW base addresses, slave i at bits [i*AW +: AW]",
+    "S_MASK": "NS x AW address masks"
+  },
+  "interfaces": [
+    { "name": "s_axi[NM]", "protocol": "axi4", "role": "subordinate" },
+    { "name": "m_axi[NS]", "protocol": "axi4", "role": "manager" }
+  ],
+  "default_address_map": {
+    "s0_boot_rom": "0x0000_0000 / 16 KB",
+    "s1_sram":     "0x2000_0000 / 128 KB",
+    "s2_clint":    "0x0200_0000 / 64 KB",
+    "s3_plic":     "0x0C00_0000 / 64 MB",
+    "s4_apb":      "0x1000_0000 / 64 KB",
+    "unmapped":    "DECERR"
+  },
+  "clocking": "single clock, async active-low reset rst_n",
+  "verification": {
+    "testbench": "dv/tb_axi_xbar.sv (+define+USE_APB for crossbar + axi2apb system test)",
+    "checkers": ["sva/axi4_checker.sv"],
+    "run": "source flow/lib/env.sh; make -C dv regress cov"
+  },
+  "lint": "lint/lint.tcl (SpyGlass GuideWare rtl_handoff lint/lint_rtl)",
+  "syn": "syn/dc.tcl (DC trial, 28 nm STDCELL_SVT SS 0.81V 125C)",
+  "docs": "docs/axi_xbar.html"
+}

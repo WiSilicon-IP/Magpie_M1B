@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Magpie_M1A — Third-party notices</title>
+<style>
+:root{--bg:#ffffff;--fg:#1b2026;--muted:#5b6672;--line:#d6dbe0;--panel:#f5f7f8;--accent:#0f6e6a}
+@media (prefers-color-scheme:dark){:root{--bg:#14181c;--fg:#e4e8ec;--muted:#9aa5b0;--line:#2e3740;--panel:#1b2127;--accent:#4cc2b9}}
+body{margin:0;background:var(--bg);color:var(--fg);font:14.5px/1.65 system-ui,sans-serif}
+main{max-width:960px;margin:0 auto;padding:28px 16px 64px}
+h1{font-size:26px;border-bottom:2px solid var(--accent);padding-bottom:10px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{border-bottom:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--panel);color:var(--muted);font-size:12px}
+code{font-family:Consolas,monospace;font-size:.9em}
+</style>
+</head>
+<body><main>
+<h1>Third-party notices</h1>
+<p>The Magpie_M1A IP is proprietary to WiSilicon (see <code>LICENSE</code>). The files below are derived from
+open-source projects and remain under their original licences, whose full texts are in <code>LICENSES/</code>.
+Nothing in the WiSilicon licence restricts the rights those licences grant for these files.</p>
+<table>
+<tr><th>File</th><th>Upstream</th><th>Copyright</th><th>Licence</th><th>Changes</th></tr>
+<tr><td><code>rtl/pmp.v</code></td><td>lowRISC Ibex, <code>rtl/ibex_pmp.sv</code> (github.com/lowRISC/ibex)</td><td>Copyright lowRISC contributors; modifications Copyright (c) 2026 WiSilicon</td><td>Apache-2.0 (<code>LICENSES/Apache-2.0.txt</code>)</td><td>Rewritten in Verilog-2001; RV32 M-mode PMP only (no Smepmp, MSECCFG or debug bypass)</td></tr>
+<tr><td><code>dv/cpu/regress/arch/ibex-rv32imc.patch</code></td><td>RISC-V International riscv-arch-test, <code>riscv-test-suite/</code> (github.com/riscv-non-isa/riscv-arch-test)</td><td>Copyright (c) 2020 RISC-V International</td><td>BSD-3-Clause (<code>LICENSES/BSD-3-Clause.txt</code>)</td><td>Patch to <code>env/arch_test.h</code> and the RV32 I/M/C tests for this target; contains upstream context lines</td></tr>
+<tr><td><code>dv/cpu/regress/arch/binutils-x0.patch</code></td><td>riscv-arch-test, <code>riscv-test-suite/env/test_macros.h</code></td><td>Copyright (c) 2020 RISC-V International</td><td>BSD-3-Clause (<code>LICENSES/BSD-3-Clause.txt</code>)</td><td><code>TEST_JALR_OP</code> workaround for newer binutils</td></tr>
+<tr><td><code>dv/cpu/regress/riscvdv/config/riscv_core_setting.sv</code><br><code>dv/cpu/regress/riscvdv/config/riscv_core_setting.py</code></td><td>CHIPS Alliance riscv-dv, <code>target/rv32imc/riscv_core_setting.sv</code> and <code>pygen/pygen_src/target/rv32imc/riscv_core_setting.py</code> (github.com/chipsalliance/riscv-dv)</td><td>Copyright 2019-2020 Google LLC; Copyright 2020 PerfectVIPs Inc. (.py); modifications Copyright (c) 2026 WiSilicon</td><td>Apache-2.0 (<code>LICENSES/Apache-2.0.txt</code>)</td><td>Generator target settings edited for this core (ISA list, privilege modes, unsupported instructions)</td></tr>
+</table>
+<p>External tools and libraries used by the verification flow are not included in this package; obtain them from their projects under their own licences: riscv-dv, Spike, the GNU RISC-V toolchain and riscv-arch-test (CPU verification), and cocotb and pyuvm (Python package dependencies of <code>pydv/</code>, installed with pip; not vendored).</p>
+</main></body>
+</html>

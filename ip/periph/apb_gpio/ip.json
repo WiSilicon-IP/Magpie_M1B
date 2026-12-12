@@ -1,0 +1,28 @@
+{
+  "id": "periph.apb_gpio",
+  "name": "apb_gpio",
+  "version": "1.0",
+  "kind": "peripheral",
+  "description": "32-pin GPIO, atomic set/clr/tgl, level/edge IRQ",
+  "license": "LicenseRef-WiSilicon-Proprietary (clean-room design, see LICENSE)",
+  "bus": { "protocol": "apb4", "role": "subordinate", "addr_bits": 12, "wait_states": 0, "pslverr": "unmapped offsets" },
+  "clock_reset": { "clock": "pclk", "clock_enable": "pclken", "reset": "presetn", "reset_type": "async-active-low" },
+  "interrupts": [ { "name": "irq_o", "type": "level-high", "plic_source": 4 } ],
+  "pins": [
+    { "name": "gpio_i", "dir": "in", "width": 32 },
+    { "name": "gpio_o", "dir": "out", "width": 32 },
+    { "name": "gpio_oe", "dir": "out", "width": 32 }
+  ],
+  "soc_base": "0x10003000",
+  "ipid": "0x47500100 @ 0xFFC",
+  "files": {
+    "regs_spec": "regs/apb_gpio.yaml",
+    "filelist": "rtl/apb_gpio.f",
+    "top": "rtl/apb_gpio.v",
+    "c_header": "sw/apb_gpio_regs.h",
+    "manual": "docs/apb_gpio.html",
+    "register_table": "docs/apb_gpio_regs.html",
+    "testbench": "dv/tb_apb_gpio.sv"
+  },
+  "generator": "ip/common/regs/regtool.py"
+}

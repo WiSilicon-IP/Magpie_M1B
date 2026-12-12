@@ -1,0 +1,141 @@
+{
+  "id": "periph.xip_qspi",
+  "name": "xip_qspi",
+  "version": "1.1",
+  "kind": "memory-controller",
+  "description": "QSPI NOR flash controller with execute-in-place: AXI4 read window, continuous-read (performance enhance) mode, CS hold for sequential reads, direct command mode for programming",
+  "license": "LicenseRef-WiSilicon-Proprietary",
+  "bus": [
+    {
+      "protocol": "axi4",
+      "role": "subordinate",
+      "port": "s_axi",
+      "access": "read (writes -> SLVERR)",
+      "id_width": "IDW",
+      "window": "2^XIP_AW bytes"
+    },
+    {
+      "protocol": "apb4",
+      "role": "subordinate",
+      "addr_bits": 12,
+      "wait_states": 0,
+      "pslverr": "unmapped offsets"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "IDW",
+      "default": 4,
+      "desc": "AXI ID width (set to the interconnect's slave-side ID width)"
+    },
+    {
+      "name": "XIP_AW",
+      "default": 24,
+      "desc": "XIP window = 2^XIP_AW bytes (16 MB)"
+    },
+    {
+      "name": "ILLEGAL_INSN",
+      "default": "0x00000000",
+      "desc": "Word returned to instruction fetches that cannot be served (direct mode / XIP disabled)"
+    },
+    {
+      "name": "FIFO_DEPTH",
+      "default": 4,
+      "desc": "RX word FIFO depth"
+    },
+    {
+      "name": "RST_EXIT",
+      "default": 1,
+      "desc": "Send a blind continuous-read exit sequence before the first transfer after reset"
+    },
+    {
+      "name": "LINE_CRC",
+      "default": 0,
+      "desc": "1: per-line CRC-32C integrity check (ASIL B R4, HSR-XIP-03)"
+    }
+  ],
+  "clock_reset": {
+    "clock": "clk",
+    "clock_enable": "pclken (APB only)",
+    "reset": "rst_n",
+    "reset_type": "async-active-low"
+  },
+  "interrupts": [
+    {
+      "name": "irq_o",
+      "type": "level-high",
+      "plic_source": 9
+    }
+  ],
+  "sideband": [
+    {
+      "name": "xip_dmode_o",
+      "dir": "out",
+      "desc": "Direct mode requested or active: the I-cache must not allocate"
+    },
+    {
+      "name": "xip_inv_o",
+      "dir": "out",
+      "desc": "1-cycle pulse: invalidate the I-cache (cycle xip_dmode_o falls, or a configuration write is applied)"
+    },
+    {
+      "name": "xip_ierr_o",
+      "dir": "out",
+      "desc": "1-cycle: a flash line failed its CRC twice (SYSCTL safety_evt[3]); approved by Hans 2026-11-28"
+    },
+    {
+      "name": "cfg_lock_i",
+      "dir": "in",
+      "desc": "1: configuration/direct-mode registers write-protected (SYSCTL safety_cfg_lock_o, HSR-XIP-04)"
+    }
+  ],
+  "pins": [
+    {
+      "name": "qspi_sck_o",
+      "dir": "out",
+      "width": 1
+    },
+    {
+      "name": "qspi_cs_n_o",
+      "dir": "out",
+      "width": 1
+    },
+    {
+      "name": "qspi_io_o",
+      "dir": "out",
+      "width": 4
+    },
+    {
+      "name": "qspi_io_oe",
+      "dir": "out",
+      "width": 4
+    },
+    {
+      "name": "qspi_io_i",
+      "dir": "in",
+      "width": 4
+    }
+  ],
+  "soc_base": {
+    "xip_window": "0x30000000",
+    "registers": "0x10008000",
+    "irq_plic_source": 9
+  },
+  "ipid": "0x58510100 @ 0xFFC",
+  "reference_flash": "Macronix MX66U2G45G (vendor behavioural model, not delivered)",
+  "files": {
+    "regs_spec": "regs/xip_qspi.json",
+    "filelist": "rtl/xip_qspi.f",
+    "top": "rtl/xip_qspi.v",
+    "c_header": "sw/xip_qspi_regs.h",
+    "manual": "docs/xip_qspi.html",
+    "register_table": "docs/xip_qspi_regs.html",
+    "testbench": "dv/tb_xip_qspi.sv",
+    "unit_run": "dv/run_unit.sh",
+    "lint_waivers": "lint/xip_qspi.awl",
+    "syn": "syn/run_dc.sh",
+    "image_tool": "sw/xip_crc_image.py",
+    "lint_crc": "lint/run_sg_crc.sh"
+  },
+  "generator": "ip/common/regs/regtool.py"
+}

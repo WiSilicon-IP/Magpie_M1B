@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>apb_i2c 使用手冊</title>
+<style>
+:root{--bg:#f7f8f9;--fg:#1c2127;--muted:#5d6874;--line:#d8dde2;--panel:#fff;--acc:#0f6e6a;--accs:#e3f1ef}
+@media (prefers-color-scheme:dark){:root{--bg:#13171b;--fg:#e3e7eb;--muted:#9aa5b0;--line:#2f3841;--panel:#1a2026;--acc:#4cc2b9;--accs:#163331}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 "Noto Sans TC","Segoe UI",system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:32px 20px 64px}h1{font-size:26px;margin:0 0 4px}
+h2{font-size:19px;margin:36px 0 8px;padding-top:8px;border-top:1px solid var(--line)}h3{font-size:16px;margin:22px 0 6px}p,li{max-width:78ch}.meta{color:var(--muted);font-size:13px}
+code,pre{font-family:"IBM Plex Mono",Consolas,monospace;font-size:.88em}code{background:var(--accs);padding:1px 5px;border-radius:3px}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px;overflow-x:auto;line-height:1.5}pre code{background:none;padding:0}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--panel);margin:10px 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--bg);color:var(--muted);font-size:12px}tr:last-child td{border-bottom:0}a{color:var(--acc)}
+svg{display:block;max-width:100%;height:auto}svg text{fill:var(--fg);font:12px "IBM Plex Mono",Consolas,monospace}svg .ln{stroke:var(--fg);fill:none;stroke-width:1.5}svg .gr{stroke:var(--line);stroke-dasharray:3 3}
+</style></head><body><main>
+<h1>apb_i2c 使用手冊</h1>
+<div class="meta">版本 1.0 · APB4 從端 · Magpie_M1A 周邊（基底 0x1000_1000、PLIC 來源 2）· 暫存器表：<a href="apb_i2c_regs.html">apb_i2c_regs.html</a></div>
+
+<h2>功能</h2>
+<ul>
+<li>I2C master：8 筆指令佇列，每筆指令描述一個位元組（可帶 START / repeated START、STOP、讀或寫、讀取時回 ACK 或 NACK），也可只產生 START 或 STOP</li>
+<li>Standard（100 kHz）、Fast（400 kHz）、Fast-mode Plus（1 MHz）：f<sub>SCL</sub> ≈ PCLK / (4 × (DIV+1))</li>
+<li>Master 支援 slave clock stretching、多 master 仲裁（仲裁失敗立即釋放匯流排並設旗標）、偵測 NACK</li>
+<li>NACK 或仲裁失敗時 master 暫停執行後續指令並保持匯流排，等軟體處理（典型做法：清旗標、清指令佇列、送 STOP）</li>
+<li>7 位元位址 slave：被定址時自動 ACK；master 讀取而 slave TX FIFO 空、或 master 寫入而 slave RX FIFO 滿時拉住 SCL 等待</li>
+<li>Master RX、slave TX、slave RX 各 8 筆 FIFO</li>
+<li>SCL / SDA 輸入兩級同步 + 可設定長度的突波濾波（參數 <code>FILT</code>，預設 4 個 PCLK）</li>
+</ul>
+
+<h2>介面</h2>
+<div class="tw"><table>
+<tr><th>埠</th><th>方向</th><th>寬度</th><th>說明</th></tr>
+<tr><td><code>pclk / presetn / pclken</code></td><td>in</td><td>1</td><td>時脈、非同步低態重置、APB 傳輸限定（同頻接 1）</td></tr>
+<tr><td><code>psel penable pwrite paddr[11:0] pwdata pstrb pprot</code></td><td>in</td><td></td><td>APB4；pprot 不檢查</td></tr>
+<tr><td><code>prdata pready pslverr</code></td><td>out</td><td></td><td>零等待；未對應位址回 PSLVERR</td></tr>
+<tr><td><code>irq_o</code></td><td>out</td><td>1</td><td>高準位中斷 = |(INT_STAT &amp; INT_EN)</td></tr>
+<tr><td><code>scl_o / scl_oe / scl_i</code></td><td>out/out/in</td><td>1</td><td>開汲極：scl_o 恆為 0，scl_oe=1 表示拉低；scl_i 為線上實際準位</td></tr>
+<tr><td><code>sda_o / sda_oe / sda_i</code></td><td>out/out/in</td><td>1</td><td>同上</td></tr>
+</table></div>
+<p>Pad 接法：<code>pad = scl_oe ? 1'b0 : 1'bz</code>，外部上拉電阻；<code>scl_i</code> 接 pad 輸入。</p>
+
+<h2>匯流排時序</h2>
+<p>Master 以四分之一 SCL 週期（DIV+1 個 PCLK）為時間單位：SCL 低 2 單位、高 2 單位。資料在 SCL 拉低後 1 單位才改變（保持時間），在 SCL 上升前 1 單位就緒（建立時間）；SCL 高準位的計時從實際偵測到 SCL 為高才開始，所以 slave 拉長時脈時 master 會自動等待。</p>
+<svg viewBox="0 0 760 120" role="img" aria-label="I2C START、位元、STOP 時序">
+  <text x="4" y="34">SCL</text>
+  <path class="ln" d="M60 26 H200 V46 H260 V26 H320 V46 H380 V26 H440 V46 H560 V26 H740"/>
+  <text x="4" y="84">SDA</text>
+  <path class="ln" d="M60 76 H150 V96 H230 V76 H350 V96 H500 V96 H520 V96 H600 V76 H740"/>
+  <path class="gr" d="M150 10 V110 M600 10 V110"/>
+  <text x="120" y="12">START</text><text x="580" y="12">STOP</text>
+  <text x="270" y="116">資料於 SCL 低時改變、高時取樣</text>
+</svg>
+<div class="tw"><table>
+<tr><th>速度</th><th>PCLK = 100 MHz 時 DIV</th><th>實際 f<sub>SCL</sub>（無 stretching）</th></tr>
+<tr><td>100 kHz</td><td>249（重置值 0xF9）</td><td>≈ 100 kHz（另加輸入同步 / 濾波延遲約 6 PCLK）</td></tr>
+<tr><td>400 kHz</td><td>61</td><td>≈ 390 kHz</td></tr>
+<tr><td>1 MHz</td><td>24</td><td>≈ 940 kHz</td></tr>
+</table></div>
+<p>建議 DIV ≥ 7，讓四分之一週期大於輸入同步加濾波的延遲。Slave 拉住 SCL 等軟體補資料（或 RX FIFO 騰出空間）時，先把資料位元或 ACK 放上 SDA，再保持 SCL 低一個四分之一週期（DIV+1 個 PCLK）才放開，確保資料建立時間；因此 slave-only 應用也要設定 CLKDIV。</p>
+
+<h2>程式設計</h2>
+<h3>指令格式（CMD，寫入即推入佇列）</h3>
+<div class="tw"><table>
+<tr><th>位元</th><th>名稱</th><th>說明</th></tr>
+<tr><td>7:0</td><td>DATA</td><td>要傳送的位元組（READ 時忽略）</td></tr>
+<tr><td>8</td><td>START</td><td>位元組前先送 START；若匯流排已由本控制器佔用，就是 repeated START；若被其他 master 佔用，等 STOP 後再開始</td></tr>
+<tr><td>9</td><td>STOP</td><td>位元組後送 STOP</td></tr>
+<tr><td>10</td><td>READ</td><td>接收一個位元組（存入 RXDATA）</td></tr>
+<tr><td>11</td><td>NACK</td><td>READ 時回 NACK（最後一個位元組）</td></tr>
+<tr><td>12</td><td>NOBYTE</td><td>不做位元組階段，只送 START 和 / 或 STOP</td></tr>
+</table></div>
+<h3>EEPROM 寫入後讀回</h3>
+<pre><code>I2C-&gt;CLKDIV = 61;  I2C-&gt;CTRL = EN;
+I2C-&gt;CMD = START | (0x50&lt;&lt;1);           // 位址 + W
+I2C-&gt;CMD = 0x10;                        // 記憶體指標
+I2C-&gt;CMD = START | (0x50&lt;&lt;1) | 1;       // repeated START，位址 + R
+I2C-&gt;CMD = READ;  I2C-&gt;CMD = READ;
+I2C-&gt;CMD = READ | NACK | STOP;          // 最後一個位元組
+// 等 INT_STAT.DONE（STOP 完成）；不要只看 CMDE：剛寫入的指令下一個 pclk 才進佇列，且 CMDE 只表示佇列空、master 閒置
+for (i = 0; i &lt; 3; i++) buf[i] = I2C-&gt;RXDATA;</code></pre>
+<h3>NACK 處理</h3>
+<pre><code>if (I2C-&gt;INT_STAT &amp; NACK) {             // master 已暫停並保持匯流排
+    I2C-&gt;FIFO_CTRL = CMDFLUSH;          // 丟掉剩下的指令
+    I2C-&gt;INT_STAT  = NACK;              // 寫 1 清除，解除暫停
+    I2C-&gt;CMD       = NOBYTE | STOP;     // 釋放匯流排
+}</code></pre>
+<p>仲裁失敗（ARBLOST）時匯流排已釋放，不需要送 STOP；清旗標後重新排入整筆交易即可。</p>
+<h3>Slave</h3>
+<pre><code>I2C-&gt;SADDR = 0x3A;  I2C-&gt;CTRL = EN | SLVEN;
+// SADDR 中斷：被定址；STATUS.SDIR=1 表示 master 要讀
+// STXREQ（準位）：master 在讀而 STX FIFO 空，SCL 被拉住 → 寫 STXDATA
+// SRXNE：master 寫來的資料在 SRXDATA；SSTOP：交易結束</code></pre>
+
+<h2>驗證與實作狀態</h2>
+<div class="tw"><table>
+<tr><th>項目</th><th>結果</th></tr>
+<tr><td>單元測試 <code>dv/run_unit.sh</code>（VCS）</td><td>PASS，63 個檢查：master↔行為級 EEPROM（400 kHz 寫入、repeated START 讀回、slave 每個 ACK 拉長 3 µs）、位址 NACK→暫停→清除→STOP、行為級 master→DUT slave（寫 3 位元組、讀 3 位元組且第 2 個位元組需 stretching 等待軟體）、兩顆 DUT master↔slave（1 MHz）、兩個 master 同時起始的仲裁</td></tr>
+<tr><td>暫存器自動測試（regtool）</td><td>全過</td></tr>
+<tr><td>APB4 協定檢查器</td><td>0 fail</td></tr>
+<tr><td>SpyGlass lint_rtl</td><td>0 error / 0 warning（waiver 見 <code>lint/apb_i2c.awl</code>）</td></tr>
+<tr><td>DC 試合成（SVT SS 0.81 V 125 °C，1.40 ns）</td><td>4.80 kGE（1,816 µm²），WNS +0.156 ns，無 latch</td></tr>
+<tr><td>與內部參考模型對接（僅內部）</td><td>內部參考模型只有 master，對接方向為「參考 master ↔ 本 IP slave」；待內部參考環境接上</td></tr>
+</table></div>
+
+<h2>限制</h2>
+<ul>
+<li>只支援 7 位元位址；不支援 10 位元位址、general call、SMBus 逾時。</li>
+<li>Slave 被定址時一律 ACK（不能主動 NACK 資料）。</li>
+<li>Master 沒有 clock stretching 逾時；slave 永久拉住 SCL 時需軟體以 <code>CTRL.EN=0</code> 復位。</li>
+<li>建立 / 保持時間由 DIV 決定（各為四分之一週期），不可個別調整。</li>
+</ul>
+</main></body></html>

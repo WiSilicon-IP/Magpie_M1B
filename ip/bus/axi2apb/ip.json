@@ -1,0 +1,44 @@
+{
+  "id": "bus.axi2apb",
+  "name": "axi2apb",
+  "display_name": "AXI4 to APB4 bridge with PSEL decode",
+  "kind": "bridge",
+  "version": "0.2.0",
+  "maturity": "draft",
+  "license": "Apache-2.0",
+  "language": "Verilog-2001 (RTL), SystemVerilog (DV/SVA)",
+  "top_module": "axi2apb",
+  "rtl": ["rtl/axi2apb.v"],
+  "parameters": {
+    "IDW": "AXI ID width (default 5 = crossbar slave-side ID)",
+    "AW": "address width (32)",
+    "NSLV": "number of APB completers / PSEL lines (default 8 = SoC v1, max 2^(WIN_BITS-SLOT_BITS))",
+    "BASE": "APB window base (default 0x1000_0000)",
+    "WIN_BITS": "log2 of window size (default 16 = 64 KB)",
+    "SLOT_BITS": "log2 of slot size per completer (default 12 = 4 KB)"
+  },
+  "interfaces": [
+    { "name": "s_axi", "protocol": "axi4", "role": "subordinate", "data_width": 32 },
+    { "name": "apb", "protocol": "apb4", "role": "manager", "select_lines": "NSLV" }
+  ],
+  "default_slots": {
+    "0": "UART  0x1000_0000",
+    "1": "I2C   0x1000_1000",
+    "2": "SPI   0x1000_2000",
+    "3": "GPIO  0x1000_3000",
+    "4": "TIMER 0x1000_4000",
+    "5": "WDT   0x1000_5000",
+    "6": "CAN   0x1000_6000",
+    "7": "SYSCTL 0x1000_7000",
+    "8-15": "DECERR"
+  },
+  "clocking": "APB on the AXI clock with clock enable pclken (tie 1 for PCLK = ACLK); completers must qualify with the same pclken",
+  "verification": {
+    "testbench": "dv/tb_axi2apb.sv",
+    "checkers": ["sva/apb4_checker.sv", "../axi_xbar/sva/axi4_checker.sv"],
+    "run": "source flow/lib/env.sh; make -C dv regress cov"
+  },
+  "lint": "../axi_xbar/lint/lint.tcl with IP=axi2apb",
+  "syn": "../axi_xbar/syn/dc.tcl with TOP=axi2apb",
+  "docs": "docs/axi2apb.html"
+}

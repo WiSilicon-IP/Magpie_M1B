@@ -1,0 +1,3 @@
+# DC launched interactively from the project root.
+file mkdir [file join [pwd] build dc]
+set_app_var alib_library_analysis_path [file join [pwd] build dc]

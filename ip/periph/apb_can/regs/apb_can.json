@@ -1,0 +1,132 @@
+{
+  "name": "apb_can",
+  "desc": "APB4 CAN 2.0A/B controller: 1 TX buffer, 4-frame RX FIFO, 2 acceptance filters",
+  "width": 32,
+  "registers": [
+    { "name": "CTRL", "offset": "0x00", "access": "RW", "reset": "0x1",
+      "desc": "Control",
+      "fields": [
+        { "name": "INIT",    "lsb": 0, "width": 1, "reset": "0x1", "desc": "1 = node offline (configure BTR here). Clearing starts bus integration (11 recessive bits)." },
+        { "name": "SILENT",  "lsb": 1, "width": 1, "desc": "Listen-only: never drives dominant (no ACK, no error flags, no TX)" },
+        { "name": "LBK",     "lsb": 2, "width": 1, "desc": "Internal loopback: TX looped to RX inside, can_tx held recessive, own frames stored" },
+        { "name": "STM",     "lsb": 3, "width": 1, "desc": "Self-test: a missing ACK is not an error" },
+        { "name": "ONESHOT", "lsb": 4, "width": 1, "desc": "No automatic retransmission after error / lost arbitration" }
+      ] },
+    { "name": "STATUS", "offset": "0x04", "access": "RO", "reset": "0x0",
+      "desc": "Status",
+      "fields": [
+        { "name": "TXREQ",   "lsb": 0,  "width": 1, "desc": "Transmit request pending" },
+        { "name": "TXACT",   "lsb": 1,  "width": 1, "desc": "Transmitting now" },
+        { "name": "RXACT",   "lsb": 2,  "width": 1, "desc": "Receiving now" },
+        { "name": "BUSIDLE", "lsb": 3,  "width": 1, "desc": "Bus idle" },
+        { "name": "EWARN",   "lsb": 4,  "width": 1, "desc": "TEC or REC >= 96" },
+        { "name": "EPASS",   "lsb": 5,  "width": 1, "desc": "Error passive" },
+        { "name": "BOFF",    "lsb": 6,  "width": 1, "desc": "Bus off" },
+        { "name": "RXNE",    "lsb": 7,  "width": 1, "desc": "RX FIFO not empty" },
+        { "name": "RXLVL",   "lsb": 8,  "width": 3, "desc": "RX FIFO level (0..4)" },
+        { "name": "LEC",     "lsb": 12, "width": 3, "desc": "Last error code",
+          "enum": [ {"name":"NONE","value":0}, {"name":"STUFF","value":1}, {"name":"FORM","value":2},
+                    {"name":"ACK","value":3}, {"name":"BIT1","value":4}, {"name":"BIT0","value":5},
+                    {"name":"CRC","value":6} ] }
+      ] },
+    { "name": "BTR", "offset": "0x08", "access": "RW", "reset": "0x001C0009",
+      "desc": "Bit timing (write while CTRL.INIT=1). tq=(BRP+1)/f_PCLK, bit=(1+TSEG1+1+TSEG2+1) tq, sample point after TSEG1.",
+      "fields": [
+        { "name": "BRP",   "lsb": 0,  "width": 10, "reset": "0x9" },
+        { "name": "TSEG1", "lsb": 16, "width": 4,  "reset": "0xC", "desc": "TSEG1 = value+1 tq (prop + phase1)" },
+        { "name": "TSEG2", "lsb": 20, "width": 3,  "reset": "0x1", "desc": "TSEG2 = value+1 tq (>= SJW recommended)" },
+        { "name": "SJW",   "lsb": 24, "width": 2,  "reset": "0x0", "desc": "SJW = value+1 tq" }
+      ] },
+    { "name": "ERRCNT", "offset": "0x0C", "access": "RO", "reset": "0x0",
+      "desc": "Error counters",
+      "fields": [
+        { "name": "TEC", "lsb": 0,  "width": 9 },
+        { "name": "REC", "lsb": 16, "width": 8 }
+      ] },
+    { "name": "CMD", "offset": "0x10", "access": "W1P", "reset": "0x0", "rwtest": false,
+      "desc": "Commands (write 1)",
+      "fields": [
+        { "name": "TXREQ",   "lsb": 0, "width": 1, "desc": "Request transmission of the TX buffer" },
+        { "name": "ABORT",   "lsb": 1, "width": 1, "desc": "Abort pending transmission (after current attempt)" },
+        { "name": "RXREL",   "lsb": 2, "width": 1, "desc": "Release (pop) the RX FIFO head frame" },
+        { "name": "RXFLUSH", "lsb": 3, "width": 1, "desc": "Flush the RX FIFO" }
+      ] },
+    { "name": "INT_EN", "offset": "0x14", "access": "RW", "reset": "0x0",
+      "desc": "Interrupt enable",
+      "fields": [
+        { "name": "RXNE",    "lsb": 0, "width": 1 },
+        { "name": "TXOK",    "lsb": 1, "width": 1 },
+        { "name": "TXFAIL",  "lsb": 2, "width": 1 },
+        { "name": "ARBLOST", "lsb": 3, "width": 1 },
+        { "name": "ERR",     "lsb": 4, "width": 1 },
+        { "name": "EPASS",   "lsb": 5, "width": 1 },
+        { "name": "BOFF",    "lsb": 6, "width": 1 },
+        { "name": "RXOVF",   "lsb": 7, "width": 1 }
+      ] },
+    { "name": "INT_STAT", "offset": "0x18", "reset": "0x0",
+      "desc": "Interrupt status; irq = |(INT_STAT & INT_EN)",
+      "fields": [
+        { "name": "RXNE",    "lsb": 0, "width": 1, "access": "RO",  "desc": "RX FIFO not empty (level)" },
+        { "name": "TXOK",    "lsb": 1, "width": 1, "access": "W1C", "desc": "Frame transmitted successfully" },
+        { "name": "TXFAIL",  "lsb": 2, "width": 1, "access": "W1C", "desc": "Transmission aborted / one-shot failed / bus-off" },
+        { "name": "ARBLOST", "lsb": 3, "width": 1, "access": "W1C", "desc": "Arbitration lost" },
+        { "name": "ERR",     "lsb": 4, "width": 1, "access": "W1C", "desc": "Protocol error detected (see STATUS.LEC)" },
+        { "name": "EPASS",   "lsb": 5, "width": 1, "access": "W1C", "desc": "Entered error-passive" },
+        { "name": "BOFF",    "lsb": 6, "width": 1, "access": "W1C", "desc": "Entered bus-off" },
+        { "name": "RXOVF",   "lsb": 7, "width": 1, "access": "W1C", "desc": "Frame lost, RX FIFO full" }
+      ] },
+    { "name": "AFC", "offset": "0x1C", "access": "RW", "reset": "0x0",
+      "desc": "Acceptance filter control. With no filter enabled every frame is accepted.",
+      "fields": [
+        { "name": "EN0", "lsb": 0, "width": 1 },
+        { "name": "EN1", "lsb": 1, "width": 1 }
+      ] },
+    { "name": "AF_ID0",  "offset": "0x20", "access": "RW", "reset": "0x0",
+      "desc": "Filter 0 identifier. Standard IDs occupy ID[28:18].",
+      "fields": [ { "name": "ID", "lsb": 0, "width": 29 }, { "name": "IDE", "lsb": 29, "width": 1 } ] },
+    { "name": "AF_MSK0", "offset": "0x24", "access": "RW", "reset": "0x0",
+      "desc": "Filter 0 mask, 1 = bit must match",
+      "fields": [ { "name": "ID", "lsb": 0, "width": 29 }, { "name": "IDE", "lsb": 29, "width": 1 } ] },
+    { "name": "AF_ID1",  "offset": "0x28", "access": "RW", "reset": "0x0",
+      "desc": "Filter 1 identifier",
+      "fields": [ { "name": "ID", "lsb": 0, "width": 29 }, { "name": "IDE", "lsb": 29, "width": 1 } ] },
+    { "name": "AF_MSK1", "offset": "0x2C", "access": "RW", "reset": "0x0",
+      "desc": "Filter 1 mask",
+      "fields": [ { "name": "ID", "lsb": 0, "width": 29 }, { "name": "IDE", "lsb": 29, "width": 1 } ] },
+    { "name": "TX_ID", "offset": "0x40", "access": "RW", "reset": "0x0",
+      "desc": "TX buffer identifier (standard ID in ID[28:18])",
+      "fields": [ { "name": "ID", "lsb": 0, "width": 29 } ] },
+    { "name": "TX_CTRL", "offset": "0x44", "access": "RW", "reset": "0x0",
+      "desc": "TX buffer control",
+      "fields": [
+        { "name": "DLC", "lsb": 0, "width": 4 },
+        { "name": "RTR", "lsb": 4, "width": 1 },
+        { "name": "IDE", "lsb": 5, "width": 1 }
+      ] },
+    { "name": "TX_D0", "offset": "0x48", "access": "RW", "reset": "0x0",
+      "desc": "TX data bytes 0..3 (byte 0 in [7:0], sent first)",
+      "fields": [ { "name": "DATA", "lsb": 0, "width": 32 } ] },
+    { "name": "TX_D1", "offset": "0x4C", "access": "RW", "reset": "0x0",
+      "desc": "TX data bytes 4..7",
+      "fields": [ { "name": "DATA", "lsb": 0, "width": 32 } ] },
+    { "name": "RX_ID", "offset": "0x50", "access": "RO", "reset": "0x0", "rwtest": false,
+      "desc": "RX FIFO head: identifier",
+      "fields": [ { "name": "ID", "lsb": 0, "width": 29 } ] },
+    { "name": "RX_CTRL", "offset": "0x54", "access": "RO", "reset": "0x0", "rwtest": false,
+      "desc": "RX FIFO head: control",
+      "fields": [
+        { "name": "DLC", "lsb": 0, "width": 4 },
+        { "name": "RTR", "lsb": 4, "width": 1 },
+        { "name": "IDE", "lsb": 5, "width": 1 }
+      ] },
+    { "name": "RX_D0", "offset": "0x58", "access": "RO", "reset": "0x0", "rwtest": false,
+      "desc": "RX FIFO head: data bytes 0..3",
+      "fields": [ { "name": "DATA", "lsb": 0, "width": 32 } ] },
+    { "name": "RX_D1", "offset": "0x5C", "access": "RO", "reset": "0x0", "rwtest": false,
+      "desc": "RX FIFO head: data bytes 4..7",
+      "fields": [ { "name": "DATA", "lsb": 0, "width": 32 } ] },
+    { "name": "ID", "offset": "0xFFC", "access": "RO", "reset": "0x43410100",
+      "desc": "IP identification ('CA', v1.0)",
+      "fields": [ { "name": "ID", "lsb": 0, "width": 32, "value": "0x43410100" } ] }
+  ]
+}

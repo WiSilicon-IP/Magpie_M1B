@@ -1,0 +1,68 @@
+`timescale 1ns/1ps
+// core on the Magpie SoC fastpath memory conditions (copied from the Ibex harness: identical memory model), same CoreMark binary as tb_soc_cm (64 KB ROM):
+//   ROM 0x0000_0000 64 KB, SRAM 0x2000_0000 128 KB; each a single-port synchronous memory (address in cycle N,
+//   data in N+1). Per memory per cycle one access; data has priority over fetch (soc_mem_fastpath rule:
+//   i_grant = i_want & ~d_want per memory). OBI: gnt in the request cycle, rvalid the next cycle.
+//   UART putchar at 0x1000_0000 and other peripherals: 1-cycle response (only used outside the timed region).
+// Ibex resets to {boot_addr[31:8], 8'h80}: boot_addr = 0xFFFF_FF00 and the tb answers 0xFFFF_FF80 with
+// `jal x0, +0x80`, which wraps to 0x0, so the binary is unchanged.
+module tb_m1b_cm;
+    longint retired = 0;
+    reg clk = 0, rst_n = 0; always #1 clk = ~clk;
+    reg [31:0] rom  [0:16383];
+    reg [31:0] sram [0:32767];
+    initial begin $readmemh("rom.hex", rom); end
+
+    wire        i_req, d_req, d_we; wire [31:0] i_addr, d_addr, d_wdata; wire [3:0] d_be;
+    reg         i_rvalid = 0, d_rvalid = 0; reg [31:0] i_rdata, d_rdata;
+    function automatic [1:0] sel(input [31:0] a);   // 0 = ROM, 1 = SRAM, 2 = other
+        sel = (a[31:16] == 16'h0000) ? 2'd0 : (a[31:17] == 15'h1000) ? 2'd1 : 2'd2;
+    endfunction
+    wire [1:0] dsel = sel(d_addr), isel = sel(i_addr);
+    wire       d_gnt = d_req;
+    wire       i_boot = 1'b0;   // m1b resets to 0x0 (no boot jump needed)
+    wire       i_gnt = i_req && (i_boot || isel == 2'd2 || !(d_req && dsel == isel));
+    longint    cyc = 0, i_conf = 0;
+    always @(posedge clk) begin
+        i_rvalid <= rst_n && i_gnt;
+        d_rvalid <= rst_n && d_gnt;
+        if (rst_n) cyc <= cyc + 1;
+        if (rst_n && i_req && !i_gnt) i_conf <= i_conf + 1;
+        if (i_gnt) i_rdata <= i_boot ? 32'h0800_006f : (isel == 0) ? rom[i_addr[15:2]] : (isel == 1) ? sram[i_addr[16:2]] : 32'h0;
+        if (d_gnt) begin
+            d_rdata <= (dsel == 0) ? rom[d_addr[15:2]] : (dsel == 1) ? sram[d_addr[16:2]] : 32'h0;
+            if (d_we && dsel == 1) for (int b = 0; b < 4; b++) if (d_be[b]) sram[d_addr[16:2]][b*8 +: 8] <= d_wdata[b*8 +: 8];
+            if (d_we && d_addr == 32'h1000_0000) $write("%c", d_wdata[7:0]);
+            if (d_we && d_addr == 32'h2001_FFF0) begin
+                $display("\nM1B_CM %s cycles=%0d fetch_conflict_waits=%0d", d_wdata == 32'hC0DE_D00E ? "DONE" : "TRAP", cyc, i_conf);
+                // leanflow coremark parser contract (same line as the SoC harness)
+                $display("SOC_CM %s cycles=%0d retired=%0d", d_wdata == 32'hC0DE_D00E ? "DONE" : "TRAP", cyc, retired);
+                $finish;
+            end
+        end
+        if (cyc > 100_000_000) begin $display("M1B_CM TIMEOUT"); $finish; end
+    end
+    initial begin repeat (5) @(negedge clk); rst_n = 1; end   // away from the active edge (no race with port sampling)
+
+    wire c_valid, t_valid, t_stop, core_wfi; wire [31:0] c_pc, c_insn, c_wdata, t_pc, t_cause; wire [4:0] c_rd;
+    core dut (
+        .clk(clk), .resetn(rst_n),
+        .i_req(i_req), .i_addr(i_addr), .i_gnt(i_gnt), .i_rvalid(i_rvalid), .i_rdata(i_rdata),
+        .d_req(d_req), .d_we(d_we), .d_be(d_be), .d_addr(d_addr), .d_wdata(d_wdata),
+        .d_gnt(d_gnt), .d_rvalid(d_rvalid), .d_rdata(d_rdata),
+        .irq_external_pulse(1'b0), .mtip(1'b0), .msip(1'b0), .meip(1'b0),
+        // tie-offs for feature builds (CM_VCS_EXTRA core parameters): no bus errors, NMI or debug requests
+        .i_err(1'b0), .d_err(1'b0), .nmi_i(1'b0), .reset_pc(32'h0),
+        .dm_halt_req(1'b0), .dm_resume_req(1'b0), .dm_acc_en(1'b0), .dm_acc_write(1'b0),
+        .dm_acc_regno(16'h0), .dm_acc_wdata(32'h0),
+        .bp_ext_taken_i(1'b0), .bp_ext_target_i(32'h0), .bp_ext_slot_i(1'b0), .bp_ext_len32_i(1'b0),
+        .c_valid(c_valid), .c_pc(c_pc), .c_insn(c_insn), .c_rd(c_rd), .c_wdata(c_wdata),
+        .t_valid(t_valid), .t_pc(t_pc), .t_cause(t_cause), .t_stop(t_stop), .core_wfi(core_wfi)
+    );
+    always @(posedge clk) if ($test$plusargs("TRACE_IF") && cyc < 60)
+        $display("cyc=%0d ireq=%b igt=%b ia=%08x irv=%b ird=%08x | dreq=%b da=%08x | fd_v=%b fd_pc=%08x fd_i=%08x take=%b bad=%b | x_v=%b x_pc=%08x adv=%b redir=%b", cyc, i_req, i_gnt, i_addr, i_rvalid, i_rdata, d_req, d_addr,
+                 dut.fd_valid, dut.fd_pc, dut.fd_instr, dut.fd_take, dut.fd_bad_span, dut.x_valid, dut.x_pc, dut.x_adv, dut.x_redirect);
+    always @(posedge clk) if (rst_n && c_valid) retired <= retired + 1;
+    always @(posedge clk) if (rst_n && t_valid) $display("TRAP pc=%08x cause=%08x", t_pc, t_cause);
+    final $display("M1B_CM retired=%0d", retired);
+endmodule

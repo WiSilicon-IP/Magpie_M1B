@@ -1,0 +1,18 @@
+####################################################################################################
+# apb_wdt SpyGlass lint waivers (reviewed 2026-11-26)
+####################################################################################################
+waive -rules {W528} -regexp -msg {Variable 'is_bad' set but not read.*} -comment {IS.BADFEED is a software-visible status flag only (read through the register block); by specification it does not drive the interrupt.}
+# ---- ASIL B extension (reviewed 2026-11-28) ----
+waive -rules {W240} -regexp -msg {Input '(lc_prod_i|wdt_clk_i)' declared but not read.*} -comment {SAFETY=0 (default): the safety watchdog clock and lifecycle inputs are unused; integrators tie wdt_clk_i to pclk and lc_prod_i to 0.}
+waive -rules {W528} -regexp -msg {Variable '(test_q|is_cnt|is_clk|is_seq|is_win|is_warn|window\[31:0\]|warn_v\[31:0\]|clkmon\[23:0\])' set but not read.*} -comment {SAFETY=0 (default): safety registers are readable but inert by specification; consumed in the SAFETY generate branch.}
+waive -rules {W528} -regexp -msg {Variable 'lock_key_hi\[30:0\]' set but not read.*} -comment {SAFETY=1: LOCK is a one-time lock on any write, so the key value is not decoded.}
+waive -rules {Clock_sync06} -regexp -msg {Primary output signal '(wdt_rst_o|safety_req_o|wdt_cause_o\[[0-9]\]|wdt_err_o\[1:0\])' is in the fan-out cone of multiple clock-domains.*} -comment {HSR-SYS-08 / R19 by design: failure outputs are the OR of sticky (set-only) flops in the wdt_clk and pclk domains so that a failure is signalled even when one clock has stopped. The outputs are monotonic until reset; consumers synchronise them (reset generator) or use them asynchronously (error pin).}
+waive -rules {Reset_sync04} -regexp -msg {Asynchronous reset signal 'apb_wdt.presetn' is synchronized at least twice.*} -comment {Intended: presetn is synchronised once into the wdt_clk domain (u_wdom.rs) and the pclk-domain handshake synchronisers (ack_s, pong_s) are data synchronisers that SpyGlass classifies as reset synchronisers because their sources are released by the synchronised reset.}
+waive -rules {W287b} -regexp -msg {Instance output port 'failclr_wr' is not connected.*} -comment {FAILCLR is consumed through its W1P pulse (failclr_clr_pulse); the register write strobe is not needed.}
+waive -rules {W240} -regexp -msg {Input 'wdt_por_n' declared but not read.*} -comment {SAFETY=0 (default): the POR-domain reset of the safety watchdog is unused; tie to presetn or por_n.}
+waive -rules {W528} -regexp -msg {Variable 'failclr' set but not read.*} -comment {SAFETY=0 (default): FAILCLR is inert by specification.}
+waive -rules {STARC05-1.3.1.3 Reset_sync02 W448} -regexp -msg {.*presetn.*(rs\[0\]|seen_s|seen_p).*} -comment {R19 by design: the system reset (presetn) is sampled as data through 2-flop synchronisers in the POR domain to detect that the reset requested by the watchdog has been applied; the wdt_clk-domain reset synchroniser rs also samples it.}
+waive -rules {Reset_sync04} -regexp -msg {Asynchronous reset signal 'apb_wdt.wdt_por_n' is synchronized at least twice.*} -comment {wdt_por_n is synchronised once per clock domain (porp in pclk, porw in wdt_clk), as required for a two-domain POR-reset block.}
+waive -rules {Clock_sync09 Reset_sync04} -regexp -msg {.*wdt_por_n.*multiple clock-domains.*} -comment {wdt_por_n feeds one reset synchroniser per clock domain (porp, porw); intended.}
+# W240 pprot waiver approved by Hans in the project thread, 2026-11-29
+waive -du {apb_wdt} -rules {W240} -regexp -msg {Input 'pprot\[2:0\]' declared but not read.*} -comment {APB pprot is accepted but not checked: the block makes no secure/privileged access distinction.}

@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: LicenseRef-WiSilicon-Proprietary
+# Copyright (c) 2026 WiSilicon. All rights reserved.
+# Magpie_M1A — see LICENSE for terms.
+# reviewer: V3 sign-off lane re-reviewed all three waivers against the RTL, reviewed 2026-11-27
+# SpyGlass waivers for the bus-line IPs (axi_xbar, axi2apb). Every waiver has a reason.
+waive -rule "STARC05-2.11.3.1" -msg "*axi2apb.state*" -comment "Style rule (STARC 2.11.3.1). FSM written as one registered always block; outputs decoded from the state register. Equivalent hardware, reviewed."
+waive -rule "STARC05-2.11.3.1" -msg "*axi_xbar_decerr.rcnt*" -comment "rcnt is a beat down-counter, not an FSM; single registered always block by design."
+waive -rule "W240" -msg "*'s_axi_wlast'*" -comment "axi2apb counts W beats from AWLEN; WLAST is kept on the port for AXI completeness. WLAST correctness is checked by axi4_checker in simulation."
+waive -rule "W240" -msg "*chk*" -comment "R11 interface-protection inputs (*chk, *_hchk_in) are read only when PARITY > 0 (APB_PARITY > 0 for prdata_chk/presp_chk); with the default 0 they are intentionally unused. Lint is also run with PARITY=2."
+waive -rule "W240" -msg "*'par_inj_i*" -comment "R11 self-test inject input, used only when PARITY > 0."
+waive -rule "W240" -msg "*'s_axi_a?lock'*" -comment "axi2apb: AxLOCK only verifies the AxCHK control group when PARITY > 0 (Hans approved 2026-11-28)."
+waive -rule "W240" -msg "*'s_axi_a?cache*" -comment "axi2apb: AxCACHE only verifies the AxCHK control group when PARITY > 0 (Hans approved 2026-11-28)."
+waive -rule "W528" -msg "*'perr_?\[*" -comment "axi_xbar: per-port protection error vectors are only collected into par_err_o when PARITY > 0; constant 0 otherwise."

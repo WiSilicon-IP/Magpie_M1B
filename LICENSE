@@ -1,0 +1,36 @@
+Magpie_M1A RISC-V CPU and SoC IP — Proprietary License
+
+Copyright (c) 2026 WiSilicon. All rights reserved.
+
+SPDX-License-Identifier: LicenseRef-WiSilicon-Proprietary
+
+1. Ownership. This package (RTL, verification environment, software, scripts,
+   IP-XACT descriptions and documentation, together the "IP") is the property of
+   WiSilicon and is protected by copyright and other intellectual-property laws.
+
+2. No licence without agreement. No right to use, copy, modify, merge, publish,
+   distribute, sublicense, sell or manufacture the IP, or any product containing
+   it, is granted except under a separate written licence agreement signed with
+   WiSilicon. Viewing or downloading the IP does not create such an agreement.
+
+3. Non-public deliveries. Where the IP is delivered other than through a public
+   channel, the recipient shall not disclose it to any third party and shall use
+   it only for the purpose stated in its licence agreement.
+
+4. Third-party components. A small number of files are derived from open-source
+   projects. Those files keep their original copyright and licence notice and
+   name their source in the file header; they are listed, with their licences, in
+   THIRD_PARTY_NOTICES.html and the licence texts are in LICENSES/. Those files
+   are governed by their own licences, which this document does not restrict.
+
+5. Foundry data not included. The IP contains no foundry process, library or
+   memory-macro data. Technology-specific names and paths are supplied by the
+   licensee through configuration variables.
+
+6. Disclaimer. Unless otherwise agreed in writing, the IP is provided "AS IS",
+   without warranty of any kind, express or implied, including warranties of
+   merchantability, fitness for a particular purpose and non-infringement. In no
+   event shall WiSilicon be liable for any claim, damages or other liability
+   arising from the IP or its use.
+
+Contact WiSilicon for licensing terms.

@@ -1,0 +1,564 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>apb_timer 暫存器表</title><style>
+:root{--bg:#f7f8f9;--fg:#1c2127;--muted:#5d6874;--line:#d8dde2;--panel:#fff;--acc:#0f6e6a;--accs:#e3f1ef;
+--rw:#e3f1ef;--ro:#eceff3;--w1:#fbefdc;--rsv:repeating-linear-gradient(45deg,#f1f2f4 0 4px,#e6e8eb 4px 8px)}
+@media (prefers-color-scheme:dark){:root{--bg:#13171b;--fg:#e3e7eb;--muted:#9aa5b0;--line:#2f3841;--panel:#1a2026;
+--acc:#4cc2b9;--accs:#163331;--rw:#163331;--ro:#232a31;--w1:#3a2a12;--rsv:repeating-linear-gradient(45deg,#1d2329 0 4px,#252c33 4px 8px)}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);
+font:15px/1.6 "Noto Sans TC","Segoe UI",system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:40px 0 8px;padding-top:8px;border-top:1px solid var(--line)}
+.meta{color:var(--muted);font-size:13px}code,.mono{font-family:"IBM Plex Mono",Consolas,monospace;font-size:.9em}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--panel);margin:10px 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:6px 10px;border-bottom:1px solid var(--line);
+text-align:left;vertical-align:top}th{background:var(--bg);color:var(--muted);font-size:12px}tr:last-child td{border-bottom:0}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap;font-family:"IBM Plex Mono",Consolas,monospace}
+.bits{display:grid;grid-template-columns:repeat(32,minmax(18px,1fr));min-width:640px;font-size:11px;text-align:center}
+.bits div{border:1px solid var(--line);margin:-1px 0 0 -1px;padding:3px 1px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bits .h{color:var(--muted);border:0}.bits .rsv{background:var(--rsv)}.bits .RW,.bits .WO{background:var(--rw)}
+.bits .RO{background:var(--ro)}.bits .W1C,.bits .W1S,.bits .RC,.bits .W1P{background:var(--w1)}
+.tag{font-size:11px;font-weight:700;padding:0 6px;border-radius:9px;background:var(--accs);color:var(--acc)}
+a{color:var(--acc)}p{max-width:80ch}.desc{white-space:pre-line}
+</style></head><body><main>
+<h1><code>apb_timer</code> 暫存器表</h1>
+<div class="meta">版本 1.1 · 位址視窗 4096 bytes · 由 <code>regtool.py</code> v1.0 從 <code>regs/apb_timer.yaml</code> 自動產生，請勿手改</div>
+<p class="desc">兩個獨立的 32 位元遞減計數器（通道 0、1），各有 8 位元預除器。
+模式：週期（到 0 後重載 LOAD）、單次（到 0 後停止並自動關閉）、自由執行（到 0 後繞回 0xFFFFFFFF）。
+計數到 0 時設定 CHn_IS.EXP；dbg_halt_i=1 時兩個通道暫停計數。
+週期模式的中斷週期 = (LOAD + 1) × (PRESC + 1) 個 PCLK。</p>
+<h2>存取屬性</h2><div class="tw"><table><tr><th>屬性</th><th>軟體讀</th><th>軟體寫</th></tr>
+<tr><td><span class="tag">RW</span></td><td>讀回寫入值</td><td>寫入</td></tr>
+<tr><td><span class="tag">RO</span></td><td>讀硬體狀態</td><td>忽略</td></tr>
+<tr><td><span class="tag">W1C</span></td><td>讀回旗標</td><td>寫 1 清除；硬體可設定</td></tr>
+<tr><td><span class="tag">W1S</span></td><td>讀回旗標</td><td>寫 1 設定；硬體可清除</td></tr>
+</table></div>
+<p>未對應的位址：讀回 0，回應 PSLVERR。所有暫存器為 32 位元，需以字組對齊存取；寫入依 <code>PSTRB</code> 逐位元組生效。</p>
+<h2>暫存器總覽</h2><div class="tw"><table><tr><th>位移</th><th>名稱</th><th>重置值</th><th>說明</th></tr>
+<tr><td class="n">0x000</td><td><a href="#CH_LOAD0"><code>CH_LOAD0</code></a></td><td class="n">0x00000000</td><td>通道 0 重載值。寫入時立即把計數器設為此值並重置預除器。</td></tr>
+<tr><td class="n">0x004</td><td><a href="#CH_VALUE0"><code>CH_VALUE0</code></a></td><td class="n">0x00000000</td><td>通道 0 目前計數值。</td></tr>
+<tr><td class="n">0x008</td><td><a href="#CH_CTRL0"><code>CH_CTRL0</code></a></td><td class="n">0x00000000</td><td>通道 0 控制。</td></tr>
+<tr><td class="n">0x00C</td><td><a href="#CH_IS0"><code>CH_IS0</code></a></td><td class="n">0x00000000</td><td>通道 0 中斷狀態，寫 1 清除。</td></tr>
+<tr><td class="n">0x020</td><td><a href="#CH_LOAD1"><code>CH_LOAD1</code></a></td><td class="n">0x00000000</td><td>通道 1 重載值。寫入時立即把計數器設為此值並重置預除器。</td></tr>
+<tr><td class="n">0x024</td><td><a href="#CH_VALUE1"><code>CH_VALUE1</code></a></td><td class="n">0x00000000</td><td>通道 1 目前計數值。</td></tr>
+<tr><td class="n">0x028</td><td><a href="#CH_CTRL1"><code>CH_CTRL1</code></a></td><td class="n">0x00000000</td><td>通道 1 控制。</td></tr>
+<tr><td class="n">0x02C</td><td><a href="#CH_IS1"><code>CH_IS1</code></a></td><td class="n">0x00000000</td><td>通道 1 中斷狀態，寫 1 清除。</td></tr>
+<tr><td class="n">0x040</td><td><a href="#SFT_CTRL"><code>SFT_CTRL</code></a></td><td class="n">0x00000000</td><td>安全控制。上鎖後不可寫。</td></tr>
+<tr><td class="n">0x044</td><td><a href="#SFT_LOCK"><code>SFT_LOCK</code></a></td><td class="n">0x00000000</td><td>一次性鎖定（HSR-TMR-01）。LOCK 寫 1 後 CH_LOAD、CH_CTRL、SFT_CTRL 的寫入被忽略，直到重置。</td></tr>
+<tr><td class="n">0x048</td><td><a href="#SFT_STAT"><code>SFT_STAT</code></a></td><td class="n">0x00000000</td><td>安全狀態（唯讀）。CMPERR、PERR 保持到重置並送出 safety_req_o。</td></tr>
+<tr><td class="n">0xFFC</td><td><a href="#IPID"><code>IPID</code></a></td><td class="n">0x544D0101</td><td>IP 識別碼。</td></tr>
+</table></div>
+<h2 id="CH_LOAD0"><code>CH_LOAD0</code> <span class="meta">位移 0x000 · 重置 0x00000000 · 鎖定保護</span></h2>
+<p class="desc">通道 0 重載值。寫入時立即把計數器設為此值並重置預除器。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">重載值</td></tr>
+</table></div>
+<h2 id="CH_VALUE0"><code>CH_VALUE0</code> <span class="meta">位移 0x004 · 重置 0x00000000</span></h2>
+<p class="desc">通道 0 目前計數值。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">計數值</td></tr>
+</table></div>
+<h2 id="CH_CTRL0"><code>CH_CTRL0</code> <span class="meta">位移 0x008 · 重置 0x00000000 · 鎖定保護</span></h2>
+<p class="desc">通道 0 控制。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 16" title=""></div>
+<div class="RW" style="grid-column:span 8" title="PRESC">PRESC</div>
+<div class="rsv" style="grid-column:span 4" title=""></div>
+<div class="RW" style="grid-column:span 1" title="IE">IE</div>
+<div class="RW" style="grid-column:span 2" title="MODE">MODE</div>
+<div class="RW" style="grid-column:span 1" title="EN">EN</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">15:8</td><td><code>PRESC</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">預除：每 PRESC+1 個 PCLK 計數一次</td></tr>
+<tr><td class="n">3</td><td><code>IE</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">到期中斷致能</td></tr>
+<tr><td class="n">2:1</td><td><code>MODE</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">計數模式（3 保留，行為同 0）<br><code>0</code> PERIODIC — 到 0 後重載 LOAD<br><code>1</code> ONESHOT — 到 0 後停在 0，EN 自動清為 0<br><code>2</code> FREERUN — 到 0 後繞回 0xFFFFFFFF</td></tr>
+<tr><td class="n">0</td><td><code>EN</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">計數致能（單次模式到期時硬體清為 0）<br><span class="meta">硬體也會更新此欄位</span></td></tr>
+</table></div>
+<h2 id="CH_IS0"><code>CH_IS0</code> <span class="meta">位移 0x00C · 重置 0x00000000</span></h2>
+<p class="desc">通道 0 中斷狀態，寫 1 清除。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 31" title=""></div>
+<div class="W1C" style="grid-column:span 1" title="EXP">EXP</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">0</td><td><code>EXP</code></td><td><span class="tag">W1C</span></td><td class="n">0x0</td><td class="desc">計數器到 0</td></tr>
+</table></div>
+<h2 id="CH_LOAD1"><code>CH_LOAD1</code> <span class="meta">位移 0x020 · 重置 0x00000000 · 鎖定保護</span></h2>
+<p class="desc">通道 1 重載值。寫入時立即把計數器設為此值並重置預除器。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">重載值</td></tr>
+</table></div>
+<h2 id="CH_VALUE1"><code>CH_VALUE1</code> <span class="meta">位移 0x024 · 重置 0x00000000</span></h2>
+<p class="desc">通道 1 目前計數值。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">計數值</td></tr>
+</table></div>
+<h2 id="CH_CTRL1"><code>CH_CTRL1</code> <span class="meta">位移 0x028 · 重置 0x00000000 · 鎖定保護</span></h2>
+<p class="desc">通道 1 控制。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 16" title=""></div>
+<div class="RW" style="grid-column:span 8" title="PRESC">PRESC</div>
+<div class="rsv" style="grid-column:span 4" title=""></div>
+<div class="RW" style="grid-column:span 1" title="IE">IE</div>
+<div class="RW" style="grid-column:span 2" title="MODE">MODE</div>
+<div class="RW" style="grid-column:span 1" title="EN">EN</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">15:8</td><td><code>PRESC</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">預除：每 PRESC+1 個 PCLK 計數一次</td></tr>
+<tr><td class="n">3</td><td><code>IE</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">到期中斷致能</td></tr>
+<tr><td class="n">2:1</td><td><code>MODE</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">計數模式（3 保留，行為同 0）<br><code>0</code> PERIODIC — 到 0 後重載 LOAD<br><code>1</code> ONESHOT — 到 0 後停在 0，EN 自動清為 0<br><code>2</code> FREERUN — 到 0 後繞回 0xFFFFFFFF</td></tr>
+<tr><td class="n">0</td><td><code>EN</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">計數致能（單次模式到期時硬體清為 0）<br><span class="meta">硬體也會更新此欄位</span></td></tr>
+</table></div>
+<h2 id="CH_IS1"><code>CH_IS1</code> <span class="meta">位移 0x02C · 重置 0x00000000</span></h2>
+<p class="desc">通道 1 中斷狀態，寫 1 清除。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 31" title=""></div>
+<div class="W1C" style="grid-column:span 1" title="EXP">EXP</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">0</td><td><code>EXP</code></td><td><span class="tag">W1C</span></td><td class="n">0x0</td><td class="desc">計數器到 0</td></tr>
+</table></div>
+<h2 id="SFT_CTRL"><code>SFT_CTRL</code> <span class="meta">位移 0x040 · 重置 0x00000000 · 鎖定保護</span></h2>
+<p class="desc">安全控制。上鎖後不可寫。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 31" title=""></div>
+<div class="RW" style="grid-column:span 1" title="DUAL">DUAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">0</td><td><code>DUAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">雙 channel 模式（HSR-TMR-02）：channel 1 使用 channel 0 的 LOAD / CTRL，自下一次寫 CH_LOAD0 起逐拍比對兩者的計數值與到期事件</td></tr>
+</table></div>
+<h2 id="SFT_LOCK"><code>SFT_LOCK</code> <span class="meta">位移 0x044 · 重置 0x00000000</span></h2>
+<p class="desc">一次性鎖定（HSR-TMR-01）。LOCK 寫 1 後 CH_LOAD、CH_CTRL、SFT_CTRL 的寫入被忽略，直到重置。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 31" title=""></div>
+<div class="W1S" style="grid-column:span 1" title="LOCK">LOCK</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">0</td><td><code>LOCK</code></td><td><span class="tag">W1S</span></td><td class="n">0x0</td><td class="desc">寫 1 上鎖；只有重置能解除</td></tr>
+</table></div>
+<h2 id="SFT_STAT"><code>SFT_STAT</code> <span class="meta">位移 0x048 · 重置 0x00000000</span></h2>
+<p class="desc">安全狀態（唯讀）。CMPERR、PERR 保持到重置並送出 safety_req_o。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 27" title=""></div>
+<div class="RO" style="grid-column:span 1" title="CMPERR">CMPERR</div>
+<div class="RO" style="grid-column:span 1" title="ARMED">ARMED</div>
+<div class="RO" style="grid-column:span 1" title="PERR">PERR</div>
+<div class="RO" style="grid-column:span 1" title="LOCKED">LOCKED</div>
+<div class="RO" style="grid-column:span 1" title="SAFETY">SAFETY</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">4</td><td><code>CMPERR</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">雙 channel 比對不一致</td></tr>
+<tr><td class="n">3</td><td><code>ARMED</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">雙 channel 比對進行中</td></tr>
+<tr><td class="n">2</td><td><code>PERR</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">受保護暫存器 parity 錯誤</td></tr>
+<tr><td class="n">1</td><td><code>LOCKED</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">已上鎖且鎖定生效</td></tr>
+<tr><td class="n">0</td><td><code>SAFETY</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">參數 SAFETY</td></tr>
+</table></div>
+<h2 id="IPID"><code>IPID</code> <span class="meta">位移 0xFFC · 重置 0x544D0101</span></h2>
+<p class="desc">IP 識別碼。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 16" title="CODE">CODE</div>
+<div class="RO" style="grid-column:span 8" title="MAJOR">MAJOR</div>
+<div class="RO" style="grid-column:span 8" title="MINOR">MINOR</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:16</td><td><code>CODE</code></td><td><span class="tag">RO</span></td><td class="n">0x544D</td><td class="desc">&#x27;TM&#x27;</td></tr>
+<tr><td class="n">15:8</td><td><code>MAJOR</code></td><td><span class="tag">RO</span></td><td class="n">0x1</td><td class="desc">主版本</td></tr>
+<tr><td class="n">7:0</td><td><code>MINOR</code></td><td><span class="tag">RO</span></td><td class="n">0x1</td><td class="desc">次版本</td></tr>
+</table></div>
+</main></body></html>

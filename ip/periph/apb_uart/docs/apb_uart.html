@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>apb_uart 使用手冊</title>
+<style>
+:root{--bg:#f7f8f9;--fg:#1c2127;--muted:#5d6874;--line:#d8dde2;--panel:#fff;--acc:#0f6e6a;--accs:#e3f1ef}
+@media (prefers-color-scheme:dark){:root{--bg:#13171b;--fg:#e3e7eb;--muted:#9aa5b0;--line:#2f3841;--panel:#1a2026;--acc:#4cc2b9;--accs:#163331}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 "Noto Sans TC","Segoe UI",system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:32px 20px 64px}h1{font-size:26px;margin:0 0 4px}
+h2{font-size:19px;margin:36px 0 8px;padding-top:8px;border-top:1px solid var(--line)}p,li{max-width:78ch}.meta{color:var(--muted);font-size:13px}
+code,pre{font-family:"IBM Plex Mono",Consolas,monospace;font-size:.88em}code{background:var(--accs);padding:1px 5px;border-radius:3px}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px;overflow-x:auto;line-height:1.5}pre code{background:none;padding:0}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--panel);margin:10px 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--bg);color:var(--muted);font-size:12px}tr:last-child td{border-bottom:0}a{color:var(--acc)}
+svg text{fill:var(--fg);font:12px "IBM Plex Mono",Consolas,monospace}svg .ln{stroke:var(--fg);fill:none;stroke-width:1.5}svg .gr{stroke:var(--line)}
+</style></head><body><main>
+<h1>apb_uart 使用手冊</h1>
+<div class="meta">版本 1.0 · APB4 從端 · Magpie_M1A 周邊 · 暫存器表：<a href="apb_uart_regs.html">apb_uart_regs.html</a> · <a href="apb_uart_datasheet.html">Datasheet</a></div>
+
+<h2>功能</h2>
+<ul>
+<li>全雙工非同步序列埠，16 倍超取樣，取樣點在每個位元中央</li>
+<li>資料 5、6、7、8 位元；奇偶校驗無 / 偶 / 奇；停止位元 1 或 2</li>
+<li>16 位元整數鮑率除數：鮑率 = PCLK / ((DIV+1) × 16)</li>
+<li>TX、RX 各 16 筆 FIFO，可清除；RXDATA 帶每個字元的 PERR / FERR 與 EMPTY 旗標，單次讀取即可輪詢</li>
+<li>中斷：TX 門檻、RX 門檻、RX 逾時（32 位元時間）、RX 溢位、TX 溢位、奇偶校驗錯誤、停止位元錯誤</li>
+<li>內部迴路模式（自我測試）</li>
+<li>停止位元錯誤或 break 之後，需線路回到高位準才接受下一個起始位元，不會產生假字元</li>
+</ul>
+
+<h2>介面</h2>
+<div class="tw"><table>
+<tr><th>埠</th><th>方向</th><th>寬度</th><th>說明</th></tr>
+<tr><td><code>pclk</code></td><td>in</td><td>1</td><td>APB 時脈，也是 UART 核心時脈</td></tr>
+<tr><td><code>presetn</code></td><td>in</td><td>1</td><td>非同步重置，低態有效（建議外部同步解除）</td></tr>
+<tr><td><code>pclken</code></td><td>in</td><td>1</td><td>APB 時脈致能（PCLKEN 慣例）：傳輸在 PSEL &amp; PENABLE &amp; PREADY &amp; pclken 時完成。PCLK 與匯流排同頻時接 1。只限定 APB 存取，功能邏輯每個 pclk 都在跑</td></tr>
+<tr><td><code>psel penable pwrite</code></td><td>in</td><td>1</td><td>APB4 控制</td></tr>
+<tr><td><code>paddr</code></td><td>in</td><td>12</td><td>4 KB 視窗內位址</td></tr>
+<tr><td><code>pwdata / pstrb / pprot</code></td><td>in</td><td>32 / 4 / 3</td><td>寫入資料、位元組致能；pprot 不檢查</td></tr>
+<tr><td><code>prdata</code></td><td>out</td><td>32</td><td>讀取資料</td></tr>
+<tr><td><code>pready / pslverr</code></td><td>out</td><td>1</td><td>恆為零等待；未對應位址回 PSLVERR</td></tr>
+<tr><td><code>uart_tx_o</code></td><td>out</td><td>1</td><td>序列輸出，閒置為 1</td></tr>
+<tr><td><code>uart_rx_i</code></td><td>in</td><td>1</td><td>序列輸入（非同步，內部兩級同步）</td></tr>
+<tr><td><code>irq_o</code></td><td>out</td><td>1</td><td>中斷，高準位有效 = |(IS &amp; IE)</td></tr>
+</table></div>
+
+<h2>整合注意事項</h2>
+<ul>
+<li>單一時脈域。所有暫存器在 PCLK 上，<code>uart_rx_i</code> 是唯一非同步輸入，已由 <code>magpie_sync2</code> 同步。</li>
+<li>檔案清單：<code>rtl/apb_uart.f</code>（含 <code>ip/common/regs/rtl/magpie_sync2.v</code>、<code>magpie_fifo.v</code>）。</li>
+<li>鮑率精度：DIV 為整數，誤差 = 期望鮑率與實際鮑率之差。PCLK = 100 MHz：115200 → DIV=53（+0.47%）、921600 → DIV=6（−3.1%，建議改 PCLK 或降鮑率）。接收端可容忍約 ±3%（兩端合計）。</li>
+<li>最小 DIV = 0（每個 PCLK 一個取樣點，鮑率 = PCLK/16）。</li>
+</ul>
+
+<h2>訊框格式</h2>
+<svg viewBox="0 0 760 92" width="100%" role="img" aria-label="UART 訊框：起始位元、D0 到 D7、選配奇偶校驗位元、停止位元">
+<line class="gr" x1="10" y1="70" x2="750" y2="70"/>
+<path class="ln" d="M10 20 H60 V60 H120 V20 H180 V60 H240 V20 H300 V60 H360 V20 H420 V60 H480 V20 H540 V60 H600 V20 H750"/>
+<text x="68" y="86">START</text><text x="135" y="86">D0</text><text x="195" y="86">D1</text><text x="255" y="86">D2</text>
+<text x="315" y="86">…</text><text x="375" y="86">D(n-1)</text><text x="438" y="86">[PAR]</text><text x="498" y="86">STOP</text><text x="555" y="86">[STOP2]</text>
+<text x="640" y="40">閒置 = 1，LSB 先送</text>
+</svg>
+
+<h2>程式設計</h2>
+<p>位址以 <code>UART0</code> 基底為例（SoC 規劃 0x1000_0000）。巨集來自 <code>sw/apb_uart_regs.h</code>。</p>
+<pre><code>#include "apb_uart_regs.h"
+#define UART0 ((apb_uart_regs_t *)0x10000000u)
+
+void uart_init(uint32_t pclk_hz, uint32_t baud) {
+    UART0-&gt;CTRL = 0;                                   /* 關閉，改格式前先停 */
+    UART0-&gt;BAUD = (pclk_hz + 8u * baud) / (16u * baud) - 1u;   /* 四捨五入 */
+    UART0-&gt;FIFOCTRL = APB_UART_FIFOCTRL_TXFLUSH_MASK | APB_UART_FIFOCTRL_RXFLUSH_MASK;
+    UART0-&gt;IS = 0x7Cu;                                 /* 清黏著旗標 */
+    UART0-&gt;CTRL = APB_UART_FIELD_SET(CTRL, DBITS, APB_UART_CTRL_DBITS_BITS8)
+                | APB_UART_CTRL_TXEN_MASK | APB_UART_CTRL_RXEN_MASK;   /* 8N1 */
+}
+
+void uart_putc(char c) {
+    while (UART0-&gt;STATUS &amp; APB_UART_STATUS_TXFULL_MASK) ;
+    UART0-&gt;TXDATA = (uint8_t)c;
+}
+
+int uart_getc(void) {                                  /* -1 = 沒有資料 */
+    uint32_t d = UART0-&gt;RXDATA;                        /* 讀取即取出 */
+    return (d &amp; APB_UART_RXDATA_EMPTY_MASK) ? -1 : (int)(d &amp; 0xFFu);
+}</code></pre>
+
+<h3>中斷驅動接收</h3>
+<ol>
+<li>設 <code>FIFOCTRL.RXTHR</code>（例如 7：FIFO 有 8 筆以上時中斷），並致能 <code>IE.RXTHR | IE.RXTO</code>。</li>
+<li>ISR 內迴圈讀 <code>RXDATA</code> 直到 EMPTY=1；RXTHR 是準位中斷，讀到門檻以下自動消失。</li>
+<li>RXTO 是黏著旗標：讀完後寫 <code>IS = IS_RXTO</code> 清除。它讓不滿門檻的尾端資料也能及時被讀走。</li>
+<li>錯誤（PERR/FERR/RXOVR）可個別致能；每個字元自身的 PERR/FERR 也在 RXDATA 內。</li>
+</ol>
+<h3>中斷驅動傳送</h3>
+<p>設 <code>FIFOCTRL.TXTHR</code>（例如 4），致能 <code>IE.TXTHR</code>。ISR 把資料填到 FIFO 滿或資料送完；沒有資料要送時關閉 <code>IE.TXTHR</code>，否則 FIFO 空時中斷會一直存在。等待最後一個字元送完請輪詢 <code>STATUS.TXBUSY</code>。</p>
+
+<h2>時序與行為細節</h2>
+<ul>
+<li>TX：FIFO 非空且 TXEN=1 時，在下一個取樣節拍開始一個字元。字元與字元之間沒有額外間隔（約 1/16 位元）。</li>
+<li>RX：偵測到下降緣後第 8 個取樣節拍確認起始位元，之後每 16 個節拍取樣一次；只檢查第一個停止位元。</li>
+<li>RXDATA 讀取發生在 APB 存取階段，FIFO 在同一拍取出；FIFO 空時讀取不改變狀態。</li>
+<li>RX FIFO 滿時新字元丟棄並設 IS.RXOVR；TX FIFO 滿時寫入丟棄並設 IS.TXOVR。</li>
+<li>關閉 RXEN 會中止接收中的字元；關閉 TXEN 時正在送的字元會送完。請在 RX 線路閒置時開啟 RXEN：在對方傳送途中開啟，可能把資料位元誤認為起始位元而收到一個錯誤字元（一般 UART 皆然）。</li>
+</ul>
+
+<h2>驗證與實作狀態</h2>
+<div class="tw"><table>
+<tr><th>項目</th><th>結果</th></tr>
+<tr><td>單元模擬（VCS，<code>dv/tb_apb_uart.sv</code>）</td><td>PASS，341 項檢查，0 錯誤；APB4 協定檢查器 2310 筆傳輸 0 失敗</td></tr>
+<tr><td>Code coverage（VCS URG，line/cond/fsm/tgl/branch）</td><td>line 99.6%、branch 99.2%、toggle 94.7%、FSM 88.9%、cond 80.3%</td></tr>
+<tr><td>SpyGlass lint/lint_rtl（rtl_handoff）</td><td>0 error、0 warning（3 條已審查 waiver：單一 always FSM 寫法、rx_sub 覆寫、pprot 未使用）</td></tr>
+<tr><td>DC 試合成（28 nm STDCELL_SVT SS 0.81V 125C，2.5 ns / 400 MHz，IO 預算各 40%）</td><td>約 1,631 µm²，WNS +0.06 ns @ 2.5 ns（setup 達標；理想時脈，hold 由 CTS 後處理，非簽核數字）</td></tr>
+</table></div>
+<p>單元測試涵蓋：自動暫存器測試、24 種訊框格式的雙向收發（TX 由獨立序列監視器檢查、RX 由序列模型驅動）、奇偶 / 停止位元錯誤注入、FERR 後不重觸發、TX/RX 溢位、門檻中斷、RX 逾時、FIFO 清除、內部迴路、DIV=0/1 邊界、起始位元雜訊濾除、接收中關閉 RXEN、pclken=0 時讀取不取出 FIFO；所有 APB 傳輸由共用 APB4 協定檢查器監看。與內部參考模型的對接測試在參考 IP 環境（僅內部）完成。</p>
+
+<h2>限制</h2>
+<ul>
+<li>沒有硬體流量控制（RTS/CTS）、沒有分數鮑率、沒有 break 產生 / 偵測旗標、沒有 DMA 請求訊號。</li>
+<li>FIFO 深度固定 16（暫存器 level 欄位寬 5 位元）。</li>
+</ul>
+</main></body></html>

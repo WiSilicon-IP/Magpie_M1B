@@ -1,0 +1,6 @@
+####################################################################################################
+# apb_timer SpyGlass waivers (reviewed 2026-11-28, ASIL B extension)
+####################################################################################################
+waive -rules {W528} -regexp -msg {Variable '(ctrl_wr\[1:0\]|sft_ctrl_wr|lock_q|sft_lock_wr)' set but not read.*} -comment {SAFETY=0 (default): lock and parity strobes are only consumed inside the SAFETY generate branch; used with SAFETY=1 (lint clean in that configuration).}
+# apb_timer SpyGlass pprot waiver (reviewed 2026-11-29; W240 pprot waiver approved by Hans in the project thread)
+waive -du {apb_timer} -rules {W240} -regexp -msg {Input 'pprot\[2:0\]' declared but not read.*} -comment {APB pprot is accepted but not checked: the block makes no secure/privileged access distinction.}

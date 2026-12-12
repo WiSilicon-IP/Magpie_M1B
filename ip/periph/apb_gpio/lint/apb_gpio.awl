@@ -1,0 +1,6 @@
+####################################################################################################
+# apb_gpio SpyGlass waivers (reviewed 2026-11-28, ASIL B extension)
+####################################################################################################
+waive -rules {W528} -regexp -msg {Variable '(oe_wr|ie_wr|itype_wr|ipol_wr|iboth_wr|safe_val_wr|safe_oe_wr|rb_en_wr|rb_en\[31:0\]|rb_filt_wr|rb_filt\[15:0\]|sft_ctrl_wr|lock_q|sft_lock_wr)' set but not read.*} -comment {SAFETY=0 (default): the safety register outputs and write strobes are only consumed inside the SAFETY generate branch; the registers stay readable but inert by specification. All are used with SAFETY=1 (lint clean in that configuration).}
+# apb_gpio SpyGlass pprot waiver (reviewed 2026-11-29; W240 pprot waiver approved by Hans in the project thread)
+waive -du {apb_gpio} -rules {W240} -regexp -msg {Input 'pprot\[2:0\]' declared but not read.*} -comment {APB pprot is accepted but not checked: the block makes no secure/privileged access distinction.}

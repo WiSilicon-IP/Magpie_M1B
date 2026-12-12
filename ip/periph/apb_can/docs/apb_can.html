@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>apb_can 使用手冊</title>
+<style>
+:root{--bg:#f7f8f9;--fg:#1c2127;--muted:#5d6874;--line:#d8dde2;--panel:#fff;--acc:#0f6e6a;--accs:#e3f1ef}
+@media (prefers-color-scheme:dark){:root{--bg:#13171b;--fg:#e3e7eb;--muted:#9aa5b0;--line:#2f3841;--panel:#1a2026;--acc:#4cc2b9;--accs:#163331}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 "Noto Sans TC","Segoe UI",system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:32px 20px 64px}h1{font-size:26px;margin:0 0 4px}
+h2{font-size:19px;margin:36px 0 8px;padding-top:8px;border-top:1px solid var(--line)}h3{font-size:16px;margin:22px 0 6px}p,li{max-width:78ch}.meta{color:var(--muted);font-size:13px}
+code,pre{font-family:"IBM Plex Mono",Consolas,monospace;font-size:.88em}code{background:var(--accs);padding:1px 5px;border-radius:3px}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px;overflow-x:auto;line-height:1.5}pre code{background:none;padding:0}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--panel);margin:10px 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--bg);color:var(--muted);font-size:12px}tr:last-child td{border-bottom:0}a{color:var(--acc)}
+svg{display:block;max-width:100%;height:auto}svg text{fill:var(--fg);font:12px "IBM Plex Mono",Consolas,monospace}svg .ln{stroke:var(--fg);fill:none;stroke-width:1.5}svg .bx{fill:var(--panel);stroke:var(--fg)}svg .ac{fill:var(--accs);stroke:var(--acc)}
+</style></head><body><main>
+<h1>apb_can 使用手冊</h1>
+<div class="meta">版本 1.0 · APB4 從端 · Magpie_M1A 周邊（基底 0x1000_6000、PLIC 來源 7）· 暫存器表：<a href="apb_can_regs.html">apb_can_regs.html</a></div>
+
+<h2>功能</h2>
+<ul>
+<li>CAN 2.0A / 2.0B：標準（11 位元）與延伸（29 位元）識別碼、資料框與遙控框、DLC 0–15（&gt;8 時傳 8 位元組）</li>
+<li>位元時序：tq = (BRP+1) 個 PCLK，位元 = SYNC + TSEG1(1–16 tq) + TSEG2(1–8 tq)，SJW 1–4 tq；閒置時硬同步，其餘以 SJW 為上限重同步</li>
+<li>位元填充 / 去填充、CRC-15、仲裁、ACK</li>
+<li>錯誤偵測：bit、stuff、CRC、form、ACK；主動 / 被動錯誤旗標與分隔符；TEC / REC；錯誤被動節點傳送後暫停 8 位元；TEC &gt; 255 進入 bus-off，偵測到 128 次 11 個連續隱性位元後自動恢復</li>
+<li>1 個傳送緩衝（自動重送，可設 ONESHOT 單次），可中止</li>
+<li>4 筆接收 FIFO，2 組 ID / 遮罩驗收濾波（含 IDE 位元比對）</li>
+<li>模式：INIT（離線）、SILENT（只聽）、LBK（內部迴路，不影響匯流排）、STM（自測，沒有 ACK 不算錯）</li>
+</ul>
+
+<h2>方塊圖</h2>
+<svg viewBox="0 0 760 170" role="img" aria-label="apb_can 方塊圖">
+  <rect class="bx" x="10" y="50" width="120" height="70" rx="4"/><text x="34" y="80">apb_can_regs</text><text x="40" y="98">(regtool)</text>
+  <rect class="ac" x="190" y="20" width="150" height="50" rx="4"/><text x="210" y="50">TX buffer</text>
+  <rect class="ac" x="190" y="100" width="150" height="50" rx="4"/><text x="200" y="122">RX FIFO ×4</text><text x="200" y="140">+ 驗收濾波</text>
+  <rect class="ac" x="400" y="40" width="160" height="90" rx="4"/><text x="420" y="70">apb_can_bsp</text><text x="410" y="90">框架/填充/CRC</text><text x="410" y="108">錯誤/TEC/REC</text>
+  <rect class="ac" x="610" y="40" width="130" height="90" rx="4"/><text x="625" y="70">apb_can_btl</text><text x="625" y="90">位元時序</text><text x="625" y="108">同步/取樣點</text>
+  <path class="ln" d="M130 85 H160 V45 H190 M160 85 V125 H190 M340 45 H400 M400 115 H340 M560 85 H610"/>
+  <text x="620" y="160">can_tx_o / can_rx_i</text>
+</svg>
+<p>設計上只有一個框架解析器跟著匯流排走：傳送端也讀回自己的框，每個傳送點要送的位元由解析器目前位置決定，所以填充、CRC、仲裁與錯誤檢查都來自同一份狀態。</p>
+
+<h2>介面</h2>
+<div class="tw"><table>
+<tr><th>埠</th><th>方向</th><th>寬度</th><th>說明</th></tr>
+<tr><td><code>pclk / presetn / pclken</code></td><td>in</td><td>1</td><td>時脈、非同步低態重置、APB 傳輸限定（同頻接 1）</td></tr>
+<tr><td><code>psel penable pwrite paddr[11:0] pwdata pstrb pprot</code></td><td>in</td><td></td><td>APB4；pprot 不檢查</td></tr>
+<tr><td><code>prdata pready pslverr</code></td><td>out</td><td></td><td>零等待；未對應位址回 PSLVERR</td></tr>
+<tr><td><code>irq_o</code></td><td>out</td><td>1</td><td>高準位中斷 = |(INT_STAT &amp; INT_EN)</td></tr>
+<tr><td><code>can_tx_o</code></td><td>out</td><td>1</td><td>接收發器 TXD，1 = 隱性；INIT / SILENT / LBK / bus-off 時恆為 1</td></tr>
+<tr><td><code>can_rx_i</code></td><td>in</td><td>1</td><td>接收發器 RXD（內部兩級同步）</td></tr>
+</table></div>
+
+<h2>位元時序設定</h2>
+<p>在 <code>CTRL.INIT=1</code> 時設定 <code>BTR</code>。取樣點 = (1 + TSEG1) / (1 + TSEG1 + TSEG2)。內部同步延遲 2 個 PCLK，建議 tq ≥ 3 個 PCLK（BRP ≥ 2）。</p>
+<div class="tw"><table>
+<tr><th>位元率（PCLK 100 MHz）</th><th>BRP</th><th>TSEG1</th><th>TSEG2</th><th>SJW</th><th>BTR 值</th><th>取樣點</th></tr>
+<tr><td>1 Mbit/s</td><td>4 (50 ns)</td><td>14 → 15 tq</td><td>3 → 4 tq</td><td>2 → 3 tq</td><td><code>0x023E0004</code></td><td>80 %</td></tr>
+<tr><td>500 kbit/s</td><td>9 (100 ns)</td><td>14 → 15 tq</td><td>3 → 4 tq</td><td>2 → 3 tq</td><td><code>0x023E0009</code></td><td>80 %</td></tr>
+<tr><td>250 kbit/s</td><td>19</td><td>14</td><td>3</td><td>2</td><td><code>0x023E0013</code></td><td>80 %</td></tr>
+<tr><td>125 kbit/s</td><td>39</td><td>14</td><td>3</td><td>2</td><td><code>0x023E0027</code></td><td>80 %</td></tr>
+</table></div>
+
+<h2>程式設計</h2>
+<h3>啟動</h3>
+<pre><code>CAN-&gt;CTRL = INIT;
+CAN-&gt;BTR  = 0x023E0004;                 // 1 Mbit/s @ 100 MHz
+CAN-&gt;AFC  = 0;                          // 不濾波，全收
+CAN-&gt;INT_EN = RXNE | TXOK | ERR | BOFF;
+CAN-&gt;CTRL = 0;                          // 上線：等 11 個隱性位元後參與匯流排</code></pre>
+<h3>傳送</h3>
+<pre><code>CAN-&gt;TX_ID   = std_id &lt;&lt; 18;            // 延伸框：TX_ID = ext_id，TX_CTRL.IDE=1
+CAN-&gt;TX_CTRL = dlc;                     // | RTR(bit4) | IDE(bit5)
+CAN-&gt;TX_D0   = b0 | b1&lt;&lt;8 | b2&lt;&lt;16 | b3&lt;&lt;24;   // 位元組 0 最先送
+CAN-&gt;TX_D1   = b4 | b5&lt;&lt;8 | b6&lt;&lt;16 | b7&lt;&lt;24;
+CAN-&gt;CMD     = TXREQ;
+// TXOK：成功；ARBLOST：仲裁失敗（會自動重送）；STATUS.TXREQ 清除代表結束</code></pre>
+<p>傳送期間不要改 TX 緩衝。<code>CMD.ABORT</code> 在目前這次嘗試結束後生效（若尚未開始則立即取消），以 TXFAIL 回報。</p>
+<h3>接收</h3>
+<pre><code>while (CAN-&gt;STATUS &amp; RXNE) {
+    id  = CAN-&gt;RX_ID;  ctl = CAN-&gt;RX_CTRL;
+    d0  = CAN-&gt;RX_D0;  d1  = CAN-&gt;RX_D1;
+    CAN-&gt;CMD = RXREL;                   // 釋放 FIFO 頭
+}</code></pre>
+<p>FIFO 滿時新框被丟棄並設 RXOVF。本節點自己傳的框不會進自己的 RX FIFO（LBK 模式除外）。</p>
+<h3>驗收濾波</h3>
+<p>每組濾波器有 ID 與 MSK 兩個暫存器，格式相同：bit 28:0 為識別碼（標準 ID 在 28:18），bit 29 為 IDE。MSK 為 1 的位元必須相符。任一已致能的濾波器相符即收下；兩組都未致能時全收。</p>
+<pre><code>CAN-&gt;AF_ID0  = (0x100 &lt;&lt; 18);           // 標準 ID 0x100–0x10F
+CAN-&gt;AF_MSK0 = (1u&lt;&lt;29) | (0x7F0 &lt;&lt; 18); // 比對 IDE=0 與 ID[10:4]
+CAN-&gt;AFC     = EN0;</code></pre>
+
+<h2>錯誤處理</h2>
+<div class="tw"><table>
+<tr><th>狀態</th><th>條件</th><th>行為</th></tr>
+<tr><td>Error active</td><td>TEC &lt; 128 且 REC &lt; 128</td><td>偵測錯誤時送 6 個顯性位元</td></tr>
+<tr><td>Error passive</td><td>TEC ≥ 128 或 REC ≥ 128（EPASS 中斷）</td><td>送 6 個隱性位元；自己傳完後暫停 8 位元；單獨在匯流排上（沒人 ACK）時 ACK 錯誤不再增加 TEC</td></tr>
+<tr><td>Bus-off</td><td>TEC &gt; 255（BOFF、TXFAIL 中斷）</td><td>停止驅動匯流排、清除傳送請求；收到 128 次 11 個連續隱性位元後 TEC = REC = 0 自動回到 error active</td></tr>
+</table></div>
+<p>計數規則：傳送端錯誤 TEC +8、成功 −1；接收端錯誤 REC +1、成功 −1（REC &gt; 127 時成功後設為 120）。<code>STATUS.LEC</code> 記錄最近一次錯誤種類。</p>
+
+<h2>驗證與實作狀態</h2>
+<div class="tw"><table>
+<tr><th>項目</th><th>結果</th></tr>
+<tr><td>單元測試 <code>dv/run_unit.sh</code>（VCS）</td><td>PASS，123 個檢查，56 個框端對端比對。匯流排上有兩顆 DUT、一個行為級 CAN 節點、一個獨立解碼並驗 CRC 的匯流排監看器（皆依 CAN 2.0 規格另行撰寫，不共用 RTL）</td></tr>
+<tr><td>測項</td><td>A→B 32 個、B→A 12 個隨機框（標準 / 延伸 / 遙控、DLC 0–9）；8 個框與行為級框架產生器逐位元比對（含填充、CRC、ACK）；行為級節點以 +1.5 % / −1.5 % 位元率送框（測重同步）；同時請求的仲裁（低 ID 勝出、輸方自動重送）；兩組濾波 6 種情況；單獨在匯流排的 ACK 錯誤 → TEC 停在 128（error passive）→ 對方上線後成功、TEC 127；內部迴路；CRC 分隔符注入顯性位元 → 錯誤框 + 重送、TEC = 7；反覆注入 → bus-off → 128×11 恢復；ONESHOT 與 ABORT</td></tr>
+<tr><td>暫存器自動測試（regtool）</td><td>全過</td></tr>
+<tr><td>APB4 協定檢查器</td><td>0 fail</td></tr>
+<tr><td>SpyGlass lint_rtl</td><td>0 error / 0 warning（waiver 見 <code>lint/apb_can.awl</code>）</td></tr>
+<tr><td>DC 試合成（SVT SS 0.81 V 125 °C，1.40 ns）</td><td>10.48 kGE（3,961 µm²），WNS +0.062 ns，無 latch</td></tr>
+<tr><td>與內部參考模型對接（僅內部）</td><td>兩節點共用同一條 wired-AND 匯流排；待內部參考環境接上</td></tr>
+</table></div>
+
+<h2>限制</h2>
+<ul>
+<li>不主動產生 overload frame；間歇欄位出現顯性位元時視為 SOF。</li>
+<li>不支援 CAN FD、時間觸發 CAN、三重取樣。</li>
+<li>接收端錯誤旗標後第一個位元為顯性時的 REC +8 規則未實作（只影響 REC 累加速度）。</li>
+<li>INIT 不清除 TEC / REC（bus-off 狀態下進 INIT 例外）。</li>
+</ul>
+</main></body></html>

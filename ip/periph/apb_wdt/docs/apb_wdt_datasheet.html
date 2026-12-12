@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apb_wdt Datasheet</title>
+<meta name="magpie:doc" content="datasheet">
+<meta name="magpie:ip" content="periph.apb_wdt">
+<meta name="magpie:version" content="1.0">
+<style>
+:root{--bg:#ffffff;--fg:#1b2026;--muted:#5b6672;--line:#d6dbe0;--panel:#f5f7f8;--accent:#0f6e6a;
+--ok:#2d7a3a;--okbg:#e3f2e5;--warn:#a45a00;--warnbg:#fbefdc;--bad:#b0322b;--badbg:#f8e4e2}
+@media (prefers-color-scheme:dark){:root{--bg:#14181c;--fg:#e4e8ec;--muted:#9aa5b0;--line:#2e3740;--panel:#1b2127;
+--accent:#4cc2b9;--ok:#6fcf7e;--okbg:#173320;--warn:#f0a94a;--warnbg:#3a2a12;--bad:#f07a72;--badbg:#3d1c1a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14.5px/1.65 "Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 16px 64px}
+header{border-bottom:2px solid var(--accent);padding-bottom:14px;margin-bottom:6px}
+.brand{font:600 12px/1 Consolas,monospace;letter-spacing:.08em;color:var(--accent);text-transform:uppercase}
+h1{font-size:28px;margin:6px 0 2px}
+.sub{color:var(--muted)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:var(--muted);margin-top:8px}
+h2{font-size:18px;margin:34px 0 10px;padding-top:6px;border-top:1px solid var(--line)}
+h2 .n{color:var(--accent);font-family:Consolas,monospace;margin-right:8px}
+h3{font-size:15px;margin:20px 0 6px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{border-bottom:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--panel);color:var(--muted);font-size:12px;letter-spacing:.03em}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:5px;margin:8px 0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+code{font-family:Consolas,"IBM Plex Mono",monospace;font-size:.9em}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:10px 12px;overflow-x:auto;font-size:12.5px;line-height:1.5}
+.chip{display:inline-block;font-size:11.5px;font-weight:700;padding:0 8px;border-radius:10px;line-height:20px}
+.ok{background:var(--okbg);color:var(--ok)}.warn{background:var(--warnbg);color:var(--warn)}.bad{background:var(--badbg);color:var(--bad)}
+.feat{columns:2 320px;padding-left:18px}
+.fig{border:1px solid var(--line);border-radius:5px;padding:10px;overflow-x:auto;background:var(--panel)}
+.fig svg{display:block;width:100%;height:auto;min-width:640px}
+.fig svg .box{fill:var(--bg);stroke:var(--fg);stroke-width:1.3}
+.fig svg .hi{fill:var(--okbg);stroke:var(--accent);stroke-width:1.5}
+.fig svg text{fill:var(--fg);font:13px system-ui,sans-serif}
+.fig svg .s{fill:var(--muted);font-size:11px}
+.fig svg .ln{stroke:var(--fg);stroke-width:1.5;fill:none}
+.cap{font-size:12px;color:var(--muted);margin-top:4px}
+.note{background:var(--warnbg);border-radius:4px;padding:10px 14px}
+@media print{h2{break-after:avoid}.tw,.fig{break-inside:avoid}}
+</style>
+</head>
+<body><main>
+
+<header>
+  <div class="brand">Magpie_M1A · Datasheet</div>
+  <h1>apb_wdt</h1>
+  <div class="sub">APB4 看門狗：32 位元兩階段逾時、餵狗金鑰、鎖定保護、重置請求輸出</div>
+  <div class="meta">
+    <span>design_id <code>periph.apb_wdt</code></span>
+    <span>version 1.0</span>
+    <span>RTL commit <code>e91426c</code></span>
+    <span>date 2026-11-26</span>
+    <span>status <span class="chip warn">draft</span></span>
+  </div>
+</header>
+
+<section id="overview">
+<h2><span class="n">1</span>概述與特色</h2>
+<p>apb_wdt 在韌體失去回應時讓系統重置，位於 SoC APB 區第 5 個 4 KB 視窗。第一次逾時先發中斷，讓軟體記錄現場或嘗試救回；仍未處理則在第二次逾時送出重置請求給 SoC 的重置產生器。鎖定機制防止失控的程式關掉看門狗。設計為自行撰寫（clean-room），以 WiSilicon 專有授權交付（見 LICENSE）。</p>
+<ul class="feat">
+  <li>APB4 從端，零等待讀寫，支援 PSTRB，未對應位址回 PSLVERR</li>
+  <li>32 位元遞減計數器，8 位元預除器</li>
+  <li>兩階段逾時：第一次中斷，第二次 wdt_rst_o 脈衝（寬度參數 RST_CYCLES）</li>
+  <li>逾時 = (LOAD+1) × (PRESC+1) pclk，第一次與之後每次相同</li>
+  <li>餵狗金鑰 0xFEEDC0DE；錯誤金鑰被忽略並記錄（IS.BADFEED）</li>
+  <li>LOCK 金鑰保護 LOAD / CTRL，鎖定中仍可餵狗</li>
+  <li>dbg_halt_i 在除錯暫停時凍結計數</li>
+</ul>
+</section>
+
+<section id="block-diagram">
+<h2><span class="n">2</span>方塊圖</h2>
+<div class="fig">
+<svg viewBox="0 0 760 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="apb_wdt block diagram">
+  <text class="s" x="10" y="16">時脈域：全部 pclk</text>
+  <rect class="box" x="10" y="80" width="120" height="60" rx="4"/><text x="70" y="107" text-anchor="middle">APB4 slave</text><text class="s" x="70" y="125" text-anchor="middle">pclken / PSLVERR</text>
+  <rect class="hi" x="170" y="25" width="160" height="170" rx="4"/><text x="250" y="50" text-anchor="middle">apb_wdt_regs</text><text class="s" x="250" y="70" text-anchor="middle">regtool 產生</text>
+  <text class="s" x="250" y="105" text-anchor="middle">LOAD CTRL（wprot）</text><text class="s" x="250" y="125" text-anchor="middle">FEED LOCK IS VALUE</text><text class="s" x="250" y="145" text-anchor="middle">IPID</text>
+  <rect class="box" x="380" y="25" width="140" height="50" rx="4"/><text x="450" y="47" text-anchor="middle">金鑰比對</text><text class="s" x="450" y="65" text-anchor="middle">FEED / LOCK</text>
+  <rect class="box" x="380" y="105" width="140" height="60" rx="4"/><text x="450" y="130" text-anchor="middle">預除 + 32 位元</text><text class="s" x="450" y="150" text-anchor="middle">遞減計數</text>
+  <rect class="box" x="570" y="105" width="150" height="60" rx="4"/><text x="645" y="130" text-anchor="middle">兩階段逾時</text><text class="s" x="645" y="150" text-anchor="middle">IS.TO → 重置脈衝</text>
+  <path class="ln" d="M130 110 H170 M330 50 H380 M450 75 V105 M330 135 H380 M520 135 H570 M520 50 H560 V20 H160 V40 H170"/>
+  <text class="s" x="560" y="16">locked → wprot_i</text>
+  <path class="ln" d="M720 135 H750"/><text class="s" x="680" y="185">wdt_rst_o</text>
+  <path class="ln" d="M250 195 V210 H40"/><text class="s" x="50" y="207">irq_o</text>
+  <text class="s" x="390" y="190">dbg_halt_i</text>
+</svg>
+</div>
+<div class="cap">圖 1. apb_wdt 架構。鎖定時 wprot_i 擋掉 LOAD/CTRL 的軟體寫入。</div>
+</section>
+
+<section id="interfaces">
+<h2><span class="n">3</span>介面與腳位</h2>
+<div class="tw"><table>
+<tr><th>訊號</th><th>方向</th><th class="num">寬度</th><th>時脈域</th><th>說明</th></tr>
+<tr><td><code>pclk</code></td><td>in</td><td class="num">1</td><td>—</td><td>APB 與計數時脈（應為常開時脈）</td></tr>
+<tr><td><code>presetn</code></td><td>in</td><td class="num">1</td><td>非同步</td><td>重置，低態有效</td></tr>
+<tr><td><code>pclken</code></td><td>in</td><td class="num">1</td><td>pclk</td><td>APB 時脈致能；同頻時接 1。不影響計數</td></tr>
+<tr><td><code>psel / penable / pwrite</code></td><td>in</td><td class="num">1</td><td>pclk</td><td>APB4 控制</td></tr>
+<tr><td><code>paddr</code></td><td>in</td><td class="num">12</td><td>pclk</td><td>視窗內位址</td></tr>
+<tr><td><code>pwdata / pstrb / pprot</code></td><td>in</td><td class="num">32 / 4 / 3</td><td>pclk</td><td>寫入資料、位元組致能；pprot 不檢查</td></tr>
+<tr><td><code>prdata</code></td><td>out</td><td class="num">32</td><td>pclk</td><td>讀取資料（組合輸出）</td></tr>
+<tr><td><code>pready / pslverr</code></td><td>out</td><td class="num">1</td><td>pclk</td><td>恆 1；未對應位址回 PSLVERR</td></tr>
+<tr><td><code>dbg_halt_i</code></td><td>in</td><td class="num">1</td><td>pclk</td><td>1 = 暫停計數；暫存器仍可讀寫，餵狗仍會重載</td></tr>
+<tr><td><code>irq_o</code></td><td>out</td><td class="num">1</td><td>pclk</td><td>第一次逾時中斷 = IS.TO &amp; CTRL.IE，高準位</td></tr>
+<tr><td><code>wdt_rst_o</code></td><td>out</td><td class="num">1</td><td>pclk</td><td>重置請求，高態脈衝 RST_CYCLES 拍（暫存器輸出）</td></tr>
+</table></div>
+<p>APB4 支援程度：零等待；PSTRB 逐位元組生效；FEED 與 LOCK 必須以 32 位元寫入（PSTRB=0xF），部分寫入視為錯誤金鑰；PPROT 忽略；PSLVERR 只在未對應位址回 1，鎖定時被擋下的寫入不回錯誤。</p>
+</section>
+
+<section id="parameters">
+<h2><span class="n">4</span>參數</h2>
+<div class="tw"><table>
+<tr><th>參數</th><th>預設</th><th>合法範圍</th><th>說明 / 對面積的影響</th></tr>
+<tr><td><code>RST_CYCLES</code></td><td>16</td><td>1–255</td><td>wdt_rst_o 脈衝寬度（pclk 拍數）。計數器固定 8 位元，面積不隨值改變</td></tr>
+</table></div>
+</section>
+
+<section id="registers">
+<h2><span class="n">5</span>暫存器摘要</h2>
+<p>基底位址 <code>0x1000_5000</code>（SoC 預設）。完整位元欄位見 <a href="apb_wdt_regs.html">暫存器手冊</a>；C header <code>sw/apb_wdt_regs.h</code>。表格由 regtool 產生，勿手改。</p>
+<div class="tw"><table>
+<tr><th class="num">偏移</th><th>名稱</th><th>存取</th><th class="num">重置值</th><th>說明</th></tr>
+<!-- regtool:summary:begin -->
+<tr><td class="num"><code>0x000</code></td><td><code>LOAD</code></td><td>RW</td><td class="num"><code>0xFFFFFFFF</code></td><td>重載值。鎖定時寫入被忽略。EN=1 時寫入不會立即改變計數器，下次 FEED 或逾時重載時生效；EN=0 時 VALUE 立即跟著更新。</td></tr>
+<tr><td class="num"><code>0x004</code></td><td><code>VALUE</code></td><td>RO</td><td class="num"><code>0xFFFFFFFF</code></td><td>目前計數值。</td></tr>
+<tr><td class="num"><code>0x008</code></td><td><code>CTRL</code></td><td>RW</td><td class="num"><code>0x00000000</code></td><td>控制。鎖定時寫入被忽略。EN=0 時 VALUE 持續等於 LOAD；EN 寫 1 後從 LOAD 開始倒數。</td></tr>
+<tr><td class="num"><code>0x00C</code></td><td><code>FEED</code></td><td>W1P</td><td class="num"><code>0x00000000</code></td><td>餵狗。寫入 0xFEEDC0DE 時計數器重新載入 LOAD；其他值被忽略並設定 IS.BADFEED。讀回 0。</td></tr>
+<tr><td class="num"><code>0x010</code></td><td><code>IS</code></td><td>W1C</td><td class="num"><code>0x00000000</code></td><td>中斷狀態，寫 1 清除。irq_o = IS.TO &amp; CTRL.IE。</td></tr>
+<tr><td class="num"><code>0x014</code></td><td><code>LOCK</code></td><td>W1P/RO</td><td class="num"><code>0x00000000</code></td><td>寫入 0xC0DE5AFE 解鎖；寫入其他任何值鎖定 LOAD 與 CTRL。重置後為解鎖。讀回 bit 0 = LOCKED。</td></tr>
+<tr><td class="num"><code>0x018</code></td><td><code>WINDOW</code></td><td>RW</td><td class="num"><code>0xFFFFFFFF</code></td><td>SAFETY=1：窗口（HSR-WDT-01）。計數值 &gt; WINDOW 時餵狗視為窗口違規。重置值 = 無窗口。</td></tr>
+<tr><td class="num"><code>0x01C</code></td><td><code>WARN</code></td><td>RW</td><td class="num"><code>0x00000000</code></td><td>SAFETY=1：預警門檻（HSR-WDT-05）。計數到 WARN 時設 IS.WARN；0 = 不預警。</td></tr>
+<tr><td class="num"><code>0x020</code></td><td><code>CLKMON</code></td><td>RW</td><td class="num"><code>0x00FFFFFF</code></td><td>SAFETY=1：pclk 端判定 wdt_clk 停止的門檻（pclk 週期，HSR-WDT-04）。應大於數個 wdt_clk 週期。</td></tr>
+<tr><td class="num"><code>0x024</code></td><td><code>SFT_STAT</code></td><td>RO</td><td class="num"><code>0x00000000</code></td><td>SAFETY=1 狀態（唯讀）。</td></tr>
+<tr><td class="num"><code>0x028</code></td><td><code>FAILCLR</code></td><td>W1P</td><td class="num"><code>0x00000000</code></td><td>SAFETY=1：寫 1 清除 POR 域保存的失效狀態並 re-arm（safety_req_o、wdt_err_o、wdt_cause_o 回到正常）。</td></tr>
+<tr><td class="num"><code>0xFFC</code></td><td><code>IPID</code></td><td>RO</td><td class="num"><code>0x57440101</code></td><td>IP 識別碼。</td></tr>
+<!-- regtool:summary:end -->
+</table></div>
+</section>
+
+<section id="operation">
+<h2><span class="n">6</span>功能說明與操作流程</h2>
+<ol>
+  <li>EN=0 時 VALUE 持續等於 LOAD。</li>
+  <li>EN 寫 1 後，每 PRESC+1 個 pclk 減 1；計到 0 的下一個節拍為逾時。從 EN 寫入（或餵狗）那一拍起算，逾時 = (LOAD+1) × (PRESC+1) pclk。</li>
+  <li>第一次逾時：IS.TO ← 1（IE=1 時 irq_o=1），VALUE ← LOAD 繼續倒數。</li>
+  <li>再次逾時時若 IS.TO 仍為 1 且 RSTEN=1：wdt_rst_o 輸出 RST_CYCLES 拍。RSTEN=0 時只保留中斷。</li>
+  <li>餵狗（FEED 寫入 0xFEEDC0DE）只重載計數器、重置預除器，不清 IS.TO。</li>
+  <li>LOCK 寫入 0xC0DE5AFE 解鎖，寫入其他任何值鎖定；重置後為解鎖。鎖定時 LOAD / CTRL 寫入被忽略。</li>
+</ol>
+<pre><code>#include "apb_wdt_regs.h"
+#define WDT0 ((apb_wdt_regs_t *)0x10005000u)
+#define WDT_FEED_KEY   0xFEEDC0DEu
+#define WDT_UNLOCK_KEY 0xC0DE5AFEu
+
+void wdt_start(void) {                    /* PCLK 100 MHz，PRESC=99 → 1 MHz；500 ms */
+    WDT0-&gt;LOCK = WDT_UNLOCK_KEY;
+    WDT0-&gt;LOAD = 500000u - 1u;
+    WDT0-&gt;IS   = 3u;
+    WDT0-&gt;CTRL = APB_WDT_FIELD_SET(CTRL, PRESC, 99)
+               | APB_WDT_CTRL_RSTEN_MASK | APB_WDT_CTRL_IE_MASK | APB_WDT_CTRL_EN_MASK;
+    WDT0-&gt;LOCK = 0;                       /* 鎖定 */
+}
+static inline void wdt_feed(void) { WDT0-&gt;FEED = WDT_FEED_KEY; }
+void wdt_isr(void) {                      /* 第一次逾時 */
+    WDT0-&gt;IS = APB_WDT_IS_TO_MASK;
+    wdt_feed();
+}</code></pre>
+</section>
+
+<section id="timing">
+<h2><span class="n">7</span>時序</h2>
+<div class="tw"><table>
+<tr><th>項目</th><th>數值</th><th>說明</th></tr>
+<tr><td>APB 存取</td><td class="num">2 pclk</td><td>零等待；經 SoC 橋同頻讀約 4 拍、寫約 5 拍</td></tr>
+<tr><td>逾時週期</td><td class="num">(LOAD+1)×(PRESC+1) pclk</td><td>從 EN 寫入或餵狗那一拍起算；100 MHz 時最長約 11 000 s</td></tr>
+<tr><td>第一次逾時 → 重置請求</td><td class="num">一個逾時週期 + 1 pclk</td><td>IS.TO 未在期間內清除且 RSTEN=1</td></tr>
+<tr><td>wdt_rst_o 寬度</td><td class="num">RST_CYCLES pclk</td><td>預設 16</td></tr>
+<tr><td>dbg_halt_i 生效</td><td class="num">當拍</td><td>為 1 的拍不計數</td></tr>
+</table></div>
+</section>
+
+<section id="clock-reset-irq">
+<h2><span class="n">8</span>時脈、重置與中斷</h2>
+<ul>
+  <li>時脈：單一 pclk，應接在不會被時脈閘控關掉的常開時脈上；pclken 只限定 APB 存取。</li>
+  <li>重置：presetn 低態非同步。重置後 EN=0、解鎖、LOAD=VALUE=0xFFFFFFFF、PRESC=0、IE=RSTEN=0、IS=0、wdt_rst_o=0。</li>
+  <li>重置請求：wdt_rst_o 送到 SoC 重置產生器，與外部重置 OR 後同步釋放；看門狗本身也會被系統重置清掉，重置原因須由重置產生器記錄。</li>
+  <li>中斷：irq_o = IS.TO &amp; CTRL.IE，高準位；IS 寫 1 清除；BADFEED 只記錄不觸發中斷。SoC PLIC source ID = 6。</li>
+</ul>
+</section>
+
+<section id="ppa">
+<h2><span class="n">9</span>PPA（含條件）</h2>
+<div class="tw"><table>
+<tr><th>項目</th><th class="num">數值</th><th>條件</th><th>來源</th><th>狀態</th></tr>
+<tr><td><strong>設計目標</strong></td><td class="num"><strong>500 MHz（2.0 ns）</strong></td><td>SoC 設計目標，全 SVT、SS 0.81 V / 125 °C（Hans 2026-11-26 決定）。本 IP 單獨試合成於 2.0 ns：setup 達標（WNS 0.00 ns，0 條違規路徑），面積 450 µm²（1.19 kGE），功耗 0.140 mW（預設切換率，500 MHz）。關鍵路徑為 paddr → prdata 的組合讀取，受 IO 預算（輸入/輸出延遲各 40% 週期）限制；暫存器之間的路徑有餘裕。同條件 28 nm STDCELL_SVT、DC X-2025.06-SP3。下列 2.5 ns 數字保留作對照。</td><td><code>ip/common/regs/syn/run_dc.sh apb_wdt 2.0</code> → <code>build/syn/apb_wdt/qor.rpt</code></td><td><span class="chip warn">trial</span></td></tr>
+<tr><td>面積</td><td class="num">449 µm²（1.19 kGE）</td><td>28 nm STDCELL_SVT，ssg0p81v125c，DC X-2025.06-SP3 compile_ultra -no_autoungroup，RST_CYCLES=16</td><td><code>build/syn/apb_wdt/area.rpt</code></td><td><span class="chip warn">trial</span></td></tr>
+<tr><td>時序目標</td><td class="num">WNS +0.06 ns @ 2.5 ns</td><td>pclk 2.5 ns（400 MHz），不確定度 0.1 ns，輸入/輸出延遲各 40% 週期，理想時脈</td><td><code>build/syn/apb_wdt/qor.rpt</code></td><td><span class="chip warn">trial</span></td></tr>
+<tr><td>功耗</td><td class="num">0.113 mW（動態 107 µW、漏電 5.6 µW）</td><td>DC report_power，預設切換率（未提供 SAIF），400 MHz，同上角落</td><td><code>build/syn/apb_wdt/power.rpt</code></td><td><span class="chip warn">trial</span></td></tr>
+</table></div>
+<p class="note">trial = DC 試合成，無 DFT／實體資訊，hold 未修（由 CTS 後處理）；sign-off = APR 後 PT 多角落。kGE 以 STDCELL_SVT 2 輸入 NAND x1（STDCELL_NAND2_CELL）面積 0.378 µm² 換算。報告由 <code>ip/common/regs/syn/run_dc.sh apb_wdt 2.5</code> 產生。</p>
+</section>
+
+<section id="verification">
+<h2><span class="n">10</span>驗證狀態</h2>
+<div class="tw"><table>
+<tr><th>項目</th><th>結果</th><th>工具</th><th>證據</th></tr>
+<tr><td>Unit testbench</td><td>PASS，53 項檢查，0 錯誤</td><td>VCS X-2025.06-SP1</td><td><code>dv/tb_apb_wdt.sv</code> → <code>build/sim/apb_wdt/sim.log</code></td></tr>
+<tr><td>Code coverage</td><td>line 100%、branch 100%、toggle 86.7%、cond 86.0%</td><td>VCS urg</td><td><code>build/sim/apb_wdt/urg/dashboard.txt</code></td></tr>
+<tr><td>協定檢查 / SVA</td><td>0 fail</td><td>共用 apb4_checker</td><td><code>build/sim/apb_wdt/sim.log</code></td></tr>
+<tr><td>Lint</td><td>0 error / 0 warning（waiver 2 條：pprot 未使用、BADFEED 只供讀取）</td><td>SpyGlass X-2025.06-SP1，lint/lint_rtl</td><td><code>build/lint/apb_wdt/lint_rtl.moresimple.rpt</code>；waiver <code>lint/apb_wdt.awl</code></td></tr>
+<tr><td>參考 IP 比對（內部）</td><td>PASS（修正第一次逾時多一拍與 VALUE 重置值描述後重跑，第一次逾時 = LOAD+1 與參考一致）</td><td>testbench/</td><td>僅內部，交付版不含</td></tr>
+</table></div>
+<p>單元測試內容：第一次逾時精確週期（由 EN 寫入邊緣量測）、關閉時 VALUE 跟隨 LOAD、RSTEN=0 不重置、持續餵狗不逾時、錯誤金鑰與部分 PSTRB、ISR 及時清除不重置、未清除時重置脈衝時間點與寬度、鎖定與解鎖金鑰、dbg_halt、EN 上升。重現：<code>bash ip/common/regs/sim/run_vcs.sh apb_wdt --cov</code>。toggle 偏低是因為短逾時測試不會翻轉 LOAD/VALUE 高位元。</p>
+</section>
+
+<section id="limitations">
+<h2><span class="n">11</span>限制與已知問題</h2>
+<ul>
+  <li>不支援：視窗看門狗（過早餵狗不視為錯誤）、內部重置原因暫存器、獨立的看門狗時脈輸入。</li>
+  <li>pclk 被閘控時看門狗停止計數。</li>
+  <li>無已知功能錯誤（截至 commit <code>e91426c</code>）。</li>
+</ul>
+</section>
+
+<section id="integration">
+<h2><span class="n">12</span>整合注意事項與交付內容</h2>
+<ul>
+  <li>Filelist：<code>rtl/apb_wdt.f</code>；頂層模組 <code>apb_wdt</code>。</li>
+  <li>wdt_rst_o 接重置產生器，不要直接接回本模組的 presetn。dbg_halt_i 接 CPU debug-mode 訊號（同 pclk 時脈域）。</li>
+  <li>SDC：單一時脈 pclk，沒有非同步輸入；wdt_rst_o 為暫存器輸出。</li>
+  <li>交付檔案：<code>rtl/</code>、<code>regs/apb_wdt.yaml</code>、<code>sw/apb_wdt_regs.h</code>、<code>docs/</code>（本 datasheet、<a href="apb_wdt.html">使用手冊</a>、<a href="apb_wdt_regs.html">暫存器手冊</a>）、<code>dv/</code>、<code>lint/apb_wdt.awl</code>、<code>ip.json</code>。</li>
+</ul>
+</section>
+
+<section id="revision">
+<h2><span class="n">13</span>修訂紀錄</h2>
+<div class="tw"><table>
+<tr><th>版本</th><th>日期</th><th>內容</th></tr>
+<tr><td>1.0</td><td>2026-11-26</td><td>初版：兩階段看門狗、餵狗/鎖定金鑰、wdt_rst_o、dbg_halt_i、pclken 介面；第一次逾時週期與 VALUE 重置值依參考模型比對修正。</td></tr>
+</table></div>
+</section>
+
+</main></body>
+</html>

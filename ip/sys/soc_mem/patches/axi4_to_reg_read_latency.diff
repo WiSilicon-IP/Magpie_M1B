@@ -1,0 +1,71 @@
+diff -ru a/soc/rtl/axi4_to_reg.v b/soc/rtl/axi4_to_reg.v
+--- a/soc/rtl/axi4_to_reg.v	2026-11-26 15:01:53.703896586 +0800
++++ b/soc/rtl/axi4_to_reg.v	2026-11-26 15:01:53.703896586 +0800
+@@ -17,10 +17,14 @@
+ // * reg_err sampled with each beat -> SLVERR (write: sticky over the burst).
+ // * Read beat costs 2 cycles (access, then RVALID with latched data);
+ //   write beat costs 1 cycle + B response.
++// * READ_LATENCY=1 (synchronous-read memories, e.g. SRAM macros): reg_rdata is
++//   sampled one cycle after the reg_en read pulse (reg_addr held stable);
++//   reg_err is still sampled in the reg_en cycle. Read beat costs 3 cycles.
+ // =============================================================================
+ module axi4_to_reg #(
+     parameter integer IDW = 5,
+-    parameter integer AW  = 32
++    parameter integer AW  = 32,
++    parameter integer READ_LATENCY = 0   // 0: combinational reg_rdata, 1: next cycle
+ ) (
+     input  wire           clk,
+     input  wire           rst_n,
+@@ -61,7 +65,7 @@
+     input  wire           reg_err
+ );
+     localparam [2:0] S_IDLE = 3'd0, S_WDATA = 3'd1, S_BRESP = 3'd2,
+-                     S_RACC = 3'd3, S_RRESP = 3'd4;
++                     S_RACC = 3'd3, S_RRESP = 3'd4, S_RWAIT = 3'd5;
+ 
+     reg [2:0]     state;
+     reg [AW-1:0]  addr_q;
+@@ -144,11 +148,20 @@
+                 state        <= S_IDLE;
+             end
+             S_RACC: begin
+-                s_axi_rvalid <= 1'b1;
+-                s_axi_rdata  <= reg_rdata;
+                 s_axi_rresp  <= reg_err ? 2'b10 : 2'b00;
+                 s_axi_rlast  <= (cnt_q == 8'd0);
+                 s_axi_rid    <= id_q;
++                if (READ_LATENCY == 0) begin
++                    s_axi_rvalid <= 1'b1;
++                    s_axi_rdata  <= reg_rdata;
++                    state        <= S_RRESP;
++                end else begin
++                    state        <= S_RWAIT;
++                end
++            end
++            S_RWAIT: begin                       // READ_LATENCY=1: data cycle
++                s_axi_rvalid <= 1'b1;
++                s_axi_rdata  <= reg_rdata;
+                 state        <= S_RRESP;
+             end
+             S_RRESP: if (s_axi_rready) begin
+diff -ru a/soc/rtl/magpie_soc_top.v b/soc/rtl/magpie_soc_top.v
+--- a/soc/rtl/magpie_soc_top.v	2026-11-26 15:01:53.703896586 +0800
++++ b/soc/rtl/magpie_soc_top.v	2026-11-26 15:02:30.799884869 +0800
+@@ -24,6 +24,7 @@
+     parameter        SRAM_HEX   = "",
+     parameter integer ROM_WORDS  = 4096,     // 16 KB
+     parameter integer SRAM_WORDS = 32768,    // 128 KB
++    parameter integer MEM_READ_LATENCY = 0,  // 1 when u_rom/u_sram are soc_mem_t28 (sync-read macros)
+     parameter        RV32A       = 0,
+     parameter        PMP_ENTRIES = 0
+ ) (
+@@ -241,7 +242,7 @@
+ 
+     genvar gs;
+     generate for (gs = 0; gs < 4; gs = gs + 1) begin : g_regslv
+-        axi4_to_reg #(.IDW(SIDW)) u_a2r (
++        axi4_to_reg #(.IDW(SIDW), .READ_LATENCY((gs < 2) ? MEM_READ_LATENCY : 0)) u_a2r (
+             .clk(clk), .rst_n(sys_rst_n),
+             .s_axi_awid(s_awid[gs*SIDW +: SIDW]), .s_axi_awaddr(s_awaddr[gs*32 +: 32]),
+             .s_axi_awlen(s_awlen[gs*8 +: 8]), .s_axi_awburst(s_awburst[gs*2 +: 2]),

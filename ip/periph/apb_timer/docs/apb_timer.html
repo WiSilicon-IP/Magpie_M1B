@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>apb_timer 使用手冊</title>
+<style>
+:root{--bg:#f7f8f9;--fg:#1c2127;--muted:#5d6874;--line:#d8dde2;--panel:#fff;--acc:#0f6e6a;--accs:#e3f1ef}
+@media (prefers-color-scheme:dark){:root{--bg:#13171b;--fg:#e3e7eb;--muted:#9aa5b0;--line:#2f3841;--panel:#1a2026;--acc:#4cc2b9;--accs:#163331}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 "Noto Sans TC","Segoe UI",system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:32px 20px 64px}h1{font-size:26px;margin:0 0 4px}
+h2{font-size:19px;margin:36px 0 8px;padding-top:8px;border-top:1px solid var(--line)}p,li{max-width:78ch}.meta{color:var(--muted);font-size:13px}
+code,pre{font-family:"IBM Plex Mono",Consolas,monospace;font-size:.88em}code{background:var(--accs);padding:1px 5px;border-radius:3px}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px;overflow-x:auto;line-height:1.5}pre code{background:none;padding:0}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--panel);margin:10px 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--bg);color:var(--muted);font-size:12px}tr:last-child td{border-bottom:0}a{color:var(--acc)}
+</style></head><body><main>
+<h1>apb_timer 使用手冊</h1>
+<div class="meta">版本 1.0 · APB4 從端 · Magpie_M1A 周邊 · 暫存器表：<a href="apb_timer_regs.html">apb_timer_regs.html</a> · <a href="apb_timer_datasheet.html">Datasheet</a></div>
+
+<h2>功能</h2>
+<ul>
+<li>兩個獨立的 32 位元遞減計數器，各有 8 位元預除器（÷1 到 ÷256）</li>
+<li>模式：週期、單次（到期後自動關閉）、自由執行（到 0 後繞回 0xFFFFFFFF）</li>
+<li>寫入 LOAD 立即重新開始計數；VALUE 可隨時讀取</li>
+<li>每通道到期中斷，合併為單一 irq_o；<code>dbg_halt_i</code> 讓 CPU 在除錯暫停時計數器也暫停</li>
+</ul>
+
+<h2>介面</h2>
+<div class="tw"><table>
+<tr><th>埠</th><th>方向</th><th>寬度</th><th>說明</th></tr>
+<tr><td><code>pclk, presetn</code></td><td>in</td><td>1</td><td>時脈、非同步低態重置</td></tr>
+<tr><td><code>pclken</code></td><td>in</td><td>1</td><td>APB 時脈致能（PCLKEN 慣例）：傳輸在 PSEL &amp; PENABLE &amp; PREADY &amp; pclken 時完成。PCLK 與匯流排同頻時接 1。只限定 APB 存取，功能邏輯每個 pclk 都在跑</td></tr>
+<tr><td>APB4（<code>psel penable pwrite paddr[11:0] pwdata pstrb pprot prdata pready pslverr</code>）</td><td></td><td></td><td>零等待；pprot 不檢查</td></tr>
+<tr><td><code>dbg_halt_i</code></td><td>in</td><td>1</td><td>1 = 暫停兩個通道（接 Debug Module 的 halted 狀態；不用時接 0）。須與 PCLK 同步</td></tr>
+<tr><td><code>irq_o</code></td><td>out</td><td>1</td><td>|(CHn_IS.EXP &amp; CHn_CTRL.IE)，高準位有效</td></tr>
+</table></div>
+
+<h2>計數行為</h2>
+<p>每 PRESC+1 個 PCLK 產生一個計數節拍（EN=1 且未暫停）。每個節拍：VALUE&gt;0 時減 1；VALUE=0 時到期，設 IS.EXP，並依模式：</p>
+<div class="tw"><table>
+<tr><th>MODE</th><th>到期後</th><th>中斷間隔</th></tr>
+<tr><td>0 週期</td><td>VALUE ← LOAD</td><td>(LOAD+1) × (PRESC+1) 個 PCLK</td></tr>
+<tr><td>1 單次</td><td>停在 0，CTRL.EN 由硬體清 0</td><td>一次：(LOAD+1) × (PRESC+1)，起算點見下方</td></tr>
+<tr><td>2 自由執行</td><td>VALUE ← 0xFFFFFFFF</td><td>第一次 (LOAD+1)×…，之後每 2<sup>32</sup> 個節拍</td></tr>
+</table></div>
+<p>寫入 LOAD 會把 VALUE 設為該值並重置預除器。起算點：EN 已為 1 時寫 LOAD，從寫 LOAD 那一拍起算；EN 為 0 時寫 LOAD，計數器停在 LOAD，從之後寫 EN=1 那一拍起算（第一個計數節拍在 PRESC+1 拍後）。兩種情況到期時間都是 (LOAD+1) × (PRESC+1) 個 PCLK。EN 由 0 變 1 不會重新載入 LOAD，計數器從當時的 VALUE 繼續；需要從頭開始時先寫 LOAD。</p>
+
+<h2>程式設計</h2>
+<pre><code>#include "apb_timer_regs.h"
+#define TIMER0 ((apb_timer_regs_t *)0x10004000u)
+
+/* 通道 0：PCLK=100 MHz，每 1 ms 中斷一次 */
+TIMER0-&gt;CH_CTRL0 = 0;
+TIMER0-&gt;CH_LOAD0 = 100000u - 1u;
+TIMER0-&gt;CH_IS0   = 1u;
+TIMER0-&gt;CH_CTRL0 = APB_TIMER_FIELD_SET(CH_CTRL0, MODE, APB_TIMER_CH_CTRL0_MODE_PERIODIC)
+                 | APB_TIMER_CH_CTRL0_IE_MASK | APB_TIMER_CH_CTRL0_EN_MASK;
+
+void timer_isr(void) {
+    if (TIMER0-&gt;CH_IS0) { TIMER0-&gt;CH_IS0 = 1u; /* tick */ }
+    if (TIMER0-&gt;CH_IS1) { TIMER0-&gt;CH_IS1 = 1u; }
+}
+
+/* 通道 1：自由執行，當作 32 位元時間戳（PCLK/100 = 1 MHz） */
+TIMER0-&gt;CH_LOAD1 = 0xFFFFFFFFu;
+TIMER0-&gt;CH_CTRL1 = APB_TIMER_FIELD_SET(CH_CTRL1, PRESC, 99)
+                 | APB_TIMER_FIELD_SET(CH_CTRL1, MODE, APB_TIMER_CH_CTRL1_MODE_FREERUN)
+                 | APB_TIMER_CH_CTRL1_EN_MASK;
+uint32_t now_us(void) { return ~TIMER0-&gt;CH_VALUE1; }   /* 遞減 → 取反為遞增 */</code></pre>
+
+<h2>驗證與實作狀態</h2>
+<div class="tw"><table>
+<tr><th>項目</th><th>結果</th></tr>
+<tr><td>單元模擬（VCS，<code>dv/tb_apb_timer.sv</code>）</td><td>PASS，72 項檢查（含週期精確比對），0 錯誤；APB4 協定檢查器 124 筆傳輸 0 失敗</td></tr>
+<tr><td>Code coverage</td><td>line 99.1%、branch 97.1%、toggle 97.2%、cond 84.2%</td></tr>
+<tr><td>SpyGlass lint/lint_rtl</td><td>0 error、0 warning（waiver：pprot 未使用）</td></tr>
+<tr><td>DC 試合成（SVT SS 0.81V 125C，2.5 ns）</td><td>約 787 µm²，WNS +0.02 ns @ 2.5 ns（setup 達標；理想時脈，hold 由 CTS 後處理，非簽核數字）</td></tr>
+</table></div>
+<p>單元測試以週期精確的時間戳檢查週期模式（LOAD 0/3/9/17、PRESC 0/2/4/255），以及單次、自由執行、IE 分通道遮罩、dbg_halt 暫停與恢復、執行中重寫 LOAD。</p>
+
+<h2>限制</h2>
+<ul><li>通道數固定 2；沒有 PWM / 輸入捕捉、沒有 64 位元串接、沒有背景重載（寫 LOAD 立即生效）。</li></ul>
+</main></body></html>

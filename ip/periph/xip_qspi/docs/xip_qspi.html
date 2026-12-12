@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>xip_qspi — QSPI flash XIP 控制器 使用手冊與驗證報告</title>
+<style>
+:root{--bg:#fbfbfa;--fg:#1d1f21;--mut:#5c6166;--line:#d9dcdf;--card:#fff;--acc:#2458a6;--ok:#1e7a3a;--warn:#9a5b00;--code:#f2f3f5}
+@media (prefers-color-scheme:dark){:root{--bg:#16181b;--fg:#e4e6e8;--mut:#a0a6ad;--line:#33373c;--card:#1d2024;--acc:#7fa8e8;--ok:#5cc77c;--warn:#e0a84a;--code:#25292e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.65 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:32px 24px 80px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:20px;margin:40px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:16px;margin:24px 0 8px}
+.meta{color:var(--mut);font-size:13px}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px;background:var(--card)}
+th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--code);font-weight:600}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+code,pre{font-family:"JetBrains Mono",Consolas,monospace;font-size:13px;background:var(--code);border-radius:4px}
+code{padding:1px 5px}pre{padding:12px 14px;overflow:auto;line-height:1.5}
+.ok{color:var(--ok);font-weight:600}.warn{color:var(--warn);font-weight:600}
+.box{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:12px 16px;margin:14px 0}
+.summary li{margin:3px 0}
+svg text{font:12px "Noto Sans TC",system-ui,sans-serif;fill:var(--fg)}
+svg .b{fill:var(--card);stroke:var(--fg);stroke-width:1.2}
+svg .a{stroke:var(--fg);stroke-width:1.2;fill:none;marker-end:url(#ar)}
+svg .m{fill:var(--mut)}
+</style>
+</head>
+<body><main>
+<h1>xip_qspi — QSPI flash XIP 控制器</h1>
+<div class="meta">Magpie_M1A SoC v2.0 需求 R1（M3 xip_qspi）＋ ASIL B R4（HSR-XIP-03）／R12 設定鎖（HSR-XIP-04）· 版本 1.1 · 分支 lane/xip · 2026-11-28 · IPID 0x58510100</div>
+
+<div class="box summary">
+<b>摘要</b>
+<ul>
+<li>CPU 可以直接從外部 QSPI NOR flash 取指執行（XIP）：AXI4 讀埠對應 <code>0x3000_0000</code> 起 16 MB。</li>
+<li>讀到的位址剛好接續時，CS 不放開、SCK 暫停，直接續讀，不重送指令和位址。啟用 Macronix Performance Enhance Mode（EBh + mode A5h）後，重新定址也不必送指令位元組。</li>
+<li>直接指令模式（燒錄、讀 ID、狀態暫存器）期間，對 XIP 區段的讀取一律立即回應，不會鎖死；另有閒置逾時自動退出（v2.0 計畫 C-4）。</li>
+<li>驗證只用 Macronix MX66U2G45G vendor model：單元測試 14 組全過，vendor model 沒有任何錯誤或時序違規。SoC 層 CPU 從 flash 開機，自我測試與 CoreMark 以 XIP 執行通過。</li>
+<li>ASIL B：參數 LINE_CRC=1 時，flash 每條 32 B line 附 CRC-32C（含 line 位址），整筆驗證後才送出，失敗重讀一次，仍失敗回 SLVERR 並發 xip_ierr_o（第 5 節）。cfg_lock_i 鎖住設定與直接模式暫存器。</li>
+<li>SpyGlass lint 兩種建置都 0 錯 0 警告；DC 試合成 2.0 ns 達標：LINE_CRC=0 約 9.4 kGE，LINE_CRC=1 約 14.9 kGE（SVT SS 0.81 V 125 °C，佈局前）。</li>
+</ul>
+</div>
+
+<h2>1 架構</h2>
+<svg viewBox="0 0 900 250" width="100%" role="img" aria-label="xip_qspi 方塊圖">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs>
+<rect class="b" x="20" y="30" width="150" height="70" rx="6"/><text x="35" y="58">AXI4 讀埠</text><text x="35" y="78" class="m">I-cache / CPU / 資料側</text>
+<rect class="b" x="20" y="150" width="150" height="70" rx="6"/><text x="35" y="178">APB4 暫存器</text><text x="35" y="198" class="m">regtool 產生</text>
+<rect class="b" x="230" y="30" width="190" height="70" rx="6"/><text x="245" y="55">xip_qspi_axi</text><text x="245" y="73" class="m">burst → 逐字請求</text><text x="245" y="90" class="m">錯誤回應在 AR 時決定</text>
+<rect class="b" x="480" y="30" width="230" height="190" rx="6"/><text x="495" y="55">xip_qspi_ctrl（序列器）</text>
+<text x="495" y="80" class="m">CMD → ADDR → MODE → DUMMY → DATA…</text>
+<text x="495" y="100" class="m">CS 保持 / SCK 暫停（HOLD.MAX）</text>
+<text x="495" y="120" class="m">連續讀模式狀態 pe_active / pe_unk</text>
+<text x="495" y="140" class="m">直接指令模式、逾時</text>
+<text x="495" y="160" class="m">設定在閒置時才套用</text>
+<text x="495" y="180" class="m">RX FIFO 4 字、取樣延遲 RXDLY</text>
+<rect class="b" x="770" y="70" width="110" height="110" rx="6"/><text x="785" y="100">QSPI 腳位</text><text x="785" y="122" class="m">SCK、CS#</text><text x="785" y="140" class="m">IO[3:0]</text><text x="785" y="158" class="m">o / oe / i</text>
+<path class="a" d="M170,65 L230,65"/><path class="a" d="M420,65 L480,65"/><path class="a" d="M170,185 L480,185"/>
+<path class="a" d="M710,125 L770,125"/>
+<text x="560" y="243" class="m">旁帶：xip_dmode_o、xip_inv_o → I-cache；irq_o → PLIC 9</text>
+</svg>
+
+<h3>1.1 參數</h3>
+<table><tr><th>參數</th><th>預設</th><th>說明</th></tr>
+<tr><td><code>IDW</code></td><td>4</td><td>AXI ID 寬度；SoC 內設成 xbar 的 SIDW（6）</td></tr>
+<tr><td><code>XIP_AW</code></td><td>24</td><td>XIP 視窗 2<sup>XIP_AW</sup> 位元組（16 MB）</td></tr>
+<tr><td><code>ILLEGAL_INSN</code></td><td>0x00000000</td><td>無法服務的取指回這個字（RISC-V 全 0 是非法指令）</td></tr>
+<tr><td><code>FIFO_DEPTH</code></td><td>4</td><td>RX 字 FIFO 深度</td></tr>
+<tr><td><code>RST_EXIT</code></td><td>1</td><td>reset 後第一筆傳輸前先送一次盲退出序列（見 3.3）</td></tr>
+<tr><td><code>LINE_CRC</code></td><td>0</td><td>1 = 線完整性檢查硬體存在（第 5 節）；0 = 不存在，行為與 v1.0 相同</td></tr></table>
+
+<h3>1.2 腳位與介面</h3>
+<table><tr><th>訊號</th><th>方向</th><th>說明</th></tr>
+<tr><td><code>clk</code>, <code>rst_n</code></td><td>in</td><td>單一時脈域（AXI、APB、SPI 同一個 clk）；非同步低態 reset</td></tr>
+<tr><td><code>s_axi_*</code></td><td>—</td><td>AXI4 從端。讀：FIXED/INCR/WRAP、ARLEN 0–255、ARSIZE ≤ 2，一次一筆。寫：收下並回 SLVERR</td></tr>
+<tr><td><code>psel … pslverr</code>, <code>pclken</code></td><td>—</td><td>APB4 暫存器，零等待</td></tr>
+<tr><td><code>qspi_sck_o</code></td><td>out</td><td>SPI mode 0（閒置為低）；SCK = clk / (2·(DIV+1))</td></tr>
+<tr><td><code>qspi_cs_n_o</code></td><td>out</td><td>CS#</td></tr>
+<tr><td><code>qspi_io_o/oe/i[3:0]</code></td><td>—</td><td>IO0=SI/D0、IO1=SO/D1、IO2=WP#/D2、IO3=HOLD#/RESET#/D3。不當資料線時 IO2/IO3 驅動為 1；閒置時 o=1100、oe=1101</td></tr>
+<tr><td><code>xip_dmode_o</code></td><td>out</td><td>直接指令模式已請求或進行中（從請求那一拍起為 1）。I-cache 在此期間不分配 line</td></tr>
+<tr><td><code>xip_inv_o</code></td><td>out</td><td>單拍：I-cache 全部作廢。在 xip_dmode_o 由 1 變 0 的同一拍，以及設定寫入被套用時。reset 不送</td></tr>
+<tr><td><code>irq_o</code></td><td>out</td><td>level：|(INT_STAT &amp; INT_EN)</td></tr>
+<tr><td><code>xip_ierr_o</code></td><td>out</td><td>單拍：某條 line 驗證兩次都失敗（HSR-XIP-03）。SoC 接 SYSCTL safety_evt[3]。Hans 2026-11-28 核准</td></tr>
+<tr><td><code>cfg_lock_i</code></td><td>in</td><td>1 = CTRL、CLK、XCFG、XOFS、HOLD、DCTRL、DCMD、DTO 寫入一律忽略（HSR-XIP-04）。SoC 接 SYSCTL safety_cfg_lock_o；不用時接 0</td></tr></table>
+
+<h2>2 暫存器</h2>
+<p>完整位元表見 <a href="xip_qspi_regs.html">xip_qspi_regs.html</a>（由 <code>regs/xip_qspi.json</code> 產生），C header 為 <code>sw/xip_qspi_regs.h</code>。SoC 內基底 <code>0x1000_8000</code>（APB slot 8；slot 7 是 SYSCTL）。</p>
+<table><tr><th>位移</th><th>名稱</th><th>重置</th><th>重點</th></tr>
+<tr><td>0x00</td><td>CTRL</td><td>0x1</td><td>XIP_EN、FETCH_ERR。寫入在 XIP 閒置時才套用</td></tr>
+<tr><td>0x04</td><td>STATUS</td><td>0x80</td><td>DMODE、BUSY、PE、HOLD、DBUSY、PEND、DREQ、PEUNK</td></tr>
+<tr><td>0x08</td><td>CLK</td><td>0x3004</td><td>DIV（reset 4：500 MHz 下 SCK 50 MHz）、RXDLY、CSH</td></tr>
+<tr><td>0x0C</td><td>XCFG</td><td>0xA5004003</td><td>讀取指令格式：CMD、各階段線數、ADDR4、MODE_EN、DUMMY、CONT、MODE。reset = 03h、1-1-1、4 位元組位址</td></tr>
+<tr><td>0x10</td><td>XOFS</td><td>0</td><td>視窗位移 0 對應的 flash 位址（4 KB 對齊）</td></tr>
+<tr><td>0x14</td><td>HOLD</td><td>0xFF</td><td>讀取串流保持的閒置拍數；0 = 立即關、0xFFFF = 永遠保持</td></tr>
+<tr><td>0x18</td><td>DCTRL</td><td>0</td><td>REQ：1 進直接指令模式，0 離開；逾時由硬體清除</td></tr>
+<tr><td>0x1C</td><td>DCMD</td><td>—</td><td>寫入即啟動一筆直接傳輸：TYPE（TX/RX/DUMMY）、LANES、NBYTES、KEEP、NCLK</td></tr>
+<tr><td>0x20</td><td>DDATA</td><td>0</td><td>TX 資料（傳輸前）／RX 資料（傳輸後），byte 0 = [7:0] 先送</td></tr>
+<tr><td>0x24</td><td>DTO</td><td>0</td><td>直接模式閒置逾時，單位 1024 拍；0 = 關</td></tr>
+<tr><td>0x28/0x2C</td><td>INT_EN / INT_STAT</td><td>0</td><td>DDONE、DTO、DERR、DENTER（W1C）</td></tr>
+<tr><td>0x30–0x3C</td><td>CNT_CMD / CNT_PE / CNT_SEQ / CNT_CLR</td><td>0</td><td>帶指令的傳輸數、省掉指令的傳輸數、接續開著的串流的 burst 數；CNT_CLR 清除</td></tr>
+<tr><td>0x40–0x48</td><td>CNT_CRCERR / CNT_CRCRETRY / CRC_EADDR</td><td>0</td><td>LINE_CRC：失敗兩次的 line 數、重讀後通過的 line 數、最後一條失敗 line 的視窗位移。CTRL.CRC_EN（bit 2）、STATUS.CRC（bit 8）、INT CRCERR（bit 4）</td></tr>
+<tr><td>0xFFC</td><td>ID</td><td>0x58510100</td><td>'XQ' v1.0</td></tr></table>
+
+<h2>3 運作</h2>
+<h3>3.1 XIP 讀取</h3>
+<p>每個 AXI beat 變成一個字的請求（flash 位址 = XOFS + ARADDR[23:0]）。序列器開一筆傳輸送出 [CMD] ADDR [MODE] [DUMMY]，然後一個字一個字地讀。burst 讀完後不拉高 CS，SCK 停在低電位等下一個請求：</p>
+<ul>
+<li>下一個請求剛好是下一個字（例如 I-cache 填下一條 line）：直接繼續打 SCK，<b>不送指令也不送位址</b>。</li>
+<li>位址不接續、HOLD.MAX 拍內沒有請求、要進直接模式、或有設定要套用：拉高 CS，下一筆重新定址。</li>
+<li>WRAP burst 在回繞點重新定址一次；FIXED 或窄寬度 burst 每拍都可能重新定址（結果正確，只是較慢）。</li>
+</ul>
+<p>XCFG.CONT=1 且 MODE 讓 flash 進入連續讀模式（Macronix：A5h，高低半位元組互補）後，之後每次重新定址都從位址開始，省掉指令位元組。</p>
+<table><tr><th>格式</th><th>XCFG</th><th>說明</th></tr>
+<tr><td>READ 03h 1-1-1</td><td>0xA5004003</td><td>reset 預設，最保守；03h 速度上限通常 50–66 MHz</td></tr>
+<tr><td>FAST READ 0Bh 1-1-1</td><td>0xFF0A400B</td><td>10 個 dummy（MX66U2G45 CR.DC=00）</td></tr>
+<tr><td>DREAD 3Bh 1-1-2</td><td>0xFF0A503B</td><td></td></tr>
+<tr><td>2READ BBh 1-2-2</td><td>0xFF0A54BB</td><td></td></tr>
+<tr><td>QREAD 6Bh 1-1-4</td><td>0xFF0A606B</td><td></td></tr>
+<tr><td>4READ EBh 1-4-4 + 連續讀</td><td>0xA528E8EB</td><td>mode A5h（2 拍）+ 8 dummy；CONT=1</td></tr></table>
+
+<h3>3.2 時序設定</h3>
+<ul>
+<li>SCK：f<sub>SCK</sub> = f<sub>clk</sub> / (2·(DIV+1))。每個 SCK 週期是 L 半週（SCK=0，輸出在此改變）加 H 半週（SCK=1）。</li>
+<li>取樣點：在拉高 SCK 的那個 clk 邊緣之後 RXDLY 拍取樣，限制 RXDLY ≤ DIV+1。半週期小於 flash 的 tCLQV 加兩段 pad 延遲時，要加大 RXDLY。例：500 MHz、DIV=1（SCK 125 MHz，半週 4 ns）、tCLQV 6.5 ns → RXDLY=2。</li>
+<li>CSH：CS 高電位時間與 CS 到第一個 SCK 的建立時間，各 CSH+1 拍（reset 4 拍，滿足 tSHSL 7 ns 到 500 MHz）。</li>
+<li>CLK、XCFG、XOFS、CTRL 的寫入先記為 PEND，等 XIP 沒有 burst 在進行時才套用；套用時若 flash 在連續讀模式，先用舊格式送退出序列。套用時送一次 xip_inv_o。PEND 期間（且不在直接模式）新的 AR 會被暫停到套用完成。</li>
+<li>切換讀取格式的建議順序：先寫 XCFG（慢 SCK 下改成新指令），再寫 CLK 加快 SCK，這樣 03h 永遠不會跑在快時脈。</li>
+</ul>
+
+<h3>3.3 退出連續讀模式</h3>
+<p>以下時機硬體自動送退出序列：進直接指令模式前、套用設定前（pe_active 時）、以及 reset 後第一筆傳輸前（PEUNK=1，對付 SoC 熱重置而 flash 沒重置、仍停在連續讀模式的情況）。</p>
+<ul>
+<li>已知在連續讀模式：位址全 1 + mode FFh（半位元組不互補 → 離開）。</li>
+<li>盲退出（狀態未知）：四線 10 個 SCK，前 8 拍 IO3..1=1、IO0=0，後 2 拍全 1。若 flash 在連續讀模式（3 或 4 位元組位址都適用），它看到不互補的 mode 而離開。若在一般 SPI 模式，它看到指令 00h（NOP），vendor model 不報錯。</li>
+</ul>
+
+<h3>3.4 直接指令模式（燒錄，R7）</h3>
+<ol>
+<li>寫 DCTRL.REQ=1。xip_dmode_o 立刻為 1；之後收下的 AXI 讀取都立即回錯誤。進行中的 burst 照常用 flash 資料送完；必要時送退出序列；然後 STATUS.DMODE=1，INT_STAT.DENTER=1。</li>
+<li>每筆傳輸：TX 先寫 DDATA，再寫 DCMD；等 STATUS.DBUSY=0；RX 讀 DDATA。KEEP=1 讓 CS 留在低電位，接著下一筆（指令 → 位址 → 資料）。</li>
+<li>寫 DCTRL.REQ=0。CS 拉高、DMODE=0，同一拍 xip_dmode_o 落下並送 xip_inv_o。之後的讀取重新從 flash 讀，連續讀模式重新建立。</li>
+</ol>
+<pre>/* 範例：擦除 4 KB sector 並燒錄一頁（4 位元組位址的 MX66U2G45） */
+XQ-&gt;DCTRL = 1;                 while (!(XQ-&gt;STATUS &amp; DMODE));
+tx(0x06, 1, KEEP0);            /* WREN */
+tx(0x20, 1, KEEP1);  tx(be32(addr), 4, KEEP0);        /* SE + 4 位元組位址 */
+do { tx(0x05, 1, KEEP1); sr = rx(1, KEEP0); } while (sr &amp; 1);   /* 等 WIP */
+tx(0x06, 1, KEEP0);
+tx(0x02, 1, KEEP1);  tx(be32(addr), 4, KEEP1);  /* PP */  ... tx(data, 4, KEEP0);
+do { tx(0x05, 1, KEEP1); sr = rx(1, KEEP0); } while (sr &amp; 1);
+XQ-&gt;DCTRL = 0;</pre>
+<div class="box"><b>直接模式期間打到 XIP 區段的讀取（C-4）</b>：取指（ARPROT[2]=1）回 OKAY + ILLEGAL_INSN（CTRL.FETCH_ERR=1 時改回 SLVERR），資料讀取回 SLVERR，並設 INT_STAT.DERR。都不等待，所以燒錄程式在 SRAM 執行時若來了中斷、而處理程式在 flash，CPU 會進 illegal-instruction trap，不會鎖死。<br>
+<b>逾時</b>：DTO≠0 時，若直接模式下 DTO×1024 拍沒有任何 APB 存取（傳輸進行中不計），硬體清除 DCTRL.REQ、離開直接模式、送 xip_inv_o、設 INT_STAT.DTO。<br>
+<b>規範</b>：燒錄期間 trap 向量與處理程式應放在 ROM 或 SRAM；離開直接模式前軟體要等 WIP=0，控制器不會自動輪詢狀態。</div>
+
+<h3>3.5 與 I-cache 的約定（已與 perf 線確認）</h3>
+<ul>
+<li>I-cache 發 line 對齊的 INCR8（32 B），一次一筆、RREADY 全程為 1。收下的正常 burst 一定送滿 8 拍，RLAST/RID 正確。</li>
+<li>下一條 line 的 ARADDR 剛好等於上一筆結束位址時，CS 不放開直接續讀。</li>
+<li>xip_dmode_o=1 的期間，burst 任一拍看到它就不分配；xip_inv_o 收到就全部作廢。</li>
+<li>只有 flash 內容可能改變的時候（直接模式結束、設定或位移改變）才送 xip_inv_o。fence.i 不需要清 I-cache，因為核心不能寫入 flash 區段。</li>
+</ul>
+
+<h2>4 驗證</h2>
+<h3>4.1 單元測試（<code>dv/run_unit.sh</code>）</h3>
+<p>VCS X-2025.06-SP1 加 Macronix MX66U2G45GXRI54 vendor behavioural model。上電流程與 flash 接法照 vendor 的 example_tb：等 tVSL、SIO0–3 接法、這顆料只支援 4 位元組位址。vendor 檔由腳本從 <code>$XIP_VENDOR_SRC</code>（使用者自備的 vendor model 目錄）複製到 <code>dv/vendor/</code>（gitignore，不 commit、不交付）。log 中只要出現 vendor model 的 <code>*ERROR*</code> 或時序違規警告，就判為失敗。AXI 端另接共用的 axi4_checker SVA。clk 200 MHz。</p>
+<table><tr><th>#</th><th>內容</th><th>結果</th></tr>
+<tr><td>T0</td><td>暫存器重置值、RW、位址解碼、PSTRB（regtool 自動測試）</td><td class="ok">PASS</td></tr>
+<tr><td>T1</td><td>reset 預設 03h 單字讀取 40 次；第一筆前送盲退出；PEUNK 清除</td><td class="ok">PASS</td></tr>
+<tr><td>T2</td><td>120 筆隨機 burst（FIXED/INCR/WRAP、size 0–2、len 0–15）、RREADY 60% 隨機背壓，逐拍比對 flash 映像</td><td class="ok">PASS</td></tr>
+<tr><td>T3</td><td>16 條連續 INCR8 line：CNT_CMD=1、CNT_SEQ=15（CS 保持續讀）</td><td class="ok">PASS</td></tr>
+<tr><td>T4</td><td>直接模式：RDID（C2 95 3C，與 model 比對）、WREN、WRSR、RDSR 輪詢、DENTER/DDONE 中斷、xip_inv_o</td><td class="ok">PASS</td></tr>
+<tr><td>T5</td><td>EBh 1-4-4 + A5h、SCK=clk/2、RXDLY=1：model 進入 enhance mode；之後只有第一筆帶指令（CNT_CMD=1）；80 筆隨機 burst</td><td class="ok">PASS</td></tr>
+<tr><td>T6</td><td>連續讀模式中進直接模式：自動退出（model EHMD=0）、sector 擦除、page 燒錄、XIP 讀回新內容（含 WRAP），之後 enhance mode 重新建立</td><td class="ok">PASS</td></tr>
+<tr><td>T7</td><td>直接模式中的 AXI 讀取：資料 SLVERR、取指 OKAY+0、FETCH_ERR=1 時取指 SLVERR、DERR 中斷，都不鎖死</td><td class="ok">PASS</td></tr>
+<tr><td>T8</td><td>直接模式逾時：有存取時不逾時；閒置後自動離開、REQ 清除、DTO 中斷、xip_inv_o</td><td class="ok">PASS</td></tr>
+<tr><td>T9</td><td>連續讀模式中改設定回 03h：先送退出再套用；XOFS 視窗位移</td><td class="ok">PASS</td></tr>
+<tr><td>T10</td><td>HOLD=0（不保持，每條 line 都帶指令）；AXI 寫入回 SLVERR</td><td class="ok">PASS</td></tr>
+<tr><td>T11</td><td>flash 停在連續讀模式時重置控制器：盲退出後 03h 讀取正確、model 離開 enhance mode</td><td class="ok">PASS</td></tr>
+<tr><td>T12</td><td>0Bh、3Bh、BBh、6Bh 四種讀取格式，各 25 筆隨機 burst 加連續 line</td><td class="ok">PASS</td></tr>
+<tr><td>T13</td><td>64 拍 burst 中途要求直接模式：burst 用 flash 資料送完，之後才進模式；之後的讀取回 SLVERR</td><td class="ok">PASS</td></tr></table>
+<p>每次執行約 14,000 筆比對，約 13 秒。xip_dmode_o 落下時一定伴隨 xip_inv_o，由 TB 監看。</p>
+
+<h3>4.2 讀取效能（單元測試實測，clk 200 MHz）</h3>
+<table><tr><th>格式</th><th>SCK</th><th>每條 32 B line（接續）</th></tr>
+<tr><td>03h 1-1-1</td><td>clk/10</td><td class="n">2,585 拍</td></tr>
+<tr><td>0Bh 1-1-1</td><td>clk/2</td><td class="n">530 拍</td></tr>
+<tr><td>3Bh 1-1-2</td><td>clk/2</td><td class="n">274 拍</td></tr>
+<tr><td>BBh 1-2-2</td><td>clk/2</td><td class="n">270 拍</td></tr>
+<tr><td>6Bh 1-1-4</td><td>clk/2</td><td class="n">146 拍</td></tr>
+<tr><td>EBh 1-4-4 + 連續讀</td><td>clk/2</td><td class="n">135 拍</td></tr>
+<tr><td>EBh，不接續、重新定址（不送指令）</td><td>clk/2</td><td class="n">176 拍</td></tr></table>
+<p>EBh 的理想值是每字 8 個 SCK、每條 line 128 拍，接續讀只多約 7 拍。v2.0 計畫書的假設是每筆開頭 100 拍加每字 40 拍（每條 420 拍），實際的重新定址開頭約 48 拍。</p>
+
+<h3>4.3 SoC 層 XIP 執行（<code>soc/dv/xip/run.sh</code>）</h3>
+<p><code>magpie_soc_top #(.FLASH_XIP(1), .RESET_PC(32'h3000_0000))</code>，clk 500 MHz，flash 接 vendor model，<b>沒有 I-cache</b>，每次取指都經 AXI 打到 flash。程式從 0x3000_0000 開機，先把格式切到 EBh 四線、連續讀，SCK = clk/4（125 MHz）、RXDLY=2，再把 .data 從 flash 複製到 SRAM。</p>
+<table><tr><th>程式</th><th>結果</th><th>數據</th></tr>
+<tr><td>xip_selftest：flash 上的 512 字常數表（資料側讀 flash）、.data 初值、跨區呼叫、計數器與 STATUS.PE</td><td class="ok">PASS</td><td>411k 拍</td></tr>
+<tr><td>CoreMark -O2 rv32imc，1 次迭代，程式碼與常數都在 flash</td><td class="ok">Correct operation validated</td><td>20.6M 拍/迭代（約 0.049 CoreMark/MHz）；平均每次取指約 66 拍</td></tr></table>
+<p>這個數字是 I-cache 之前的基準，用來確認 R1「CPU 直接從 flash 執行」。v2.0 計畫書估計無 cache 時約 0.02；實測較好，是因為循序取指時 CS 保持續讀。v2.0 的目標效能（約 2.3）要等 I-cache（M4，perf 線）接上。</p>
+<p>FLASH_XIP=0（預設）時，既有 SoC 測試 15/15 通過，每個測試的週期數與 develop 2b3a2ea 完全相同（R6）。</p>
+
+<h3>4.4 實作檢查</h3>
+<table><tr><th>項目</th><th>結果</th></tr>
+<tr><td>SpyGlass lint/lint_rtl（rtl_handoff）</td><td class="ok">0 error、0 warning</td></tr>
+<tr><td>DC 試合成（<code>syn/run_dc.sh 2.0</code>，SVT SS 0.81 V 125 °C，ZeroWireload，佈局前）</td><td class="ok">2.0 ns 達標，3,520 µm²，約 9.3 kGE</td></tr></table>
+<p>lint waiver 共 4 條（<code>lint/xip_qspi.awl</code>）：寫入通道未使用的 AXI 屬性（XIP 唯讀）、ARLOCK/ARCACHE/PPROT、DCTRL 寫入 strobe 未接、寫入拒絕 FSM 單一 always 寫法。</p>
+
+<h2>5 ASIL B 安全機制</h2>
+<h3>5.1 線完整性檢查（LINE_CRC，HSR-XIP-03，R4）</h3>
+<ul>
+<li>映像格式：視窗 line L（32 B）存成 flash 位移 XOFS + 36·L 的 36 B 記錄，8 個資料字後接 CRC-32C（Castagnoli，reflected，init 與 xorout 皆 0xFFFFFFFF）。CRC 算的是 4 B 小端序 line 索引 L，再接 32 B 資料，結果以小端序存放。邏輯 16 MB 視窗佔 flash 18 MB。轉換工具：<code>sw/xip_crc_image.py</code>（binary 或 hex 字輸入，含 CRC-32C 標準檢查值自我測試）。</li>
+<li>CTRL.CRC_EN=1（需 LINE_CRC=1）時，視窗內每個 burst 都逐條 line 處理：控制器讀完整筆 9 個字並驗證，通過後才從 line 緩衝送出這條 line 的各拍。資料側單字讀若命中同一條 line，直接從緩衝回，不讀 flash。</li>
+<li>不符時自動重讀一次；重讀通過就計入 CNT_CRCRETRY（暫態錯誤）。仍不符則這條 line 的每一拍都回 SLVERR、rdata=0（取指也一樣），同時發 xip_ierr_o、CNT_CRCERR 加 1、記錄 CRC_EADDR、設 INT_STAT.CRCERR。</li>
+<li>CRC 含 line 索引，所以 flash 位址線錯誤或 XOFS 錯誤（讀到別條記錄）也會被偵測。</li>
+<li>line 緩衝在直接模式、設定變更、CRC 關閉時清除，而且一定在 burst 之間清除，不會打斷進行中的 burst。</li>
+<li>與 I-cache（perf 線，R3）的約定：介面仍是 INCR8，cache 收到 SLVERR 不分配這條 line，並送 safety 脈衝。沒有 cache 時，錯誤字 0 是非法指令，核心會進 trap。SoC bus-error monitor 也會記錄（PLIC 8）。</li>
+<li>開機：CRC_EN reset 為 0。安全組態從 ROM 開機（HSR-XIP-05），boot ROM 設定格式後寫 CTRL=XIP_EN|CRC_EN，等 STATUS.PEND 清除才跳到 flash。範例 <code>soc/dv/xip/rom_crc.S</code>。</li>
+</ul>
+<h3>5.2 設定鎖（cfg_lock_i，HSR-XIP-04，R12）</h3>
+<p>cfg_lock_i=1 時，regtool 產生的寫入保護擋掉 CTRL、CLK、XCFG、XOFS、HOLD、DCTRL、DCMD、DTO 的軟體寫入（各自的寫入 strobe 也不會發出，所以不會產生 PEND 或啟動直接傳輸）。INT_STAT、INT_EN、CNT_CLR 仍可寫。上鎖後無法進直接模式，也就無法燒錄 flash；若上鎖時已在直接模式，只能靠 DTO 逾時離開。HSR-XIP-04 的另一半「direct mode 期間取指回 SLVERR」由 CTRL.FETCH_ERR=1 提供，應在上鎖前設定。</p>
+<h3>5.3 驗證</h3>
+<table><tr><th>#</th><th>內容</th><th>結果</th></tr>
+<tr><td>T0–T13</td><td>LINE_CRC=1 建置、CRC_EN=0：原有 14 組全過（行為與 LINE_CRC=0 相同）</td><td class="ok">PASS</td></tr>
+<tr><td>T14</td><td>256 條 line 的 CRC 映像：120 筆隨機 burst（對齊 INCR8、未對齊 INCR、WRAP、單字）；16 條連續 line（CS 保持跨記錄續讀）；line 緩衝命中不讀 flash；資料位元錯與 CRC 位元錯 → 整條 SLVERR、CNT_CRCERR、CRC_EADDR、中斷、xip_ierr_o 次數；腳位暫態錯誤 → 重讀通過（CNT_CRCRETRY=1）；XOFS 偏 4 KB → 偵測到位址錯誤；直接模式後 line 緩衝重抓</td><td class="ok">PASS</td></tr>
+<tr><td>T15</td><td>cfg_lock_i=1：XCFG、CTRL、DTO、DCTRL 寫入被擋，沒有 PEND、沒有進直接模式，XIP 讀取照常；解鎖後可寫</td><td class="ok">PASS</td></tr>
+<tr><td>SoC CRC</td><td>FLASH_LINE_CRC=1：ROM 開機 → 開 CRC → 跳 flash；CRC 映像由轉換工具產生，等於工具與 RTL 的 CRC 互相驗證。自我測試 PASS；CoreMark Correct operation validated，18.8M 拍/迭代（比無 CRC 的 20.6M 快，因為 line 緩衝讓同一 line 內的循序取指不必再讀 flash）</td><td class="ok">PASS</td></tr>
+<tr><td>SoC 燒錄</td><td><code>xip_flashprog.c</code>：程式在 flash 執行，燒錄函式複製到 SRAM 執行：進直接模式 → 擦除 4 KB → 燒錄 64 B → 輪詢 WIP → 離開，接著從 XIP 視窗讀回比對。連做兩次（第二次不得讀到舊值）。perf 線用它驗證 xip_inv_o 讓 I-cache 作廢</td><td class="ok">PASS</td></tr></table>
+<p>效能（單元測試、EBh 四線、SCK=clk/2）：每條連續 line 從 135 拍變 161 拍（多讀 1 個 CRC 字，加上先驗證才送出）。</p>
+<p>實作：lint 用 <code>lint/run_sg_crc.sh</code>（LINE_CRC=1）與一般流程（LINE_CRC=0），都是 0 錯 0 警告；新增的 waiver 是 line 讀取 FSM 的預設後覆寫寫法，以及 LINE_CRC=0 時恆不載入的 flop。DC：<code>LINE_CRC=1 syn/run_dc.sh 2.0</code> 達標，5,636 µm²，約 14.9 kGE（+5.5 kGE，主要是 8 字 line 緩衝與 CRC 運算）。</p>
+
+<h2>6 限制與未完成項目</h2>
+<ul>
+<li>vendor model 只支援 4 位元組位址，所以 ADDR4=0（3 位元組位址）沒有對 vendor model 驗證過。CLANES=x4（QPI 指令）與 DTR 讀取也沒有驗證；DTR 沒有實作。</li>
+<li>vendor model 不插入 tCLQX，也沒有 pad 延遲。實際的 RXDLY／DIV 要在選定料號與 IO 之後用 STA 確認；這也是計畫書決定事項 2（料號與電壓）的一部分。</li>
+<li>這顆 model 出廠就是 QE=1。真實料號可能需要開機程式先在直接模式設定 QE，這段程式要放在 ROM 或 SRAM 執行。</li>
+<li>I-cache（M4，perf 線）與 FPGA 從 flash 開機（M6）還沒做。SoC 頂層由整合線統一接線（APB slot 8、PLIC 9、xip_ierr_o → safety_evt[3]、cfg_lock_i ← safety_cfg_lock_o）；lane/xip 上的 soc top 改動只供測試。</li>
+<li>LINE_CRC 只做偵測，不做更正；映像燒錄時要用轉換工具的格式，直接模式燒錄的軟體也要寫入含 CRC 的記錄。line 只能整條讀，所以 FIXED 或窄寬度 burst 在 CRC 模式下仍正確，只是靠 line 緩衝減少重讀。</li>
+<li>SoC 頂層的改動（xbar 第 6 個 slave、APB slot 8、PLIC 9、6 支腳位、參數 FLASH_XIP）在 lane/xip 上，合併由整合線負責。新增腳位與位址屬於介面變更，Hans 已核准 6 支腳位與 0x3000_0000 這兩項；APB slot 與 PLIC 編號待整合線確認。</li>
+</ul>
+
+<h2>7 檔案</h2>
+<table><tr><th>路徑（相對 repo）</th><th>內容</th></tr>
+<tr><td><code>ip/periph/xip_qspi/rtl/</code></td><td>xip_qspi.v（頂層）、xip_qspi_ctrl.v（序列器）、xip_qspi_axi.v（AXI 讀埠）、xip_qspi_regs.v（產生）、xip_qspi.f</td></tr>
+<tr><td><code>ip/periph/xip_qspi/regs/xip_qspi.json</code></td><td>暫存器描述（regtool 輸入）</td></tr>
+<tr><td><code>ip/periph/xip_qspi/dv/</code></td><td>tb_xip_qspi.sv、run_unit.sh、xip_qspi_regs_tb.svh（產生）</td></tr>
+<tr><td><code>ip/periph/xip_qspi/{syn,lint,sw,docs}/</code></td><td>DC 腳本、lint waiver、C header、本手冊與暫存器表</td></tr>
+<tr><td><code>soc/rtl/magpie_soc_top.v</code>、<code>magpie_soc.f</code></td><td>FLASH_XIP 參數與接線</td></tr>
+<tr><td><code>soc/dv/xip/</code></td><td>SoC XIP 測試：tb_soc_xip.sv、crt0_xip.S、link_xip.lds、xip_selftest.c、run.sh</td></tr></table>
+<p class="meta">RTL 為自行撰寫。AX45MPV 與一個第三方參考 SoC 只當設計參考，沒有複製任何程式碼。</p>
+</main></body></html>

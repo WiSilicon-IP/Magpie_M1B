@@ -1,0 +1,32 @@
+{
+  "id": "periph.apb_spi",
+  "name": "apb_spi",
+  "version": "1.0",
+  "kind": "peripheral",
+  "description": "SPI master/slave, CPOL/CPHA, 8/16/32-bit frames, 4 CS, 8-deep TX/RX FIFOs",
+  "license": "Apache-2.0 (clean-room, WiSilicon Magpie)",
+  "bus": { "protocol": "apb4", "role": "subordinate", "addr_bits": 12, "wait_states": 0, "pslverr": "unmapped offsets" },
+  "clock_reset": { "clock": "pclk", "clock_enable": "pclken", "reset": "presetn", "reset_type": "async-active-low" },
+  "interrupts": [ { "name": "irq_o", "type": "level-high", "plic_source": 3 } ],
+  "pins": [
+    { "name": "sck_o", "dir": "out", "width": 1 }, { "name": "sck_oe", "dir": "out", "width": 1 }, { "name": "sck_i", "dir": "in", "width": 1 },
+    { "name": "mosi_o", "dir": "out", "width": 1 }, { "name": "mosi_oe", "dir": "out", "width": 1 }, { "name": "mosi_i", "dir": "in", "width": 1 },
+    { "name": "miso_i", "dir": "in", "width": 1 }, { "name": "miso_o", "dir": "out", "width": 1 }, { "name": "miso_oe", "dir": "out", "width": 1 },
+    { "name": "cs_n_o", "dir": "out", "width": 4 }, { "name": "cs_n_oe", "dir": "out", "width": 1 }, { "name": "cs_n_i", "dir": "in", "width": 1 }
+  ],
+  "soc_base": "0x10002000",
+  "ipid": "0x53500100 @ 0xFFC",
+  "files": {
+    "regs_spec": "regs/apb_spi.json",
+    "filelist": "rtl/apb_spi.f",
+    "top": "rtl/apb_spi.v",
+    "c_header": "sw/apb_spi_regs.h",
+    "manual": "docs/apb_spi.html",
+    "register_table": "docs/apb_spi_regs.html",
+    "testbench": "dv/tb_apb_spi.sv",
+    "unit_run": "dv/run_unit.sh",
+    "lint_waivers": "lint/apb_spi.awl",
+    "syn": "syn/run_dc.sh"
+  },
+  "generator": "ip/common/regs/regtool.py"
+}

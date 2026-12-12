@@ -1,0 +1,55 @@
+CAPI=2:
+# SPDX-License-Identifier: LicenseRef-WiSilicon-Proprietary
+name: "wisilicon:m1b:soc:0.1.0"
+
+filesets:
+  rtl:
+    depend:
+      - "wisilicon:m1b:top:0.1.0"
+      - "wisilicon:m1b:platform:0.1.0"
+    files:
+      - rtl/axil_bridge.v
+      - soc/rtl/clint.v
+      - soc/rtl/dm.v
+      - soc/rtl/dtm.v
+      - soc/rtl/soc_mem.v
+      - soc/rtl/soc_rstgen.v
+      - soc/rtl/axi4_to_reg.v
+      - soc/rtl/soc_mem_fastpath.v
+      - soc/rtl/soc_icache.v
+      - soc/rtl/soc_plic.v
+      - soc/rtl/soc_icg.v
+      - soc/rtl/soc_sysctl.v
+      - soc/rtl/magpie_m1b_soc_top.v
+    file_type: systemVerilogSource
+
+parameters:
+  MEM_READ_LATENCY: {datatype: int, paramtype: vlogparam}
+  MEM_FASTPATH: {datatype: int, paramtype: vlogparam}
+  FASTPATH_FETCH_REG: {datatype: int, paramtype: vlogparam}
+  LOCKSTEP: {datatype: int, paramtype: vlogparam}
+  RV32A: {datatype: int, paramtype: vlogparam}
+  PMP_ENTRIES: {datatype: int, paramtype: vlogparam}
+  BUS_ERR_EN: {datatype: int, paramtype: vlogparam}
+
+targets:
+  default:
+    filesets: [rtl]
+    toplevel: magpie_m1b_soc_top
+    parameters: [MEM_READ_LATENCY, MEM_FASTPATH, FASTPATH_FETCH_REG, LOCKSTEP, RV32A, PMP_ENTRIES, BUS_ERR_EN]
+  lint:
+    filesets: [rtl]
+    toplevel: magpie_m1b_soc_top
+    parameters: [MEM_READ_LATENCY, MEM_FASTPATH, FASTPATH_FETCH_REG, LOCKSTEP, RV32A, PMP_ENTRIES, BUS_ERR_EN]
+    flow: lint
+    flow_options:
+      tool: verilator
+      verilator_options: [-Wno-fatal]
+  lint_fast:
+    filesets: [rtl]
+    toplevel: magpie_m1b_soc_top
+    parameters: [MEM_READ_LATENCY=1, MEM_FASTPATH=1, FASTPATH_FETCH_REG=0, LOCKSTEP=1]
+    flow: lint
+    flow_options:
+      tool: verilator
+      verilator_options: [-Wno-fatal]

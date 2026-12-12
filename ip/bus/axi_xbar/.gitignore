@@ -1,0 +1,9 @@
+work/
+work_reg.txt
+csrc/
+vc_hdrs.h
+ucli.key
+urgReport/
+cm.log
+*.log
+.fsm.sch.verilog.xml

@@ -1,0 +1,26 @@
+{
+  "id": "periph.apb_timer",
+  "name": "apb_timer",
+  "version": "1.0",
+  "kind": "peripheral",
+  "description": "Dual 32-bit down-counter, 8-bit prescaler, periodic/one-shot/free-run",
+  "license": "LicenseRef-WiSilicon-Proprietary (clean-room design, see LICENSE)",
+  "bus": { "protocol": "apb4", "role": "subordinate", "addr_bits": 12, "wait_states": 0, "pslverr": "unmapped offsets" },
+  "clock_reset": { "clock": "pclk", "clock_enable": "pclken", "reset": "presetn", "reset_type": "async-active-low" },
+  "interrupts": [ { "name": "irq_o", "type": "level-high", "plic_source": 5 } ],
+  "pins": [
+    { "name": "dbg_halt_i", "dir": "in", "width": 1 }
+  ],
+  "soc_base": "0x10004000",
+  "ipid": "0x544D0100 @ 0xFFC",
+  "files": {
+    "regs_spec": "regs/apb_timer.yaml",
+    "filelist": "rtl/apb_timer.f",
+    "top": "rtl/apb_timer.v",
+    "c_header": "sw/apb_timer_regs.h",
+    "manual": "docs/apb_timer.html",
+    "register_table": "docs/apb_timer_regs.html",
+    "testbench": "dv/tb_apb_timer.sv"
+  },
+  "generator": "ip/common/regs/regtool.py"
+}

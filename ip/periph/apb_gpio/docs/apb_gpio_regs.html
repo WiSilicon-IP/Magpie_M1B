@@ -1,0 +1,875 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>apb_gpio 暫存器表</title><style>
+:root{--bg:#f7f8f9;--fg:#1c2127;--muted:#5d6874;--line:#d8dde2;--panel:#fff;--acc:#0f6e6a;--accs:#e3f1ef;
+--rw:#e3f1ef;--ro:#eceff3;--w1:#fbefdc;--rsv:repeating-linear-gradient(45deg,#f1f2f4 0 4px,#e6e8eb 4px 8px)}
+@media (prefers-color-scheme:dark){:root{--bg:#13171b;--fg:#e3e7eb;--muted:#9aa5b0;--line:#2f3841;--panel:#1a2026;
+--acc:#4cc2b9;--accs:#163331;--rw:#163331;--ro:#232a31;--w1:#3a2a12;--rsv:repeating-linear-gradient(45deg,#1d2329 0 4px,#252c33 4px 8px)}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);
+font:15px/1.6 "Noto Sans TC","Segoe UI",system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:40px 0 8px;padding-top:8px;border-top:1px solid var(--line)}
+.meta{color:var(--muted);font-size:13px}code,.mono{font-family:"IBM Plex Mono",Consolas,monospace;font-size:.9em}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--panel);margin:10px 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:6px 10px;border-bottom:1px solid var(--line);
+text-align:left;vertical-align:top}th{background:var(--bg);color:var(--muted);font-size:12px}tr:last-child td{border-bottom:0}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap;font-family:"IBM Plex Mono",Consolas,monospace}
+.bits{display:grid;grid-template-columns:repeat(32,minmax(18px,1fr));min-width:640px;font-size:11px;text-align:center}
+.bits div{border:1px solid var(--line);margin:-1px 0 0 -1px;padding:3px 1px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bits .h{color:var(--muted);border:0}.bits .rsv{background:var(--rsv)}.bits .RW,.bits .WO{background:var(--rw)}
+.bits .RO{background:var(--ro)}.bits .W1C,.bits .W1S,.bits .RC,.bits .W1P{background:var(--w1)}
+.tag{font-size:11px;font-weight:700;padding:0 6px;border-radius:9px;background:var(--accs);color:var(--acc)}
+a{color:var(--acc)}p{max-width:80ch}.desc{white-space:pre-line}
+</style></head><body><main>
+<h1><code>apb_gpio</code> 暫存器表</h1>
+<div class="meta">版本 1.1 · 位址視窗 4096 bytes · 由 <code>regtool.py</code> v1.0 從 <code>regs/apb_gpio.yaml</code> 自動產生，請勿手改</div>
+<p class="desc">32 支雙向 GPIO。每支腳可個別設定方向、輸出值，輸入經兩級同步。
+輸出支援原子化的設定 / 清除 / 反轉暫存器。每支腳可設準位或邊緣中斷（上升、下降或雙邊緣）。</p>
+<h2>存取屬性</h2><div class="tw"><table><tr><th>屬性</th><th>軟體讀</th><th>軟體寫</th></tr>
+<tr><td><span class="tag">RW</span></td><td>讀回寫入值</td><td>寫入</td></tr>
+<tr><td><span class="tag">RO</span></td><td>讀硬體狀態</td><td>忽略</td></tr>
+<tr><td><span class="tag">W1C</span></td><td>讀回旗標</td><td>寫 1 清除；硬體可設定</td></tr>
+<tr><td><span class="tag">W1S</span></td><td>讀回旗標</td><td>寫 1 設定；硬體可清除</td></tr>
+<tr><td><span class="tag">W1P</span></td><td>讀回 0</td><td>寫入值只在寫入當拍送給硬體（不保存）；單一位元欄位即寫 1 產生脈衝</td></tr>
+</table></div>
+<p>未對應的位址：讀回 0，回應 PSLVERR。所有暫存器為 32 位元，需以字組對齊存取；寫入依 <code>PSTRB</code> 逐位元組生效。</p>
+<h2>暫存器總覽</h2><div class="tw"><table><tr><th>位移</th><th>名稱</th><th>重置值</th><th>說明</th></tr>
+<tr><td class="n">0x000</td><td><a href="#DIN"><code>DIN</code></a></td><td class="n">0x00000000</td><td>輸入值（經兩級同步，比腳位晚 2 個 PCLK）。</td></tr>
+<tr><td class="n">0x004</td><td><a href="#DOUT"><code>DOUT</code></a></td><td class="n">0x00000000</td><td>輸出值。也會被 DOUT_SET / DOUT_CLR / DOUT_TGL 更新。</td></tr>
+<tr><td class="n">0x008</td><td><a href="#DOUT_SET"><code>DOUT_SET</code></a></td><td class="n">0x00000000</td><td>寫 1 的位元把 DOUT 對應位元設為 1，其他位元不變。</td></tr>
+<tr><td class="n">0x00C</td><td><a href="#DOUT_CLR"><code>DOUT_CLR</code></a></td><td class="n">0x00000000</td><td>寫 1 的位元把 DOUT 對應位元清為 0。</td></tr>
+<tr><td class="n">0x010</td><td><a href="#DOUT_TGL"><code>DOUT_TGL</code></a></td><td class="n">0x00000000</td><td>寫 1 的位元把 DOUT 對應位元反轉。</td></tr>
+<tr><td class="n">0x014</td><td><a href="#OE"><code>OE</code></a></td><td class="n">0x00000000</td><td>輸出致能。1 = 該腳為輸出（gpio_oe[n]=1）。</td></tr>
+<tr><td class="n">0x018</td><td><a href="#IE"><code>IE</code></a></td><td class="n">0x00000000</td><td>中斷致能。irq_o = |(IS &amp; IE)。</td></tr>
+<tr><td class="n">0x01C</td><td><a href="#ITYPE"><code>ITYPE</code></a></td><td class="n">0x00000000</td><td>中斷型態。0 = 準位，1 = 邊緣。</td></tr>
+<tr><td class="n">0x020</td><td><a href="#IPOL"><code>IPOL</code></a></td><td class="n">0xFFFFFFFF</td><td>中斷極性。準位：1 = 高準位、0 = 低準位；邊緣：1 = 上升、0 = 下降。</td></tr>
+<tr><td class="n">0x024</td><td><a href="#IBOTH"><code>IBOTH</code></a></td><td class="n">0x00000000</td><td>雙邊緣。1 = 上升與下降都觸發（只在 ITYPE=1 時有效，忽略 IPOL）。</td></tr>
+<tr><td class="n">0x028</td><td><a href="#IS"><code>IS</code></a></td><td class="n">0x00000000</td><td>中斷狀態，寫 1 清除。不論 IE 為何都會記錄事件。</td></tr>
+<tr><td class="n">0x040</td><td><a href="#SAFE_VAL"><code>SAFE_VAL</code></a></td><td class="n">0x00000000</td><td>安全狀態輸出值（HSR-GPIO-01）。safety_err_i=1 時 gpio_o 改為此值。上鎖後不可寫。</td></tr>
+<tr><td class="n">0x044</td><td><a href="#SAFE_OE"><code>SAFE_OE</code></a></td><td class="n">0x00000000</td><td>安全狀態輸出致能（HSR-GPIO-01）。safety_err_i=1 時 gpio_oe 改為此值。上鎖後不可寫。</td></tr>
+<tr><td class="n">0x048</td><td><a href="#RB_EN"><code>RB_EN</code></a></td><td class="n">0x00000000</td><td>輸出回讀比對致能（HSR-GPIO-02）。只比對實際為輸出（gpio_oe=1）的腳。</td></tr>
+<tr><td class="n">0x04C</td><td><a href="#RB_FILT"><code>RB_FILT</code></a></td><td class="n">0x00000010</td><td>回讀濾波。驅動值與同步後的輸入不一致必須連續超過 CYC 個 PCLK 才記為錯誤（涵蓋 pad 延遲與負載）。</td></tr>
+<tr><td class="n">0x050</td><td><a href="#RB_ERR"><code>RB_ERR</code></a></td><td class="n">0x00000000</td><td>回讀錯誤，寫 1 清除（HSR-GPIO-02）。</td></tr>
+<tr><td class="n">0x054</td><td><a href="#SFT_CTRL"><code>SFT_CTRL</code></a></td><td class="n">0x00000000</td><td>安全控制。上鎖後不可寫。</td></tr>
+<tr><td class="n">0x058</td><td><a href="#SFT_LOCK"><code>SFT_LOCK</code></a></td><td class="n">0x00000000</td><td>一次性鎖定（HSR-GPIO-03）。LOCK 寫 1 後，OE、IE、ITYPE、IPOL、IBOTH、SAFE_VAL、SAFE_OE、RB_EN、RB_FILT、SFT_CTRL 的寫入被忽略，直到重置。</td></tr>
+<tr><td class="n">0x05C</td><td><a href="#SFT_STAT"><code>SFT_STAT</code></a></td><td class="n">0x00000000</td><td>安全狀態（唯讀）。</td></tr>
+<tr><td class="n">0xFFC</td><td><a href="#IPID"><code>IPID</code></a></td><td class="n">0x47500101</td><td>IP 識別碼。</td></tr>
+</table></div>
+<h2 id="DIN"><code>DIN</code> <span class="meta">位移 0x000 · 重置 0x00000000</span></h2>
+<p class="desc">輸入值（經兩級同步，比腳位晚 2 個 PCLK）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">第 n 位元 = gpio_i[n]</td></tr>
+</table></div>
+<h2 id="DOUT"><code>DOUT</code> <span class="meta">位移 0x004 · 重置 0x00000000</span></h2>
+<p class="desc">輸出值。也會被 DOUT_SET / DOUT_CLR / DOUT_TGL 更新。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">第 n 位元驅動 gpio_o[n]<br><span class="meta">硬體也會更新此欄位</span></td></tr>
+</table></div>
+<h2 id="DOUT_SET"><code>DOUT_SET</code> <span class="meta">位移 0x008 · 重置 0x00000000</span></h2>
+<p class="desc">寫 1 的位元把 DOUT 對應位元設為 1，其他位元不變。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="W1P" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">W1P</span></td><td class="n">—</td><td class="desc">設定遮罩</td></tr>
+</table></div>
+<h2 id="DOUT_CLR"><code>DOUT_CLR</code> <span class="meta">位移 0x00C · 重置 0x00000000</span></h2>
+<p class="desc">寫 1 的位元把 DOUT 對應位元清為 0。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="W1P" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">W1P</span></td><td class="n">—</td><td class="desc">清除遮罩</td></tr>
+</table></div>
+<h2 id="DOUT_TGL"><code>DOUT_TGL</code> <span class="meta">位移 0x010 · 重置 0x00000000</span></h2>
+<p class="desc">寫 1 的位元把 DOUT 對應位元反轉。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="W1P" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">W1P</span></td><td class="n">—</td><td class="desc">反轉遮罩</td></tr>
+</table></div>
+<h2 id="OE"><code>OE</code> <span class="meta">位移 0x014 · 重置 0x00000000 · 鎖定保護</span></h2>
+<p class="desc">輸出致能。1 = 該腳為輸出（gpio_oe[n]=1）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">方向</td></tr>
+</table></div>
+<h2 id="IE"><code>IE</code> <span class="meta">位移 0x018 · 重置 0x00000000 · 鎖定保護</span></h2>
+<p class="desc">中斷致能。irq_o = |(IS &amp; IE)。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">每支腳的中斷致能</td></tr>
+</table></div>
+<h2 id="ITYPE"><code>ITYPE</code> <span class="meta">位移 0x01C · 重置 0x00000000 · 鎖定保護</span></h2>
+<p class="desc">中斷型態。0 = 準位，1 = 邊緣。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">型態</td></tr>
+</table></div>
+<h2 id="IPOL"><code>IPOL</code> <span class="meta">位移 0x020 · 重置 0xFFFFFFFF · 鎖定保護</span></h2>
+<p class="desc">中斷極性。準位：1 = 高準位、0 = 低準位；邊緣：1 = 上升、0 = 下降。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0xFFFFFFFF</td><td class="desc">極性</td></tr>
+</table></div>
+<h2 id="IBOTH"><code>IBOTH</code> <span class="meta">位移 0x024 · 重置 0x00000000 · 鎖定保護</span></h2>
+<p class="desc">雙邊緣。1 = 上升與下降都觸發（只在 ITYPE=1 時有效，忽略 IPOL）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">雙邊緣致能</td></tr>
+</table></div>
+<h2 id="IS"><code>IS</code> <span class="meta">位移 0x028 · 重置 0x00000000</span></h2>
+<p class="desc">中斷狀態，寫 1 清除。不論 IE 為何都會記錄事件。
+準位型的腳在準位持續時會一直被重新設定，需先移除中斷來源再清除。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="W1C" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">W1C</span></td><td class="n">0x0</td><td class="desc">每支腳的中斷旗標</td></tr>
+</table></div>
+<h2 id="SAFE_VAL"><code>SAFE_VAL</code> <span class="meta">位移 0x040 · 重置 0x00000000 · 鎖定保護</span></h2>
+<p class="desc">安全狀態輸出值（HSR-GPIO-01）。safety_err_i=1 時 gpio_o 改為此值。上鎖後不可寫。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">第 n 位元 = 安全狀態下 gpio_o[n]</td></tr>
+</table></div>
+<h2 id="SAFE_OE"><code>SAFE_OE</code> <span class="meta">位移 0x044 · 重置 0x00000000 · 鎖定保護</span></h2>
+<p class="desc">安全狀態輸出致能（HSR-GPIO-01）。safety_err_i=1 時 gpio_oe 改為此值。上鎖後不可寫。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">第 n 位元 = 安全狀態下 gpio_oe[n]</td></tr>
+</table></div>
+<h2 id="RB_EN"><code>RB_EN</code> <span class="meta">位移 0x048 · 重置 0x00000000 · 鎖定保護</span></h2>
+<p class="desc">輸出回讀比對致能（HSR-GPIO-02）。只比對實際為輸出（gpio_oe=1）的腳。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">每支腳的回讀比對致能</td></tr>
+</table></div>
+<h2 id="RB_FILT"><code>RB_FILT</code> <span class="meta">位移 0x04C · 重置 0x00000010 · 鎖定保護</span></h2>
+<p class="desc">回讀濾波。驅動值與同步後的輸入不一致必須連續超過 CYC 個 PCLK 才記為錯誤（涵蓋 pad 延遲與負載）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 16" title=""></div>
+<div class="RW" style="grid-column:span 16" title="CYC">CYC</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">15:0</td><td><code>CYC</code></td><td><span class="tag">RW</span></td><td class="n">0x10</td><td class="desc">濾波長度（PCLK）</td></tr>
+</table></div>
+<h2 id="RB_ERR"><code>RB_ERR</code> <span class="meta">位移 0x050 · 重置 0x00000000</span></h2>
+<p class="desc">回讀錯誤，寫 1 清除（HSR-GPIO-02）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="W1C" style="grid-column:span 32" title="VAL">VAL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>VAL</code></td><td><span class="tag">W1C</span></td><td class="n">0x0</td><td class="desc">第 n 支腳驅動值與腳位實際值不一致</td></tr>
+</table></div>
+<h2 id="SFT_CTRL"><code>SFT_CTRL</code> <span class="meta">位移 0x054 · 重置 0x00000000 · 鎖定保護</span></h2>
+<p class="desc">安全控制。上鎖後不可寫。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 30" title=""></div>
+<div class="RW" style="grid-column:span 1" title="RBREQ">RBREQ</div>
+<div class="RW" style="grid-column:span 1" title="RBIE">RBIE</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">1</td><td><code>RBREQ</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">回讀錯誤也送出 safety_req_o</td></tr>
+<tr><td class="n">0</td><td><code>RBIE</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">回讀錯誤中斷致能（併入 irq_o）</td></tr>
+</table></div>
+<h2 id="SFT_LOCK"><code>SFT_LOCK</code> <span class="meta">位移 0x058 · 重置 0x00000000</span></h2>
+<p class="desc">一次性鎖定（HSR-GPIO-03）。LOCK 寫 1 後，OE、IE、ITYPE、IPOL、IBOTH、SAFE_VAL、SAFE_OE、RB_EN、RB_FILT、SFT_CTRL 的寫入被忽略，直到重置。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 31" title=""></div>
+<div class="W1S" style="grid-column:span 1" title="LOCK">LOCK</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">0</td><td><code>LOCK</code></td><td><span class="tag">W1S</span></td><td class="n">0x0</td><td class="desc">寫 1 上鎖；只有重置能解除</td></tr>
+</table></div>
+<h2 id="SFT_STAT"><code>SFT_STAT</code> <span class="meta">位移 0x05C · 重置 0x00000000</span></h2>
+<p class="desc">安全狀態（唯讀）。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 28" title=""></div>
+<div class="RO" style="grid-column:span 1" title="PERR">PERR</div>
+<div class="RO" style="grid-column:span 1" title="LOCKED">LOCKED</div>
+<div class="RO" style="grid-column:span 1" title="SAFE_ACT">SAFE_ACT</div>
+<div class="RO" style="grid-column:span 1" title="SAFETY">SAFETY</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">3</td><td><code>PERR</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">受保護暫存器 parity 錯誤（保持到重置，並送出 safety_req_o）</td></tr>
+<tr><td class="n">2</td><td><code>LOCKED</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">已上鎖且鎖定生效</td></tr>
+<tr><td class="n">1</td><td><code>SAFE_ACT</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">safety_err_i=1，輸出處於安全狀態</td></tr>
+<tr><td class="n">0</td><td><code>SAFETY</code></td><td><span class="tag">RO</span></td><td class="n">硬體</td><td class="desc">參數 SAFETY（1 = 安全擴充有效）</td></tr>
+</table></div>
+<h2 id="IPID"><code>IPID</code> <span class="meta">位移 0xFFC · 重置 0x47500101</span></h2>
+<p class="desc">IP 識別碼。</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 16" title="CODE">CODE</div>
+<div class="RO" style="grid-column:span 8" title="MAJOR">MAJOR</div>
+<div class="RO" style="grid-column:span 8" title="MINOR">MINOR</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:16</td><td><code>CODE</code></td><td><span class="tag">RO</span></td><td class="n">0x4750</td><td class="desc">&#x27;GP&#x27;</td></tr>
+<tr><td class="n">15:8</td><td><code>MAJOR</code></td><td><span class="tag">RO</span></td><td class="n">0x1</td><td class="desc">主版本</td></tr>
+<tr><td class="n">7:0</td><td><code>MINOR</code></td><td><span class="tag">RO</span></td><td class="n">0x1</td><td class="desc">次版本</td></tr>
+</table></div>
+</main></body></html>

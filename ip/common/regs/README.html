@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>regtool — 暫存器產生器使用說明</title>
+<style>
+:root{--bg:#f7f8f9;--fg:#1c2127;--muted:#5d6874;--line:#d8dde2;--panel:#fff;--acc:#0f6e6a;--accs:#e3f1ef}
+@media (prefers-color-scheme:dark){:root{--bg:#13171b;--fg:#e3e7eb;--muted:#9aa5b0;--line:#2f3841;--panel:#1a2026;--acc:#4cc2b9;--accs:#163331}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 "Noto Sans TC","Segoe UI",system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:32px 20px 64px}h1{font-size:26px;margin:0 0 4px}
+h2{font-size:19px;margin:36px 0 8px;padding-top:8px;border-top:1px solid var(--line)}h3{font-size:16px;margin:22px 0 6px}
+p,li{max-width:78ch}.meta{color:var(--muted);font-size:13px}
+code,pre{font-family:"IBM Plex Mono",Consolas,monospace;font-size:.88em}code{background:var(--accs);padding:1px 5px;border-radius:3px}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px;overflow-x:auto;line-height:1.5}
+pre code{background:none;padding:0}.tw{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--panel);margin:10px 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--bg);color:var(--muted);font-size:12px}tr:last-child td{border-bottom:0}a{color:var(--acc)}
+</style></head><body><main>
+<h1>regtool — 暫存器產生器</h1>
+<div class="meta">ip/common/regs/regtool.py v1.0 · Magpie_M1A 周邊共用 · 2026-11-26</div>
+
+<p>一份暫存器描述檔（YAML 或 JSON）產生四份輸出，讓 RTL、軟體、文件與驗證永遠一致。改暫存器只改描述檔，然後重新產生；產生的檔案不要手改。</p>
+
+<div class="tw"><table>
+<tr><th>輸出</th><th>位置（相對 IP 目錄）</th><th>內容</th></tr>
+<tr><td>RTL</td><td><code>rtl/&lt;ip&gt;_regs.v</code></td><td>APB4 從端暫存器區塊（Verilog-2001）。零等待、PREADY=1；寫入依 PSTRB 逐位元組生效；讀取為組合邏輯；未對應位址回 PSLVERR 並讀回 0</td></tr>
+<tr><td>C header</td><td><code>sw/&lt;ip&gt;_regs.h</code></td><td>每個暫存器的 OFFSET / RESET、每個欄位的 SHIFT / MASK、列舉值、<code>&lt;ip&gt;_regs_t</code> 結構與 FIELD_GET / FIELD_SET 巨集</td></tr>
+<tr><td>HTML</td><td><code>docs/&lt;ip&gt;_regs.html</code></td><td>暫存器總覽、位元圖、欄位表（自帶樣式，支援深色模式）</td></tr>
+<tr><td>TB include</td><td><code>dv/&lt;ip&gt;_regs_tb.svh</code></td><td>自動暫存器測試：<code>&lt;ip&gt;_regs_check_all(base)</code> = 重置值 + 位址解碼（PSLVERR）+ RW 圖樣 + PSTRB</td></tr>
+</table></div>
+
+<h2>執行</h2>
+<pre><code>python3 ip/common/regs/regtool.py ip/periph/apb_uart/regs/apb_uart.yaml        # 產生全部
+python3 ip/common/regs/regtool.py ip/periph/apb_spi/regs/apb_spi.json --check   # 只檢查
+python3 ip/common/regs/regtool.py spec.yaml -o some/ip/dir                      # 指定輸出 IP 目錄</code></pre>
+<p>需要 Python 3.8 以上。有 PyYAML 就用 PyYAML；沒有時用內建的精簡 YAML 解析器（支援本專案用到的子集：區塊 map/list、flow <code>{}</code>/<code>[]</code>、純量、<code>#</code> 註解、<code>|</code>/<code>&gt;</code> 多行文字）。兩者對現有四個 IP 的輸出已比對一致。flow map 內含 <code>[</code>、<code>:</code> 的說明文字請加引號。</p>
+<p>單元模擬與 lint 也用同一套目錄慣例：</p>
+<pre><code>bash ip/common/regs/sim/run_vcs.sh apb_uart [--cov]   # 重新產生暫存器 → VCS 編譯執行 → TB_RESULT
+bash ip/common/regs/lint/run_sg.sh apb_uart           # SpyGlass lint/lint_rtl（rtl_handoff）
+bash ip/common/regs/syn/run_dc.sh  apb_uart 2.5       # DC 試合成（SVT SS 0.81V 125C）</code></pre>
+<p>這些腳本需要 <code>ip/periph/&lt;ip&gt;/rtl/&lt;ip&gt;.f</code>（相對 repo 根目錄的檔案清單）與 <code>dv/tb_&lt;ip&gt;.sv</code>（頂層 <code>tb_&lt;ip&gt;</code>）。APB BFM 用 <code>testbench/common/apb_if.sv</code>，尚未合併時自動從 <code>lane/tbref</code> 取。輸出在 <code>build/</code>（不進 git）。</p>
+
+<h2>描述檔格式</h2>
+<h3>頂層</h3>
+<div class="tw"><table>
+<tr><th>鍵</th><th>必填</th><th>說明</th></tr>
+<tr><td><code>name</code></td><td>是</td><td>IP 名稱，也是產生的模組名前綴（<code>&lt;name&gt;_regs</code>）</td></tr>
+<tr><td><code>title</code> / <code>desc</code> / <code>version</code></td><td></td><td>文件用</td></tr>
+<tr><td><code>addr_bits</code></td><td></td><td>位址視窗寬度，預設 12（4 KB，paddr[11:0]）</td></tr>
+<tr><td><code>pslverr_unmapped</code></td><td></td><td>未對應位址是否回 PSLVERR，預設 true</td></tr>
+<tr><td><code>registers</code></td><td>是</td><td>暫存器清單</td></tr>
+</table></div>
+<h3>暫存器</h3>
+<div class="tw"><table>
+<tr><th>鍵</th><th>說明</th></tr>
+<tr><td><code>name</code>, <code>offset</code></td><td>名稱與位元組位移（字組對齊）</td></tr>
+<tr><td><code>desc</code></td><td>說明；搭配 <code>count</code> 時 <code>{n}</code> 會換成序號</td></tr>
+<tr><td><code>fields</code></td><td>欄位清單（不可重疊）</td></tr>
+<tr><td><code>access</code>, <code>reset</code></td><td>欄位沒寫時的預設存取屬性與整個暫存器的重置值（JSON 寫法常用）</td></tr>
+<tr><td><code>swmod</code></td><td>產生 <code>&lt;reg&gt;_wr</code>：此暫存器被寫入的那一拍為 1（例如 FIFO push、計數器重載）</td></tr>
+<tr><td><code>swacc</code></td><td>產生 <code>&lt;reg&gt;_rd</code>：此暫存器被讀取的那一拍為 1（例如 FIFO pop）</td></tr>
+<tr><td><code>wprot</code></td><td>模組多一個輸入 <code>wprot_i</code>，為 1 時擋掉軟體對此暫存器的寫入（例如看門狗鎖定）</td></tr>
+<tr><td><code>count</code>, <code>stride</code></td><td>重複 N 份，名稱加序號（<code>CH_LOAD0</code>、<code>CH_LOAD1</code>），位移每份加 stride</td></tr>
+<tr><td><code>rwtest</code></td><td>false 時自動 RW 測試略過此暫存器（寫入有副作用時用）</td></tr>
+</table></div>
+<h3>欄位</h3>
+<div class="tw"><table>
+<tr><th>鍵</th><th>說明</th></tr>
+<tr><td><code>name</code></td><td>欄位名</td></tr>
+<tr><td><code>bits</code> 或 <code>lsb</code>+<code>width</code></td><td><code>bits: "7:0"</code>、<code>bits: 5</code>，或 JSON 常用的 <code>"lsb": 0, "width": 8</code></td></tr>
+<tr><td><code>access</code></td><td>見下表，預設 RW</td></tr>
+<tr><td><code>reset</code></td><td>重置值。有儲存的欄位必填（預設 0）；RO 欄位可選填，用來記錄硬體在重置後送出的值（進 C header、HTML 與自動重置測試）</td></tr>
+<tr><td><code>value</code></td><td>RO 常數（例如 IPID），不產生輸入埠</td></tr>
+<tr><td><code>hwwe</code></td><td>RW/WO 欄位允許硬體寫入：輸入 <code>_hwe</code>、<code>_hwd</code>；同一拍軟體寫入優先</td></tr>
+<tr><td><code>enum</code></td><td><code>[{name, value, desc}]</code>，進 C header 與 HTML</td></tr>
+<tr><td><code>desc</code></td><td>說明</td></tr>
+</table></div>
+<p>所有數值都可以寫整數或字串：<code>0x1F</code>、<code>"0x1000_0000"</code>、<code>"0b101"</code>、<code>12</code>。</p>
+
+<h3>存取屬性與產生的埠</h3>
+<div class="tw"><table>
+<tr><th>屬性</th><th>軟體讀</th><th>軟體寫</th><th>產生的埠（p = &lt;reg&gt;_&lt;field&gt;，小寫）</th></tr>
+<tr><td>RW</td><td>寫入值</td><td>寫入</td><td><code>p_q</code> 輸出（加 hwwe 時另有 <code>p_hwe</code>/<code>p_hwd</code> 輸入）</td></tr>
+<tr><td>RO</td><td>硬體值</td><td>忽略</td><td><code>p_i</code> 輸入（有 <code>value</code> 時無埠）</td></tr>
+<tr><td>WO</td><td>0</td><td>寫入（保存）</td><td><code>p_q</code> 輸出</td></tr>
+<tr><td>W1C</td><td>旗標</td><td>寫 1 清除</td><td><code>p_q</code> 輸出、<code>p_set</code> 輸入（同拍硬體設定優先於清除）</td></tr>
+<tr><td>W1S</td><td>旗標</td><td>寫 1 設定</td><td><code>p_q</code> 輸出、<code>p_clr</code> 輸入</td></tr>
+<tr><td>RC</td><td>旗標，讀後清除</td><td>忽略</td><td><code>p_q</code> 輸出、<code>p_set</code> 輸入</td></tr>
+<tr><td>W1P</td><td>0</td><td>不保存，寫入值只在寫入當拍送出</td><td><code>p_pulse</code> 輸出（= pwdata &amp; 位元組遮罩，寫入那一拍）</td></tr>
+</table></div>
+<p>暫存器模組的 APB 埠：<code>pclk, presetn, pclken, psel, penable, pwrite, paddr[addr_bits-1:0], pwdata, pstrb, prdata, pready, pslverr</code>。<code>pclken</code> 是 APB 時脈致能（PCLKEN 慣例），所有讀寫副作用都以 <code>pclken &amp; psel &amp; penable</code> 限定；與匯流排同頻時接 1。<code>pprot</code> 不進暫存器模組，由周邊頂層保留。重置為非同步低態有效。</p>
+
+<h2>範例</h2>
+<pre><code>name: apb_demo
+addr_bits: 12
+registers:
+  - name: CTRL
+    offset: 0x00
+    fields:
+      - {name: EN,   bits: 0,     access: RW, reset: 0, desc: 致能}
+      - {name: MODE, bits: "2:1", access: RW, reset: 0,
+         enum: [{name: A, value: 0}, {name: B, value: 1}]}
+  - name: DATA
+    offset: 0x04
+    swmod: true                     # demo_data_wr 寫入脈衝
+    fields:
+      - {name: VAL, bits: "7:0", access: W1P}
+  - name: IS
+    offset: 0x08
+    fields:
+      - {name: DONE, bits: 0, access: W1C, desc: 完成，寫 1 清除}</code></pre>
+<p>同一份的 JSON 寫法（周邊 B 線使用）：</p>
+<pre><code>{"name": "apb_demo", "registers": [
+  {"name": "CTRL", "offset": "0x00", "reset": "0x0",
+   "fields": [{"name": "EN", "lsb": 0, "width": 1, "access": "RW"},
+              {"name": "MODE", "lsb": 1, "width": 2, "access": "RW"}]}]}</code></pre>
+
+<h2>在 testbench 使用自動測試</h2>
+<pre><code>apb_if #(.AW(12)) bus (.pclk(clk), .presetn(rst_n));   // 名稱必須是 bus
+...
+`include "apb_demo_regs_tb.svh"
+initial begin
+  bus.init(); ...
+  apb_demo_regs_check_all(32'h0);   // 錯誤累計在 bus.err_cnt
+  bus.report("apb_demo");           // TB_RESULT: PASS/FAIL
+end</code></pre>
+<p>RW 測試會寫入 0xFFFFFFFF、0xA5A5A5A5、0x5A5A5A5A、0 與單一位元組 PSTRB，最後寫回重置值。寫入會啟動硬體動作的暫存器請設 <code>rwtest: false</code>。讀取有副作用的暫存器（swacc、RC）不做解碼讀取測試。</p>
+
+<h2>共用 RTL</h2>
+<div class="tw"><table>
+<tr><th>檔案</th><th>說明</th></tr>
+<tr><td><code>rtl/magpie_sync2.v</code></td><td>兩級同步器，參數 W（寬度）、RESET（重置值），每位元獨立同步</td></tr>
+<tr><td><code>rtl/magpie_fifo.v</code></td><td>同步 FWFT FIFO（flop 實作），DEPTH 為 2 的冪次（2–256），帶 flush 與 level</td></tr>
+</table></div>
+</main></body></html>

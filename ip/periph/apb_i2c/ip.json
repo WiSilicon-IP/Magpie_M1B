@@ -1,0 +1,31 @@
+{
+  "copyright": "Copyright (c) 2026 WiSilicon. All rights reserved. LicenseRef-WiSilicon-Proprietary; see LICENSE.",
+  "id": "periph.apb_i2c",
+  "name": "apb_i2c",
+  "version": "1.1",
+  "kind": "peripheral",
+  "description": "I2C master (8-entry command queue, stretching, arbitration) + 7-bit slave",
+  "license": "Apache-2.0 (clean-room, WiSilicon Magpie)",
+  "bus": { "protocol": "apb4", "role": "subordinate", "addr_bits": 12, "wait_states": 0, "pslverr": "unmapped offsets" },
+  "clock_reset": { "clock": "pclk", "clock_enable": "pclken", "reset": "presetn", "reset_type": "async-active-low" },
+  "interrupts": [ { "name": "irq_o", "type": "level-high", "plic_source": 2 } ],
+  "pins": [
+    { "name": "scl_o", "dir": "out", "width": 1, "note": "tied 0, open drain" }, { "name": "scl_oe", "dir": "out", "width": 1 }, { "name": "scl_i", "dir": "in", "width": 1 },
+    { "name": "sda_o", "dir": "out", "width": 1, "note": "tied 0, open drain" }, { "name": "sda_oe", "dir": "out", "width": 1 }, { "name": "sda_i", "dir": "in", "width": 1 }
+  ],
+  "soc_base": "0x10001000",
+  "ipid": "0x49320100 @ 0xFFC",
+  "files": {
+    "regs_spec": "regs/apb_i2c.json",
+    "filelist": "rtl/apb_i2c.f",
+    "top": "rtl/apb_i2c.v",
+    "c_header": "sw/apb_i2c_regs.h",
+    "manual": "docs/apb_i2c.html",
+    "register_table": "docs/apb_i2c_regs.html",
+    "testbench": "dv/tb_apb_i2c.sv",
+    "unit_run": "dv/run_unit.sh",
+    "lint_waivers": "lint/apb_i2c.awl",
+    "syn": "syn/run_dc.sh"
+  },
+  "generator": "ip/common/regs/regtool.py"
+}

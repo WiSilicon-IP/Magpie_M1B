@@ -1,0 +1,9 @@
+####################################################################################################
+# soc_sec SpyGlass lint waivers (reviewed 2026-11-28, secure lane)
+# dm.v / dtm.v findings in the dtm_auth run (sberror_r logical NOT, FSM in one always block,
+# reset-value NBA style) are pre-existing v1.3b code outside the AUTH change and are covered by
+# the SoC waiver file soc/lint/magpie_soc_top.awl.
+####################################################################################################
+waive -rules {STARC05-2.2.3.3} -regexp -msg {Flipflop '(sw_inflight|h_sw|sw_pend|auth_req|tok|wcnt|fails|unlocked|lockout|auth_wait|dly|ev_fail|ev_ok|ev_lockout|sec_viol_o|lc_bad_seen)' is assigned over the same signal in an always construct.*} -comment {soc_sec.v: default-then-override style (event pulses cleared first, later arms in priority order; last non-blocking assignment wins). Reviewed against the unit tests T1-T9.}
+waive -rules {W415a} -regexp -msg {Signal (sw_inflight|h_sw|sw_pend|auth_req|tok|wcnt|fails|unlocked|lockout|auth_wait|dly|ev_fail|ev_ok|ev_lockout|sec_viol_o|lc_bad_seen) is being assigned multiple times.*} -comment {Same default-then-override style as the STARC05-2.2.3.3 waiver above.}
+waive -rules {SYNTH_5143} -regexp -msg {Initial block is ignored for synthesis} -comment {Elaboration-time parameter check inside translate_off (AUTH_MAX_FAILS range).}

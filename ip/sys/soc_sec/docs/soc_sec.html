@@ -1,0 +1,160 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: LicenseRef-WiSilicon-Proprietary
+     Copyright (c) 2026 WiSilicon. All rights reserved. Magpie_M1A — see LICENSE for terms. -->
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>soc_sec 安全控制器與 Secure Boot — IP 手冊與 Security Manual</title>
+<style>
+:root{--bg:#fff;--fg:#1b2026;--muted:#5b6672;--line:#d6dbe0;--panel:#f5f7f8;--warn:#9a5b00}
+@media (prefers-color-scheme:dark){:root{--bg:#14181c;--fg:#e4e8ec;--muted:#9aa5b0;--line:#2e3740;--panel:#1b2127;--warn:#e0a040}}
+body{margin:0;background:var(--bg);color:var(--fg);font:14.5px/1.7 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
+main{max-width:960px;margin:0 auto;padding:28px 16px 64px}h1{font-size:23px}
+h2{font-size:17px;margin-top:28px;border-top:1px solid var(--line);padding-top:8px}h3{font-size:15px;margin-top:18px}
+code{font-family:Consolas,monospace;font-size:.9em}table{border-collapse:collapse;width:100%;font-size:13.5px;margin:6px 0}
+th,td{border-bottom:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}th{background:var(--panel)}
+.meta{color:var(--muted);font-size:13px}.note{background:var(--panel);border-left:3px solid var(--line);padding:8px 12px}
+.warn{border-left-color:var(--warn)}pre{background:var(--panel);padding:10px;overflow-x:auto;font-size:12.5px}
+</style></head><body><main>
+<h1>soc_sec 安全控制器與 Secure Boot</h1>
+<p class="meta">IP 手冊與 security manual · v1.0 · 2026-11-28 · lane/secure · ASIL B 規劃 R13、R14、R15 與 boot ROM · HSR v0.2：HSR-DBG-01、HSR-DBG-02、HSR-XIP-05</p>
+<p>全部自行設計（SHA-256 依 FIPS 180-4、ECDSA 依 FIPS 186-5 與 SEC 1 撰寫），未複製任何第三方 RTL 或程式碼。本版只提供安全功能與本手冊，不含 ISO/SAE 21434 的工作產品（TARA 等）。</p>
+
+<h2>1. 功能摘要</h2>
+<table>
+<tr><th>功能</th><th>說明</th><th>需求</th></tr>
+<tr><td>Lifecycle 解碼</td><td>由 OTP 輸入 <code>lc_state_i[7:0]</code> 解出 DEV / PROD / RMA；無效編碼一律當成 PROD</td><td>HSR-DBG-01</td></tr>
+<tr><td>除錯鎖定（L1）</td><td>PROD 下 DM 永遠未認證：不能 halt、不能存取暫存器與記憶體，SBA 關閉，authdata 不受理</td><td>HSR-DBG-01</td></tr>
+<tr><td>除錯認證（L2）</td><td>RMA 下除錯器寫入 256 位元 token，硬體 SHA-256 後與 OTP 雜湊比對；失敗計數、等待加倍、達上限鎖到下次 POR</td><td>HSR-DBG-02</td></tr>
+<tr><td>硬體 SHA-256（R15）</td><td>一拍一回合，每 64 位元組區塊 65 拍；雙緩衝；開機 ROM 與除錯認證共用</td><td>支撐 DBG-02、XIP-05</td></tr>
+<tr><td>Secure boot ROM</td><td>ROM 信任根：SHA-256 + ECDSA P-256 驗證 flash 映像、防回滾、PMP 鎖定後跳到 XIP</td><td>HSR-XIP-05</td></tr>
+<tr><td>開機紀錄</td><td>POR 網域的 <code>BOOT_STAT</code>，系統重置後仍保留失敗原因</td><td>HSR-XIP-05</td></tr>
+</table>
+
+<h2>2. 參數</h2>
+<table>
+<tr><th>參數</th><th>所在</th><th>預設</th><th>說明</th></tr>
+<tr><td><code>SECURE</code></td><td>magpie_soc_top</td><td>0</td><td>0 時不產生任何邏輯，SoC 與原本相同。1 時加入 soc_sec（APB slot 10）、DM 認證；要求 RESET_PC 在 ROM 內、PMP_ENTRIES ≥ 4（否則 elaboration 報錯）</td></tr>
+<tr><td><code>AUTH</code></td><td>dm、dtm</td><td>0</td><td>0 時新輸入埠被忽略，行為與修改前相同（Formality RTL 對 RTL 等價，857 點）。1 時由 soc_sec 決定認證</td></tr>
+<tr><td><code>AUTH_DLY_LOG2</code></td><td>soc_sec</td><td>16</td><td>第 k 次失敗後的等待 = 2^(AUTH_DLY_LOG2 + k) 拍（500 MHz 下第 1 次約 262 µs，第 7 次約 33 ms）</td></tr>
+<tr><td><code>AUTH_MAX_FAILS</code></td><td>soc_sec</td><td>8</td><td>失敗達此次數後鎖到下一次 POR（1–15）</td></tr>
+</table>
+
+<h2>3. 頂層新增埠（SECURE = 1，整合方提供，AOU-OTP-1）</h2>
+<table>
+<tr><th>埠</th><th>寬度</th><th>說明</th></tr>
+<tr><td><code>lc_state_i</code></td><td>8</td><td>0xA5 = DEV、0x5A = PROD、0xC3 = RMA；其他值（含空白 OTP 的 0x00/0xFF）= PROD 並送出一次 <code>sec_viol</code>。三個有效碼兩兩漢明距離 ≥ 4</td></tr>
+<tr><td><code>otp_valid_i</code></td><td>1</td><td>OTP 讀取完成。為 0 時一律視為 PROD，ROM 會等待（逾時記錄 SB_E_OTP_TIMEOUT）</td></tr>
+<tr><td><code>otp_rot_key_hash_i</code></td><td>256</td><td>開機公鑰雜湊 SHA-256(qx‖qy)，位元 255 = 雜湊第一個位元組的 MSB</td></tr>
+<tr><td><code>otp_dbg_unlock_hash_i</code></td><td>256</td><td>RMA 解鎖 token 的 SHA-256。<b>每顆晶片獨立</b>（規劃 H-7）：整合方以每顆晶片不同的 token 計算後燒入</td></tr>
+<tr><td><code>otp_min_version_i</code></td><td>32</td><td>防回滾的最低映像版本</td></tr>
+</table>
+<p>內部連線（由整合線接到 SoC top）：<code>sec_viol</code>（1 拍脈衝）→ <code>safety_evt[5]</code>；<code>irq_sec</code> → PLIC 12；<code>sec_lc_prod</code> → safety WDT 的 <code>lc_prod_i</code>（HSR-WDT-06：PROD 下 debug halt 不暫停看門狗）。參考接線見 <code>ip/sys/soc_sec/integration/patch_top_secure.py</code>，已在 develop v1.4 + lane/xip 的測試分支上跑過 SoC 開機測試。</p>
+
+<h2>4. Lifecycle 與除錯行為</h2>
+<table>
+<tr><th>狀態</th><th>dmstatus.authenticated</th><th>halt / 暫存器 / 記憶體</th><th>SBA</th><th>authdata</th><th>lc_prod</th></tr>
+<tr><td>DEV</td><td>1</td><td>可</td><td>可</td><td>忽略</td><td>0</td></tr>
+<tr><td>PROD（含無效碼、OTP 未就緒）</td><td>0</td><td>不可</td><td>關閉（sbcs.sbasize = 0）</td><td>不受理</td><td>1</td></tr>
+<tr><td>RMA，未解鎖</td><td>0</td><td>不可</td><td>關閉</td><td>受理 token</td><td>0</td></tr>
+<tr><td>RMA，已解鎖</td><td>1</td><td>可</td><td>可</td><td>忽略</td><td>0</td></tr>
+</table>
+<p>未認證時，DM 丟棄所有 DMI 寫入（只保留 dmcontrol.dmactive 與 authdata），除了 dmstatus、dmcontrol、authdata 以外的讀取都回 0，並在輸出端再閘控一次 halt、resume、ndmreset 與 abstract 存取。JTAG TAP 本身（IDCODE、DTMCS）不鎖。</p>
+<h3>RMA 解鎖程序（除錯器端）</h3>
+<ol>
+<li>寫 dmcontrol.dmactive = 1，讀 dmstatus：authenticated = 0。</li>
+<li>把 256 位元 token 分 8 次寫入 authdata（DMI 0x30），第一個字是 token 的位元 255:224。</li>
+<li>輪詢 dmstatus.authbusy 直到 0（雜湊約 70 拍；失敗後還包含等待時間）。</li>
+<li>讀 dmstatus.authenticated。成功後維持到下一次 POR（系統重置不會清除）。</li>
+</ol>
+<p>authdata 讀值：[3:0] 已收到的字數、[11:8] 失敗次數、[16] 已鎖定、[17] 等待中、[18] 已解鎖。token 在比對後清零。</p>
+
+<h2>5. 暫存器（APB slot 10，0x1000_A000）</h2>
+<p>完整欄位表由 regtool 產生：<a href="soc_sec_regs.html">soc_sec_regs.html</a>（C header <code>sw/soc_sec_regs.h</code>）。</p>
+<table>
+<tr><th>位移</th><th>名稱</th><th>說明</th></tr>
+<tr><td>0x000</td><td>STATUS</td><td>LC、LC_BAD、OTP_VALID、DBG_UNLOCKED、AUTH_LOCKOUT、AUTH_BUSY、AUTH_FAILS、SHA_BUSY、SHA_PEND、SHA_AUTH</td></tr>
+<tr><td>0x004</td><td>CTRL</td><td>KEY_LOCK、BOOT_LOCK（寫 1 設定，只有系統重置能清除）</td></tr>
+<tr><td>0x008 / 0x00C</td><td>BOOT_STAT / BOOT_REC</td><td>開機紀錄（POR 網域）／寫入口（BOOT_LOCK 前、整字寫入才生效）</td></tr>
+<tr><td>0x010</td><td>MIN_VERSION</td><td>otp_min_version_i（KEY_LOCK 後讀 0）</td></tr>
+<tr><td>0x014 / 0x018</td><td>IS / IE</td><td>SHA_DONE、AUTH_FAIL、AUTH_OK、LOCKOUT 中斷（PLIC 12）</td></tr>
+<tr><td>0x020–0x03C</td><td>ROT_HASH0–7</td><td>公鑰雜湊（KEY_LOCK 後讀 0）。除錯解鎖雜湊不提供軟體讀取</td></tr>
+<tr><td>0x040</td><td>SHA_CTRL</td><td>INIT、START</td></tr>
+<tr><td>0x080–0x0BC</td><td>SHA_MSG0–15</td><td>一個已填充的區塊，W0 在 SHA_MSG0</td></tr>
+<tr><td>0x0C0–0x0DC</td><td>SHA_DIGEST0–7</td><td>累積的雜湊值 H0–H7</td></tr>
+<tr><td>0xFFC</td><td>IPID</td><td>0x5345_0100</td></tr>
+</table>
+<h3>軟體使用 SHA-256</h3>
+<pre>for each padded 64-byte block b:
+    while (STATUS.SHA_PEND) ;            // previous block still queued
+    SHA_MSG[0..15] = b (big-endian words)
+    SHA_CTRL = START | (first ? INIT : 0)
+while (STATUS.SHA_BUSY | STATUS.SHA_PEND) ;
+digest = SHA_DIGEST[0..7]</pre>
+<p>填充（0x80、零、64 位元長度）由軟體做；<code>sw/secboot/sha256.c</code> 是參考實作。除錯認證會插隊使用引擎，但軟體的雜湊鏈有獨立的暫存器，結果不受影響（單元測試 T6）。</p>
+
+<h2>6. Secure boot</h2>
+<h3>6.1 流程（<code>sw/secboot</code>，ROM 3,968 位元組）</h3>
+<ol>
+<li>RESET_PC = ROM。crt0 定義所有暫存器、mtvec 指向 ROM 的失敗處理，清 SRAM 前 8 KB（ECC SoC 需要）。</li>
+<li>等 OTP_VALID；讀 lifecycle、ROT_HASH、MIN_VERSION。</li>
+<li>把 512 位元組標頭從 flash 複製到 SRAM，之後只用複本（避免檢查後被換掉）。</li>
+<li>檢查 magic、格式、大小、entry 範圍、映像版本 ≥ MIN_VERSION。</li>
+<li>SHA-256(qx‖qy) 必須等於 ROT_HASH；以硬體 SHA-256 計算簽章範圍；ECDSA P-256 驗簽。</li>
+<li>成功：BOOT_STAT 記錄 stage 7，設 KEY_LOCK、BOOT_LOCK，PMP 鎖定，經 SRAM 中的兩個指令跳到 <code>0x3000_0000 + entry_offset</code>。</li>
+<li>失敗：記錄 stage 與錯誤碼，設兩個 lock，關中斷後停在 WFI 迴圈。只有看門狗、除錯器（DEV/已解鎖 RMA）或重新上電能離開。</li>
+</ol>
+<p>例外：DEV 且 ROT_HASH 全為 0（尚未燒公鑰）時跳過簽章驗證，BOOT_STAT[16] = 1，方便晶片初期 bring-up。PROD、RMA 與無效 lifecycle 一律驗證。</p>
+<h3>6.2 映像格式 v1（<code>sw/secboot/image.h</code>）</h3>
+<table>
+<tr><th>位移</th><th>欄位</th><th>簽章涵蓋</th></tr>
+<tr><td>0x000</td><td>magic "M1SB"、hdr_version 1、hdr_size 0x200</td><td>是</td></tr>
+<tr><td>0x008</td><td>image_version（防回滾）、image_size、entry_offset、sig_types</td><td>是</td></tr>
+<tr><td>0x018</td><td>lms_sig_offset、lms_sig_size（LMS 預留）</td><td>是</td></tr>
+<tr><td>0x020 / 0x040</td><td>ECDSA 公鑰 qx、qy</td><td>是</td></tr>
+<tr><td>0x060</td><td>LMS 公鑰（64 位元組預留，規劃 H-9）</td><td>是</td></tr>
+<tr><td>0x100 / 0x120</td><td>ECDSA r、s</td><td>否</td></tr>
+<tr><td>0x200</td><td>應用程式（連結位址 0x3000_0200），長度 image_size；LMS 簽章接在後面</td><td>是（應用程式本體）</td></tr>
+</table>
+<p>簽章範圍 = 標頭前 256 位元組 ‖ 應用程式。簽章工具 <code>sw/secboot/tools/mkimage.py</code>（keygen / keyhash / sign）。內附的金鑰格式只供開發；量產簽章應放在 HSM，HSM 只需對同一個 SHA-256 摘要產生 (r, s)。</p>
+<h3>6.3 BOOT_STAT</h3>
+<p>[31:24] = 0xB5，[16] = 未驗證（DEV 空白公鑰），[15:8] = 錯誤碼，[7:0] = 到達的 stage（1 開始、2 OTP、3 標頭、4 公鑰、5 雜湊、6 簽章、7 跳轉）。</p>
+<table><tr><th>錯誤碼</th><th>意義</th></tr>
+<tr><td>1</td><td>OTP 逾時</td></tr><tr><td>3</td><td>magic 錯誤（沒有映像）</td></tr><tr><td>4</td><td>標頭格式、大小或 entry 不合法</td></tr>
+<tr><td>5</td><td>版本低於 OTP 最低版本（回滾）</td></tr><tr><td>6</td><td>公鑰雜湊與 OTP 不符</td></tr><tr><td>7</td><td>簽章不正確（映像被改過）</td></tr>
+<tr><td>8</td><td>映像沒有 ECDSA 簽章</td></tr><tr><td>9</td><td>ROM 執行中發生 trap</td></tr></table>
+<h3>6.4 跳轉前的鎖定</h3>
+<table><tr><th>機制</th><th>內容</th><th>解除</th></tr>
+<tr><td>PMP 項目 0</td><td>ROM 0x0 起 32 KB，NAPOT，L=1，無權限</td><td>重置</td></tr>
+<tr><td>PMP 項目 1</td><td>XIP 控制器暫存器 0x1000_8000 起 4 KB，NAPOT，L=1，唯讀（應用程式不能改 flash 對映）</td><td>重置</td></tr>
+<tr><td>KEY_LOCK</td><td>公鑰雜湊與最低版本讀 0</td><td>系統重置</td></tr>
+<tr><td>BOOT_LOCK</td><td>BOOT_STAT 不能再被改寫</td><td>系統重置</td></tr>
+</table>
+<p>應用程式要自己設定 mtvec（ROM 已不能執行）。PMP 項目 2、3 留給應用程式。PMP_GRANULARITY 必須 ≤ 10（4 KB）。</p>
+
+<h2>7. 給整合方的使用假設（security manual）</h2>
+<table>
+<tr><th>編號</th><th>假設</th></tr>
+<tr><td>SEC-AOU-1</td><td>OTP 值在 otp_valid_i 拉高後保持不變；OTP 讀取路徑本身由整合方保護（AOU-OTP-1）。</td></tr>
+<tr><td>SEC-AOU-2</td><td>lifecycle 轉換（DEV→PROD→RMA）由整合方的 OTP 程序完成且不可逆；進入 RMA 前應清除客戶機密。</td></tr>
+<tr><td>SEC-AOU-3</td><td>每顆晶片的除錯 token 不同（H-7），由整合方的金鑰管理系統依晶片序號產生並安全保存；OTP 只存 token 的雜湊。</td></tr>
+<tr><td>SEC-AOU-4</td><td>開機公鑰的私鑰保存在 HSM；OTP 存公鑰雜湊。</td></tr>
+<tr><td>SEC-AOU-5</td><td>Secure boot 在開機時驗證一次映像；執行中 flash 內容被改或讀錯不在其涵蓋範圍，需靠 XIP 線的 line CRC（HSR-XIP-03）與 AOU-FLASH-1。</td></tr>
+<tr><td>SEC-AOU-6</td><td>側通道與故障注入攻擊（功率分析、電壓或時脈 glitch）不在本版範圍；驗證只用公開資料，因此 ECDSA 驗證不需要固定時間實作。</td></tr>
+<tr><td>SEC-AOU-7</td><td>SoC 上其他 AXI 主端（若整合方另外加入）必須受同樣的保護，否則可繞過 PMP。</td></tr>
+</table>
+<div class="note warn"><b>限制：</b>本版 ROM 只驗證 ECDSA；LMS（抗量子）已預留標頭欄位與程式掛點，尚未實作驗證。ECDSA 驗證在 SoC 上約 1,500 萬拍（500 MHz 約 30 ms，見第 8 節）。應用程式進入點時 sp 與 mtvec 仍是 ROM 的值，應用程式必須自己設定。</div>
+
+<h2>8. 驗證</h2>
+<table>
+<tr><th>測試</th><th>內容</th><th>結果</th><th>HSR</th></tr>
+<tr><td><code>ip/sys/soc_sec/dv/run.sh sha256_core</code></td><td>52 則訊息（含 FIPS 範例、填充邊界、隨機）對 hashlib</td><td>PASS</td><td>—</td></tr>
+<tr><td><code>run.sh soc_sec</code> T1–T9</td><td>暫存器、lifecycle 解碼、軟體 SHA、PROD 忽略 token、RMA 錯誤／正確 token、認證與軟體雜湊交錯、鎖定、KEY/BOOT lock、中斷；240 項檢查</td><td>PASS</td><td>DBG-01、DBG-02</td></tr>
+<tr><td><code>run.sh dm_auth</code> J1–J4</td><td>經 JTAG：PROD 所有特權操作無效、DEV 全開、RMA token 解鎖後 halt 與 SBA 可用</td><td>PASS</td><td>DBG-01、DBG-02</td></tr>
+<tr><td><code>run.sh dm_auth0</code> J5</td><td>AUTH=0 時 PROD 碼仍可完整除錯（行為不變）</td><td>PASS</td><td>—</td></tr>
+<tr><td><code>lec/run_fm_auth0.sh</code></td><td>Formality：AUTH=0 的 dm/dtm 對修改前 RTL</td><td>PASS（857 點）</td><td>—</td></tr>
+<tr><td><code>sw/secboot make host-test</code></td><td>ECDSA 32 組（12 組好簽章經 openssl 交叉驗證，20 組壞簽章）；映像流程 17 種情境</td><td>PASS</td><td>XIP-05</td></tr>
+<tr><td><code>soc/dv/secboot/run.sh</code></td><td>SoC（develop v1.4 + lane/xip + 本線接線，MEM_FASTPATH=1，Macronix flash 模型）：PROD 好映像、被改的映像、錯誤公鑰、回滾、DEV 空白公鑰；應用程式確認 ROM 讀取觸發 load access fault、寫 XIP 暫存器觸發 store access fault、KEY_LOCK、BOOT_LOCK</td><td>PASS 5/5</td><td>XIP-05</td></tr>
+<tr><td><code>lint/run_sg.sh</code></td><td>SpyGlass lint/lint_rtl（rtl_handoff）：soc_sec；dtm/dm AUTH=1</td><td>soc_sec 0 error、0 warning（3 條審查過的 waiver）；dtm 0 error（warning 為 v1.3b 既有寫法）</td><td>—</td></tr>
+<tr><td><code>formal/fpv/secure/run_secure.sh</code></td><td>SBY k-induction：dm（AUTH=1）+ soc_sec，DMI、APB、OTP、authdata 全部不受限，lifecycle 固定且非 DEV/RMA；S01–S06</td><td>PASS（證明）；反向檢查：允許 DEV 時 S01–S05 各自失敗，性質不是空成立</td><td>DBG-01</td></tr>
+</table>
+<p>開機時間（SoC 測試實測）：PROD 好映像從重置到跳轉 15.37M 拍，500 MHz 下 30.7 ms，主要是 ECDSA 驗證；DEV 空白公鑰 48.5k 拍。映像越大，SHA-256 部分增加約每 KB 2–3k 拍（硬體引擎加 XIP 讀取）。</p>
+</main></body></html>

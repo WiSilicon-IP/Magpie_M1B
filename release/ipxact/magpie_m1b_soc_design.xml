@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LicenseRef-WiSilicon-Proprietary
+     Copyright (c) 2026 WiSilicon. All rights reserved. Magpie_M1B — see LICENSE for terms. -->
+<spirit:design xmlns:spirit="http://www.spiritconsortium.org/XMLSchema/SPIRIT/1685-2009">
+  <spirit:vendor>wisilicon.com</spirit:vendor>
+  <spirit:library>magpie_m1b</spirit:library>
+  <spirit:name>magpie_m1b_soc_design</spirit:name>
+  <spirit:version>0.1.0</spirit:version>
+  <spirit:componentInstances>
+    <spirit:componentInstance>
+      <spirit:instanceName>u_xbar</spirit:instanceName>
+      <spirit:componentRef spirit:library="magpie_m1b" spirit:name="axi_xbar" spirit:vendor="wisilicon.com" spirit:version="0.1.0"/>
+      <spirit:configurableElementValues>
+        <spirit:configurableElementValue spirit:referenceId="MODELPARAM_VALUE.NM">NM</spirit:configurableElementValue>
+        <spirit:configurableElementValue spirit:referenceId="MODELPARAM_VALUE.NS">NS</spirit:configurableElementValue>
+        <spirit:configurableElementValue spirit:referenceId="MODELPARAM_VALUE.IDW">IDW</spirit:configurableElementValue>
+        <spirit:configurableElementValue spirit:referenceId="MODELPARAM_VALUE.S_BASE">XB_BASE</spirit:configurableElementValue>
+        <spirit:configurableElementValue spirit:referenceId="MODELPARAM_VALUE.S_MASK">XB_MASK</spirit:configurableElementValue>
+        <spirit:configurableElementValue spirit:referenceId="MODELPARAM_VALUE.CONN">XB_CONN</spirit:configurableElementValue>
+      </spirit:configurableElementValues>
+    </spirit:componentInstance>
+    <spirit:componentInstance>
+      <spirit:instanceName>u_apb</spirit:instanceName>
+      <spirit:componentRef spirit:library="magpie_m1b" spirit:name="axi2apb" spirit:vendor="wisilicon.com" spirit:version="0.1.0"/>
+      <spirit:configurableElementValues>
+        <spirit:configurableElementValue spirit:referenceId="MODELPARAM_VALUE.IDW">SIDW</spirit:configurableElementValue>
+        <spirit:configurableElementValue spirit:referenceId="MODELPARAM_VALUE.NSLV">NSLV</spirit:configurableElementValue>
+      </spirit:configurableElementValues>
+    </spirit:componentInstance>
+    <spirit:componentInstance>
+      <spirit:instanceName>u_rom</spirit:instanceName>
+      <spirit:componentRef spirit:library="magpie_m1b" spirit:name="soc_mem" spirit:vendor="wisilicon.com" spirit:version="1.0"/>
+      <spirit:configurableElementValues>
+        <spirit:configurableElementValue spirit:referenceId="MODELPARAM_VALUE.WORDS">ROM_WORDS</spirit:configurableElementValue>
+        <spirit:configurableElementValue spirit:referenceId="MODELPARAM_VALUE.READ_ONLY">1</spirit:configurableElementValue>
+        <spirit:configurableElementValue spirit:referenceId="MODELPARAM_VALUE.INIT_HEX">ROM_HEX</spirit:configurableElementValue>
+      </spirit:configurableElementValues>
+    </spirit:componentInstance>
+    <spirit:componentInstance>
+      <spirit:instanceName>u_sram</spirit:instanceName>
+      <spirit:componentRef spirit:library="magpie_m1b" spirit:name="soc_mem" spirit:vendor="wisilicon.com" spirit:version="1.0"/>
+      <spirit:configurableElementValues>
+        <spirit:configurableElementValue spirit:referenceId="MODELPARAM_VALUE.WORDS">SRAM_WORDS</spirit:configurableElementValue>
+        <spirit:configurableElementValue spirit:referenceId="MODELPARAM_VALUE.READ_ONLY">0</spirit:configurableElementValue>
+        <spirit:configurableElementValue spirit:referenceId="MODELPARAM_VALUE.INIT_HEX">SRAM_HEX</spirit:configurableElementValue>
+      </spirit:configurableElementValues>
+    </spirit:componentInstance>
+    <spirit:componentInstance>
+      <spirit:instanceName>u_uart</spirit:instanceName>
+      <spirit:componentRef spirit:library="magpie_m1b" spirit:name="apb_uart" spirit:vendor="wisilicon.com" spirit:version="1.0"/>
+    </spirit:componentInstance>
+    <spirit:componentInstance>
+      <spirit:instanceName>u_i2c</spirit:instanceName>
+      <spirit:componentRef spirit:library="magpie_m1b" spirit:name="apb_i2c" spirit:vendor="wisilicon.com" spirit:version="1.0"/>
+    </spirit:componentInstance>
+    <spirit:componentInstance>
+      <spirit:instanceName>u_spi</spirit:instanceName>
+      <spirit:componentRef spirit:library="magpie_m1b" spirit:name="apb_spi" spirit:vendor="wisilicon.com" spirit:version="1.0"/>
+    </spirit:componentInstance>
+    <spirit:componentInstance>
+      <spirit:instanceName>u_gpio</spirit:instanceName>
+      <spirit:componentRef spirit:library="magpie_m1b" spirit:name="apb_gpio" spirit:vendor="wisilicon.com" spirit:version="1.0"/>
+    </spirit:componentInstance>
+    <spirit:componentInstance>
+      <spirit:instanceName>u_timer</spirit:instanceName>
+      <spirit:componentRef spirit:library="magpie_m1b" spirit:name="apb_timer" spirit:vendor="wisilicon.com" spirit:version="1.0"/>
+    </spirit:componentInstance>
+    <spirit:componentInstance>
+      <spirit:instanceName>u_wdt</spirit:instanceName>
+      <spirit:componentRef spirit:library="magpie_m1b" spirit:name="apb_wdt" spirit:vendor="wisilicon.com" spirit:version="1.0"/>
+      <spirit:configurableElementValues>
+        <spirit:configurableElementValue spirit:referenceId="MODELPARAM_VALUE.SAFETY">SAFETY_WDT</spirit:configurableElementValue>
+      </spirit:configurableElementValues>
+    </spirit:componentInstance>
+    <spirit:componentInstance>
+      <spirit:instanceName>u_can</spirit:instanceName>
+      <spirit:componentRef spirit:library="magpie_m1b" spirit:name="apb_can" spirit:vendor="wisilicon.com" spirit:version="1.0"/>
+    </spirit:componentInstance>
+  </spirit:componentInstances>
+</spirit:design>

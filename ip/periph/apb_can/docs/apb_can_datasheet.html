@@ -1,0 +1,268 @@
+<!doctype html>
+<!-- generated from regs/apb_can.json + run reports; RTL commit abba4c3 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apb_can Datasheet</title>
+<meta name="magpie:doc" content="datasheet">
+<meta name="magpie:ip" content="periph.apb_can">
+<meta name="magpie:version" content="1.0">
+<style>
+:root{--bg:#ffffff;--fg:#1b2026;--muted:#5b6672;--line:#d6dbe0;--panel:#f5f7f8;--accent:#0f6e6a;
+--ok:#2d7a3a;--okbg:#e3f2e5;--warn:#a45a00;--warnbg:#fbefdc;--bad:#b0322b;--badbg:#f8e4e2}
+@media (prefers-color-scheme:dark){:root{--bg:#14181c;--fg:#e4e8ec;--muted:#9aa5b0;--line:#2e3740;--panel:#1b2127;
+--accent:#4cc2b9;--ok:#6fcf7e;--okbg:#173320;--warn:#f0a94a;--warnbg:#3a2a12;--bad:#f07a72;--badbg:#3d1c1a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14.5px/1.65 "Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 16px 64px}
+header{border-bottom:2px solid var(--accent);padding-bottom:14px;margin-bottom:6px}
+.brand{font:600 12px/1 Consolas,monospace;letter-spacing:.08em;color:var(--accent);text-transform:uppercase}
+h1{font-size:28px;margin:6px 0 2px}
+.sub{color:var(--muted)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:var(--muted);margin-top:8px}
+h2{font-size:18px;margin:34px 0 10px;padding-top:6px;border-top:1px solid var(--line)}
+h2 .n{color:var(--accent);font-family:Consolas,monospace;margin-right:8px}
+h3{font-size:15px;margin:20px 0 6px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{border-bottom:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--panel);color:var(--muted);font-size:12px;letter-spacing:.03em}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:5px;margin:8px 0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+code{font-family:Consolas,"IBM Plex Mono",monospace;font-size:.9em}
+.chip{display:inline-block;font-size:11.5px;font-weight:700;padding:0 8px;border-radius:10px;line-height:20px}
+.ok{background:var(--okbg);color:var(--ok)}.warn{background:var(--warnbg);color:var(--warn)}.bad{background:var(--badbg);color:var(--bad)}
+.feat{columns:2 320px;padding-left:18px}
+.fig{border:1px solid var(--line);border-radius:5px;padding:10px;overflow-x:auto;background:var(--panel)}
+.fig svg{display:block;width:100%;height:auto;min-width:640px}
+.fig svg .box{fill:var(--bg);stroke:var(--fg);stroke-width:1.3}
+.fig svg .hi{fill:var(--okbg);stroke:var(--accent);stroke-width:1.5}
+.fig svg text{fill:var(--fg);font:13px system-ui,sans-serif}
+.fig svg .s{fill:var(--muted);font-size:11px}
+.fig svg .ln{stroke:var(--fg);stroke-width:1.5;fill:none}
+.cap{font-size:12px;color:var(--muted);margin-top:4px}
+.note{background:var(--warnbg);border-radius:4px;padding:10px 14px}
+@media print{h2{break-after:avoid}.tw,.fig{break-inside:avoid}}
+</style>
+</head>
+<body><main>
+
+<header>
+  <div class="brand">Magpie_M1A · Datasheet</div>
+  <h1>apb_can</h1>
+  <div class="sub">APB4 CAN 2.0A/B 控制器：1 個傳送緩衝、4 筆接收 FIFO、2 組驗收濾波、完整錯誤處理與 bus-off 恢復</div>
+  <div class="meta">
+    <span>design_id <code>periph.apb_can</code></span>
+    <span>version 1.0</span>
+    <span>RTL commit <code>abba4c3</code></span>
+    <span>date 2026-11-26</span>
+    <span>status <span class="chip warn">draft</span></span>
+  </div>
+</header>
+
+<section id="overview">
+<h2><span class="n">1</span>概述與特色</h2>
+<p>apb_can 是 Magpie_M1A SoC 的 CAN 控制器，基底 0x1000_6000，接外部 CAN 收發器（TXD/RXD）。支援標準與延伸識別碼、資料框與遙控框，包含位元時序、填充、CRC、仲裁、ACK 與 CAN 2.0 錯誤狀態機。內部只有一個框架解析器跟著匯流排走，傳送端讀回自己的框，填充、CRC、仲裁與錯誤檢查都來自同一份狀態。</p>
+<ul class="feat">
+  <li>APB4 從端，零等待，未對應偏移回 PSLVERR</li>
+  <li>CAN 2.0A / 2.0B，資料框與遙控框，DLC 0–15</li>
+  <li>tq = (BRP+1) pclk，TSEG1 1–16、TSEG2 1–8、SJW 1–4 tq</li>
+  <li>硬同步與 SJW 重同步（測試 ±1.5 % 位元率誤差）</li>
+  <li>bit / stuff / CRC / form / ACK 錯誤，主動 / 被動錯誤旗標</li>
+  <li>TEC / REC、錯誤被動傳送後暫停、bus-off 128×11 自動恢復</li>
+  <li>1 個傳送緩衝，自動重送或 ONESHOT，可中止</li>
+  <li>4 筆接收 FIFO，2 組 ID / 遮罩濾波（含 IDE）</li>
+  <li>SILENT、LBK（內部迴路）、STM（自測）模式</li>
+</ul>
+<p>使用手冊：<a href="apb_can.html">apb_can.html</a>（操作細節與範例）。</p>
+</section>
+
+<section id="block-diagram">
+<h2><span class="n">2</span>方塊圖</h2>
+<div class="fig">
+<svg viewBox="0 0 760 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="apb_can block diagram">
+  <rect class="box" x="10" y="80" width="130" height="60" rx="4"/><text x="75" y="106" text-anchor="middle">APB4 slave</text><text class="s" x="75" y="124" text-anchor="middle">apb_can_regs</text>
+  <rect class="box" x="190" y="25" width="150" height="50" rx="4"/><text x="265" y="55" text-anchor="middle">TX buffer</text>
+  <rect class="box" x="190" y="135" width="150" height="60" rx="4"/><text x="265" y="160" text-anchor="middle">RX FIFO ×4</text><text class="s" x="265" y="180" text-anchor="middle">+ 驗收濾波 ×2</text>
+  <rect class="hi" x="390" y="45" width="170" height="130" rx="4"/><text x="475" y="80" text-anchor="middle">apb_can_bsp</text>
+  <text class="s" x="475" y="102" text-anchor="middle">框架 / 填充 / CRC-15</text><text class="s" x="475" y="120" text-anchor="middle">仲裁 / ACK / 錯誤</text><text class="s" x="475" y="138" text-anchor="middle">TEC / REC / bus-off</text>
+  <rect class="hi" x="600" y="60" width="150" height="100" rx="4"/><text x="675" y="95" text-anchor="middle">apb_can_btl</text><text class="s" x="675" y="115" text-anchor="middle">tq 除頻 / 同步</text><text class="s" x="675" y="133" text-anchor="middle">取樣點 / 傳送點</text>
+  <path class="ln" d="M140 110 H165 V50 H190 M165 110 V165 H190 M340 50 H390 M390 150 H340 M560 110 H600"/>
+  <text class="s" x="600" y="185">can_tx_o / can_rx_i</text>
+  <text class="s" x="10" y="215">單一時脈域 pclk</text>
+</svg>
+</div>
+<div class="cap">圖 1. apb_can 方塊圖：暫存器、傳送緩衝、接收 FIFO 與濾波、位元串流處理器、位元時序；全部在 pclk 時脈域</div>
+</section>
+
+<section id="interfaces">
+<h2><span class="n">3</span>介面與腳位</h2>
+<div class="tw"><table>
+<tr><th>訊號</th><th>方向</th><th class="num">寬度</th><th>時脈域</th><th>說明</th></tr>
+<tr><td><code>pclk</code></td><td>in</td><td>1</td><td>pclk</td><td>APB 時脈，也是核心功能時脈</td></tr>
+<tr><td><code>presetn</code></td><td>in</td><td>1</td><td>非同步</td><td>低態有效非同步重置（建議外部同步解除）</td></tr>
+<tr><td><code>pclken</code></td><td>in</td><td>1</td><td>pclk</td><td>APB 傳輸限定（PCLKEN 慣例）：PSEL &amp; PENABLE &amp; PREADY &amp; pclken 時完成；同頻接 1。只限定 APB 存取，功能邏輯每個 pclk 都在跑</td></tr>
+<tr><td><code>psel / penable / pwrite</code></td><td>in</td><td>1</td><td>pclk</td><td>APB4 控制</td></tr>
+<tr><td><code>paddr</code></td><td>in</td><td>12</td><td>pclk</td><td>4 KB 視窗內位址</td></tr>
+<tr><td><code>pwdata / pstrb</code></td><td>in</td><td>32 / 4</td><td>pclk</td><td>寫入資料、位元組致能（逐位元組寫入）</td></tr>
+<tr><td><code>pprot</code></td><td>in</td><td>3</td><td>pclk</td><td>接受但不檢查</td></tr>
+<tr><td><code>prdata</code></td><td>out</td><td>32</td><td>pclk</td><td>讀取資料</td></tr>
+<tr><td><code>pready / pslverr</code></td><td>out</td><td>1</td><td>pclk</td><td>恆為零等待；未對應偏移回 PSLVERR</td></tr>
+<tr><td><code>irq_o</code></td><td>out</td><td>1</td><td>pclk</td><td>高準位中斷 = |(INT_STAT &amp; INT_EN)</td></tr>
+<tr><td><code>can_tx_o</code></td><td>out</td><td>1</td><td>pclk</td><td>接收發器 TXD，1 = 隱性；INIT / SILENT / LBK / bus-off 時恆 1</td></tr>
+<tr><td><code>can_rx_i</code></td><td>in</td><td>1</td><td>非同步</td><td>接收發器 RXD（內部兩級同步）</td></tr>
+</table></div>
+<p>APB4 從端：零等待（PREADY 恆 1），PSTRB 逐位元組寫入，讀取時忽略 PSTRB，PPROT 不檢查；存取未定義偏移回 PSLVERR=1（寫入無作用、讀回 0）。同頻 0 wait 時一次讀或寫在 APB 上占 2 個 pclk（SETUP + ACCESS）。</p>
+
+</section>
+
+<section id="parameters">
+<h2><span class="n">4</span>參數</h2>
+<div class="tw"><table>
+<tr><th>參數</th><th>預設</th><th>合法範圍</th><th>說明 / 對面積的影響</th></tr>
+<tr><td><code>RXF_DEPTH</code></td><td>4</td><td>2、4（STATUS.RXLVL 為 3 位元）</td><td>接收 FIFO 深度；每筆 98 位元，深度加倍約增加 4×98 個正反器</td></tr>
+<tr><td><code>RXF_AW</code></td><td>2</td><td>log2(RXF_DEPTH)</td><td>須與 RXF_DEPTH 一致</td></tr>
+</table></div>
+</section>
+
+<section id="registers">
+<h2><span class="n">5</span>暫存器摘要</h2>
+<p>基底位址 <code>0x1000_6000</code>（SoC 預設）。完整位元欄位見 <a href="apb_can_regs.html">暫存器手冊</a>；C header <code>sw/apb_can_regs.h</code>。表格由 regtool 來源 <code>regs/apb_can.json</code> 產生，勿手改。</p>
+<div class="tw"><table>
+<tr><th class="num">偏移</th><th>名稱</th><th>存取</th><th class="num">重置值</th><th>說明</th></tr>
+<tr><td class="num"><code>0x000</code></td><td>CTRL</td><td>RW</td><td class="num"><code>0x00000001</code></td><td>Control</td></tr>
+<tr><td class="num"><code>0x004</code></td><td>STATUS</td><td>RO</td><td class="num"><code>0x00000000</code></td><td>Status</td></tr>
+<tr><td class="num"><code>0x008</code></td><td>BTR</td><td>RW</td><td class="num"><code>0x001C0009</code></td><td>Bit timing (write while CTRL.INIT=1). tq=(BRP+1)/f_PCLK, bit=(1+TSEG1+1+TSEG2+1) tq, sample point after TSEG1.</td></tr>
+<tr><td class="num"><code>0x00C</code></td><td>ERRCNT</td><td>RO</td><td class="num"><code>0x00000000</code></td><td>Error counters</td></tr>
+<tr><td class="num"><code>0x010</code></td><td>CMD</td><td>W1P</td><td class="num"><code>0x00000000</code></td><td>Commands (write 1)</td></tr>
+<tr><td class="num"><code>0x014</code></td><td>INT_EN</td><td>RW</td><td class="num"><code>0x00000000</code></td><td>Interrupt enable</td></tr>
+<tr><td class="num"><code>0x018</code></td><td>INT_STAT</td><td>RO/W1C</td><td class="num"><code>0x00000000</code></td><td>Interrupt status; irq = |(INT_STAT &amp; INT_EN)</td></tr>
+<tr><td class="num"><code>0x01C</code></td><td>AFC</td><td>RW</td><td class="num"><code>0x00000000</code></td><td>Acceptance filter control. With no filter enabled every frame is accepted.</td></tr>
+<tr><td class="num"><code>0x020</code></td><td>AF_ID0</td><td>RW</td><td class="num"><code>0x00000000</code></td><td>Filter 0 identifier. Standard IDs occupy ID[28:18].</td></tr>
+<tr><td class="num"><code>0x024</code></td><td>AF_MSK0</td><td>RW</td><td class="num"><code>0x00000000</code></td><td>Filter 0 mask, 1 = bit must match</td></tr>
+<tr><td class="num"><code>0x028</code></td><td>AF_ID1</td><td>RW</td><td class="num"><code>0x00000000</code></td><td>Filter 1 identifier</td></tr>
+<tr><td class="num"><code>0x02C</code></td><td>AF_MSK1</td><td>RW</td><td class="num"><code>0x00000000</code></td><td>Filter 1 mask</td></tr>
+<tr><td class="num"><code>0x040</code></td><td>TX_ID</td><td>RW</td><td class="num"><code>0x00000000</code></td><td>TX buffer identifier (standard ID in ID[28:18])</td></tr>
+<tr><td class="num"><code>0x044</code></td><td>TX_CTRL</td><td>RW</td><td class="num"><code>0x00000000</code></td><td>TX buffer control</td></tr>
+<tr><td class="num"><code>0x048</code></td><td>TX_D0</td><td>RW</td><td class="num"><code>0x00000000</code></td><td>TX data bytes 0..3 (byte 0 in [7:0], sent first)</td></tr>
+<tr><td class="num"><code>0x04C</code></td><td>TX_D1</td><td>RW</td><td class="num"><code>0x00000000</code></td><td>TX data bytes 4..7</td></tr>
+<tr><td class="num"><code>0x050</code></td><td>RX_ID</td><td>RO</td><td class="num"><code>0x00000000</code></td><td>RX FIFO head: identifier</td></tr>
+<tr><td class="num"><code>0x054</code></td><td>RX_CTRL</td><td>RO</td><td class="num"><code>0x00000000</code></td><td>RX FIFO head: control</td></tr>
+<tr><td class="num"><code>0x058</code></td><td>RX_D0</td><td>RO</td><td class="num"><code>0x00000000</code></td><td>RX FIFO head: data bytes 0..3</td></tr>
+<tr><td class="num"><code>0x05C</code></td><td>RX_D1</td><td>RO</td><td class="num"><code>0x00000000</code></td><td>RX FIFO head: data bytes 4..7</td></tr>
+<tr><td class="num"><code>0xFFC</code></td><td>ID</td><td>RO</td><td class="num"><code>0x43410100</code></td><td>IP identification (&#x27;CA&#x27;, v1.0)</td></tr>
+</table></div>
+</section>
+
+<section id="operation">
+<h2><span class="n">6</span>功能說明與操作流程</h2>
+<p>CTRL.INIT=1 時離線，可設定 BTR；清除 INIT 後等 11 個連續隱性位元才參與匯流排。CMD.TXREQ 送出傳送緩衝內的框：匯流排空閒時送 SOF（或在其他節點的 SOF 同步加入仲裁），仲裁失敗轉為接收並自動重送（ONESHOT 時放棄）。收到的框通過濾波就進 RX FIFO，CMD.RXREL 釋放 FIFO 頭。錯誤時送錯誤旗標、依規則更新 TEC/REC，並在 STATUS.LEC 記錄錯誤種類。</p>
+<pre><code>#include "apb_can_regs.h"
+#define CAN ((volatile uint32_t *)0x10006000u)
+void can_init_1mbps(void)                    /* pclk = 100 MHz */
+{
+    CAN[0x00/4] = 1;                          /* CTRL.INIT                    */
+    CAN[0x08/4] = 0x023E0004u;                /* BTR: 1 Mbit/s, 80 % 取樣點    */
+    CAN[0x1C/4] = 0;                          /* AFC: 全收                    */
+    CAN[0x14/4] = 0x53;                       /* INT_EN: RXNE TXOK ERR BOFF   */
+    CAN[0x00/4] = 0;                          /* online                       */
+}
+void can_send_std(uint16_t id, const uint8_t *d, int dlc)
+{
+    while (CAN[0x04/4] &amp; 1) ;                /* STATUS.TXREQ: 緩衝忙         */
+    CAN[0x40/4] = (uint32_t)id &lt;&lt; 18;         /* TX_ID (std id in [28:18])    */
+    CAN[0x44/4] = dlc;                        /* TX_CTRL                      */
+    CAN[0x48/4] = d[0] | d[1] &lt;&lt; 8 | d[2] &lt;&lt; 16 | (uint32_t)d[3] &lt;&lt; 24;
+    CAN[0x4C/4] = d[4] | d[5] &lt;&lt; 8 | d[6] &lt;&lt; 16 | (uint32_t)d[7] &lt;&lt; 24;
+    CAN[0x10/4] = 1;                          /* CMD.TXREQ                    */
+}
+int can_recv(uint32_t *id, uint32_t *ctl, uint32_t d[2])
+{
+    if (!(CAN[0x04/4] &amp; 0x80)) return 0;     /* STATUS.RXNE                  */
+    *id = CAN[0x50/4]; *ctl = CAN[0x54/4];
+    d[0] = CAN[0x58/4]; d[1] = CAN[0x5C/4];
+    CAN[0x10/4] = 4;                          /* CMD.RXREL                    */
+    return 1;
+}</code></pre>
+</section>
+
+<section id="timing">
+<h2><span class="n">7</span>時序</h2>
+<p>APB：零等待，讀寫各 2 個 pclk（SETUP + ACCESS）；寫入 TX/指令 FIFO 的資料在 ACCESS 後下一個 pclk 進入 FIFO。</p>
+<div class="tw"><table>
+<tr><th>位元率（pclk 100 MHz）</th><th>BRP</th><th>TSEG1</th><th>TSEG2</th><th>SJW</th><th>BTR</th><th>取樣點</th></tr>
+<tr><td>1 Mbit/s</td><td>4（tq 50 ns）</td><td>15 tq</td><td>4 tq</td><td>3 tq</td><td><code>0x023E0004</code></td><td>80 %</td></tr>
+<tr><td>500 kbit/s</td><td>9（100 ns）</td><td>15 tq</td><td>4 tq</td><td>3 tq</td><td><code>0x023E0009</code></td><td>80 %</td></tr>
+<tr><td>250 kbit/s</td><td>19</td><td>15 tq</td><td>4 tq</td><td>3 tq</td><td><code>0x023E0013</code></td><td>80 %</td></tr>
+<tr><td>125 kbit/s</td><td>39</td><td>15 tq</td><td>4 tq</td><td>3 tq</td><td><code>0x023E0027</code></td><td>80 %</td></tr>
+</table></div>
+<p>位元 = SYNC（1 tq）+ TSEG1 + TSEG2；取樣點在 TSEG1 結束，傳送點在 SYNC 開始。can_rx_i 經兩級同步（2 個 pclk 延遲），建議 tq ≥ 3 個 pclk。</p>
+<p>CTRL.INIT：寫入 CTRL.INIT=1 後，<code>can_tx_o</code> 在 1 個 pclk 內變為隱性（1）。這是暫存器寫入生效的延遲（CTRL 在 APB ACCESS 那一拍的時脈邊緣更新），屬正常行為，不是錯誤。</p>
+</section>
+
+<section id="clock-reset-irq">
+<h2><span class="n">8</span>時脈、重置與中斷</h2>
+<ul>
+  <li>時脈：單一時脈 <code>pclk</code>；外部腳位輸入在內部做兩級同步，沒有第二個時脈域。位元時序全部以 pclk 計數，pclk 頻率決定可達的位元率精度。</li>
+  <li>重置：<code>presetn</code> 非同步低態有效，所有控制暫存器與 FIFO 指標清除（FIFO 儲存陣列不重置，空時內容無意義）。重置後輸出：CTRL.INIT=1（離線），can_tx_o=1（隱性），irq_o=0；TEC=REC=0。</li>
+  <li>中斷：<code>irq_o</code> 高準位 = |(INT_STAT &amp; INT_EN)；W1C 位元寫 1 清除，準位型位元（RXNE）隨狀態自動清除。SoC PLIC source ID <b>7</b>。</li>
+</ul>
+</section>
+
+<section id="ppa">
+<h2><span class="n">9</span>PPA（含條件）</h2>
+<div class="tw"><table>
+<tr><th>項目</th><th class="num">數值</th><th>條件</th><th>來源</th><th>狀態</th></tr>
+<tr><td><strong>設計目標</strong></td><td class="num"><strong>500 MHz（2.0 ns）</strong></td><td>SoC 設計目標，全 SVT、SS 0.81 V / 125 °C（Hans 2026-11-26 決定）。本 IP 試合成在更嚴的 1.40 ns 已收斂（見下列），2.0 ns 有餘裕</td><td>—</td><td><span class="chip ok">達標（trial）</span></td></tr>
+<tr><td>面積</td><td>10.48 kGE<br>3,963 µm²</td><td>28 nm STDCELL_SVT SVT，ssg0p81v125c，DC X-2025.06-SP3 compile_ultra；kGE 以 STDCELL_NAND2_CELL（2 輸入 NAND x1）= 0.378 µm² 換算</td><td><code>ip/periph/apb_can/syn/work/summary.txt</code>、<code>area.rpt</code></td><td><span class="chip warn">trial</span></td></tr>
+<tr><td>頻率</td><td>1.40 ns（714 MHz）達成<br>WNS +0.074 ns</td><td>pclk 1.40 ns，uncertainty 0.05 ns，I/O delay 各 30 % 週期，輸入驅動 STDCELL_DRIVE_CELL（x2 buffer），輸出負載 5 fF</td><td><code>ip/periph/apb_can/syn/work/timing.rpt</code></td><td><span class="chip warn">trial</span></td></tr>
+<tr><td>功耗</td><td>動態 1.9853 mW<br>漏電 50.5227 uW</td><td>DC report_power，預設切換率（無 SAIF），714 MHz</td><td><code>ip/periph/apb_can/syn/work/power.rpt</code></td><td><span class="chip warn">trial</span></td></tr>
+</table></div>
+<p class="note">trial = DC 試合成，無 DFT／實體資訊；sign-off = APR 後 PT 多角落。重跑：<code>ip/periph/apb_can/syn/run_dc.sh</code>（報告在 <code>syn/work/</code>，不進版控）。</p>
+</section>
+
+<section id="verification">
+<h2><span class="n">10</span>驗證狀態</h2>
+<div class="tw"><table>
+<tr><th>項目</th><th>結果</th><th>工具</th><th>證據</th></tr>
+<tr><td>Unit testbench</td><td>PASS，129 個 APB 檢查、0 錯誤；56 個框端對端比對（隨機標準 / 延伸 / 遙控、DLC 0–9）；8 個框與獨立撰寫的框架產生器逐位元比對；行為級節點以 ±1.5 % 位元率送框；獨立匯流排監看器檢查 CRC；仲裁、濾波、ACK 錯誤→error passive、內部迴路、錯誤注入重送、bus-off 恢復、ONESHOT、ABORT</td><td>VCS X-2025.06-SP1</td><td><code>ip/periph/apb_can/dv/run_unit.sh</code> → <code>work/sim.log</code></td></tr>
+<tr><td>Code coverage（DUT 模組）</td><td>line 95.95 %、cond 79.27 %、toggle 97.72 %、FSM 35.42 %、branch 94.17 %</td><td>VCS urg</td><td><code>ip/periph/apb_can/work/urg/dashboard.txt</code></td></tr>
+<tr><td>暫存器自動測試</td><td>重置值、讀寫、PSTRB、未對應偏移 PSLVERR 全過</td><td>regtool 產生的 TB include</td><td><code>dv/apb_can_regs_tb.svh</code></td></tr>
+<tr><td>APB4 協定檢查</td><td>dut_a: 2527 筆傳輸 0 fail；dut_b: 1030 筆傳輸 0 fail</td><td>共用 apb4_checker（SVA）</td><td><code>ip/bus/axi2apb/sva/apb4_checker.sv</code></td></tr>
+<tr><td>Lint</td><td>0 error / 0 warning（waiver 4 條，皆為寫法風格類並附理由）</td><td>SpyGlass X-2025.06-SP1 lint/lint_rtl（rtl_handoff）</td><td><code>lint/apb_can.awl</code>、<code>build/lint/apb_can/</code></td></tr>
+<tr><td>內部參考模型對接</td><td>兩節點共用同一條 wired-AND 匯流排；待內部參考環境接上</td><td>內部參考環境</td><td>僅內部，交付版不含</td></tr>
+</table></div>
+</section>
+
+<section id="limitations">
+<h2><span class="n">11</span>限制與已知問題</h2>
+<ul>
+  <li>不主動產生 overload frame；間歇欄位出現顯性位元時視為 SOF。</li>
+  <li>不支援 CAN FD、時間觸發 CAN、三重取樣。</li>
+  <li>接收端在錯誤旗標後第一個位元為顯性時的 REC +8 規則未實作（只影響 REC 累加速度）。</li>
+  <li>INIT 不清除 TEC / REC（bus-off 時進 INIT 例外）。</li>
+  <li>無其他已知問題（截至 commit <code>abba4c3</code>）。</li>
+</ul>
+</section>
+
+<section id="integration">
+<h2><span class="n">12</span>整合注意事項與交付內容</h2>
+<ul>
+  <li>Filelist：<code>ip/periph/apb_can/rtl/apb_can.f</code>（路徑相對 repo 根目錄）；頂層模組 <code>apb_can</code>；Verilog-2001。</li>
+  <li>SDC：單一時脈 <code>pclk</code>；<code>presetn</code> 設 false path（非同步重置，建議外部同步解除）。can_tx_o / can_rx_i 為慢速訊號（≤ 1 Mbit/s），以收發器的 I/O 預算設定 delay 即可。</li>
+  <li>CDC：外部輸入（can_rx_i）為非同步訊號，核心內已有兩級同步器，CDC 工具可依此 waive。</li>
+  <li>外部需接 CAN 收發器；匯流排端接與 ESD 保護在板級處理。</li>
+  <li>交付檔案：<code>rtl/</code>（RTL + filelist）、<code>regs/apb_can.json</code>、<code>sw/apb_can_regs.h</code>、<code>docs/apb_can_datasheet.html</code>、<code>docs/apb_can.html</code>、<code>docs/apb_can_regs.html</code>、<code>dv/</code>（unit TB、BFM、<code>run_unit.sh</code>）、<code>lint/apb_can.awl</code>、<code>syn/</code>（DC 試合成腳本）、<code>ip.json</code>。</li>
+</ul>
+</section>
+
+<section id="revision">
+<h2><span class="n">13</span>修訂紀錄</h2>
+<div class="tw"><table>
+<tr><th>版本</th><th>日期</th><th>內容</th></tr>
+<tr><td>1.0</td><td>2026-11-26</td><td>初版：RTL、暫存器、unit TB、lint、DC 試合成</td></tr>
+</table></div>
+</section>
+
+</main></body>
+</html>

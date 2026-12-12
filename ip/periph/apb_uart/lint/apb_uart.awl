@@ -1,0 +1,7 @@
+####################################################################################################
+# apb_uart SpyGlass lint waivers (reviewed 2026-11-26)
+####################################################################################################
+waive -rules {STARC05-2.11.3.1} -regexp -msg {Combinational and sequential parts of an FSM 'apb_uart\.(bcnt|rst_q|rx_sub)' described in same always block} -comment {Baud counter, RX state and RX sub-bit counter use single-always style deliberately; next-state logic is small and local, synthesis results are equivalent.}
+waive -rules {W415a} -regexp -msg {Signal rx_sub is being assigned multiple times.*} -comment {rx_sub increments by default every tick; START detection and start-bit confirmation intentionally override it (last-write-wins).}
+# W240 pprot waiver approved by Hans in the project thread, 2026-11-29
+waive -du {apb_uart} -rules {W240} -regexp -msg {Input 'pprot\[2:0\]' declared but not read.*} -comment {APB pprot is accepted but not checked: the block makes no secure/privileged access distinction.}

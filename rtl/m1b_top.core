@@ -1,0 +1,55 @@
+CAPI=2:
+# SPDX-License-Identifier: LicenseRef-WiSilicon-Proprietary
+name: "wisilicon:m1b:top:0.1.0"
+
+filesets:
+  rtl:
+    depend:
+      - "wisilicon:m1b:core:0.1.0"
+    files:
+      - cpu_m1b_top.v
+      - cpu_m1b_lockstep.v
+      - ibus_pipe2legacy.v
+      - dbus_pipe2legacy.v
+      - cpu_m1b_dcls_top.v
+    file_type: systemVerilogSource
+  axil:
+    files:
+      - axil_bridge.v
+      - cpu_m1b_axil_top.v
+    file_type: systemVerilogSource
+
+parameters:
+  RV32A: {datatype: int, paramtype: vlogparam}
+  PMP_ENTRIES: {datatype: int, paramtype: vlogparam}
+  BTB_ENTRIES: {datatype: int, paramtype: vlogparam}
+  LOCKSTEP: {datatype: int, paramtype: vlogparam}
+
+targets:
+  default:
+    filesets: [rtl]
+    toplevel: cpu_m1b_top
+  lint:
+    filesets: [rtl]
+    toplevel: cpu_m1b_top
+    parameters: [RV32A, PMP_ENTRIES, BTB_ENTRIES]
+    flow: lint
+    flow_options:
+      tool: verilator
+      verilator_options: [-Wno-fatal]
+  lint_dcls:
+    filesets: [rtl]
+    toplevel: cpu_m1b_dcls_top
+    parameters: [LOCKSTEP=1, RV32A, PMP_ENTRIES, BTB_ENTRIES]
+    flow: lint
+    flow_options:
+      tool: verilator
+      verilator_options: [-Wno-fatal]
+  lint_axil:
+    filesets: [rtl, axil]
+    toplevel: cpu_m1b_axil_top
+    parameters: [BTB_ENTRIES]
+    flow: lint
+    flow_options:
+      tool: verilator
+      verilator_options: [-Wno-fatal]

@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: LicenseRef-WiSilicon-Proprietary
+# Copyright (c) 2026 WiSilicon. All rights reserved.
+# Magpie_M1A — see LICENSE for terms.
+# apb_timer register map -- source of truth. Run:
+#   python3 ip/common/regs/regtool.py ip/periph/apb_timer/regs/apb_timer.yaml
+name: apb_timer
+title: APB4 Timer
+version: "1.1"
+addr_bits: 12
+desc: |
+  兩個獨立的 32 位元遞減計數器（通道 0、1），各有 8 位元預除器。
+  模式：週期（到 0 後重載 LOAD）、單次（到 0 後停止並自動關閉）、自由執行（到 0 後繞回 0xFFFFFFFF）。
+  計數到 0 時設定 CHn_IS.EXP；dbg_halt_i=1 時兩個通道暫停計數。
+  週期模式的中斷週期 = (LOAD + 1) × (PRESC + 1) 個 PCLK。
+registers:
+  - name: CH_LOAD
+    offset: 0x00
+    count: 2
+    stride: 0x20
+    swmod: true
+    wprot: true
+    desc: 通道 {n} 重載值。寫入時立即把計數器設為此值並重置預除器。
+    fields:
+      - {name: VAL, bits: "31:0", access: RW, reset: 0, desc: 重載值}
+
+  - name: CH_VALUE
+    offset: 0x04
+    count: 2
+    stride: 0x20
+    desc: 通道 {n} 目前計數值。
+    fields:
+      - {name: VAL, bits: "31:0", access: RO, desc: 計數值}
+
+  - name: CH_CTRL
+    offset: 0x08
+    count: 2
+    stride: 0x20
+    wprot: true
+    swmod: true
+    desc: 通道 {n} 控制。
+    fields:
+      - {name: PRESC, bits: "15:8", access: RW, reset: 0, desc: 預除：每 PRESC+1 個 PCLK 計數一次}
+      - {name: IE, bits: 3, access: RW, reset: 0, desc: 到期中斷致能}
+      - name: MODE
+        bits: "2:1"
+        access: RW
+        reset: 0
+        desc: 計數模式（3 保留，行為同 0）
+        enum:
+          - {name: PERIODIC, value: 0, desc: 到 0 後重載 LOAD}
+          - {name: ONESHOT, value: 1, desc: 到 0 後停在 0，EN 自動清為 0}
+          - {name: FREERUN, value: 2, desc: 到 0 後繞回 0xFFFFFFFF}
+      - {name: EN, bits: 0, access: RW, reset: 0, hwwe: true, desc: 計數致能（單次模式到期時硬體清為 0）}
+
+  - name: CH_IS
+    offset: 0x0C
+    count: 2
+    stride: 0x20
+    desc: 通道 {n} 中斷狀態，寫 1 清除。
+    fields:
+      - {name: EXP, bits: 0, access: W1C, desc: 計數器到 0}
+
+  # ---------------- safety extension (SAFETY=1; HSR-TMR-01..02) ----------------
+  # With SAFETY=0 these registers exist but have no effect.
+  - name: SFT_CTRL
+    offset: 0x40
+    wprot: true
+    swmod: true
+    desc: 安全控制。上鎖後不可寫。
+    fields:
+      - {name: DUAL, bits: 0, access: RW, reset: 0, desc: "雙 channel 模式（HSR-TMR-02）：channel 1 使用 channel 0 的 LOAD / CTRL，自下一次寫 CH_LOAD0 起逐拍比對兩者的計數值與到期事件"}
+
+  - name: SFT_LOCK
+    offset: 0x44
+    swmod: true
+    rwtest: false
+    desc: 一次性鎖定（HSR-TMR-01）。LOCK 寫 1 後 CH_LOAD、CH_CTRL、SFT_CTRL 的寫入被忽略，直到重置。
+    fields:
+      - {name: LOCK, bits: 0, access: W1S, reset: 0, desc: 寫 1 上鎖；只有重置能解除}
+
+  - name: SFT_STAT
+    offset: 0x48
+    desc: 安全狀態（唯讀）。CMPERR、PERR 保持到重置並送出 safety_req_o。
+    fields:
+      - {name: CMPERR, bits: 4, access: RO, desc: 雙 channel 比對不一致}
+      - {name: ARMED, bits: 3, access: RO, desc: 雙 channel 比對進行中}
+      - {name: PERR, bits: 2, access: RO, desc: 受保護暫存器 parity 錯誤}
+      - {name: LOCKED, bits: 1, access: RO, desc: 已上鎖且鎖定生效}
+      - {name: SAFETY, bits: 0, access: RO, desc: 參數 SAFETY}
+
+  - name: IPID
+    offset: 0xFFC
+    desc: IP 識別碼。
+    fields:
+      - {name: CODE, bits: "31:16", access: RO, value: 0x544D, desc: "'TM'"}
+      - {name: MAJOR, bits: "15:8", access: RO, value: 1, desc: 主版本}
+      - {name: MINOR, bits: "7:0", access: RO, value: 1, desc: 次版本}

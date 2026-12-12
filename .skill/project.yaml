@@ -1,0 +1,8 @@
+version: 1
+name: magpie-m1b
+docs: false
+scope: Magpie M1B P2.0 cpu_m1b_top (3-stage core; RV32IMC + Zba/Zbb/Zbs + Zicond, options RV32A / PMP / NMI / bus errors / debug)
+design:
+  backend: filelist
+  top: cpu_m1b_top
+  filelists: [rtl/filelist.f]

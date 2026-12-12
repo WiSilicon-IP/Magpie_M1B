@@ -1,0 +1,10 @@
+####################################################################################################
+# soc_mem_t28 SpyGlass lint waivers (reviewed 2026-11-26)
+# All apply only to the READ_ONLY=1 / single-bank (ROM) parameter set, where the write path and the
+# bank-select register are unused by construction; the SRAM parameter set is clean without waivers.
+####################################################################################################
+waive -rules {W240} -regexp -msg {Input 'wdata\[31:0\]' declared but not read.*} -comment {ROM configuration: write data has no destination; port kept for the common register-bus contract.}
+waive -rules {W528} -regexp -msg {Variable 'bweb\[31:0\]' set but not read.*} -comment {ROM configuration: byte-write mask only drives RAM banks.}
+waive -rules {W528} -regexp -msg {Variable 'rbank_q' set but not read.*} -comment {Single-bank configuration: no read-data mux, bank register is constant and removed by synthesis.}
+waive -rules {W528} -regexp -msg {Variable 'g_bank\[[0-9]+\]\.web' set but not read.*} -comment {ROM configuration: ROM cell has no write enable.}
+

@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LicenseRef-WiSilicon-Proprietary
+# Copyright (c) 2026 WiSilicon. All rights reserved.
+# Magpie_M1A — see LICENSE for terms.
+# reviewer: V3 sign-off lane, reviewed 2026-11-27
+# soc_mem_ecc (SECDED wrapper, v1.3b) waivers
+waive -du {soc_mem_ecc} -rules {W416} -msg {.*ecc_addr15.*} -regexp -comment {ecc_addr15 deliberately zero-extends the bank word index (12..15 bits) to the 15-bit address field folded into the SECDED code; the narrower argument is intended.}
+waive -du {soc_mem_ecc} -rules {STARC05-2.11.3.1} -msg {.*wstate.*} -regexp -comment {Write/read-modify-write FSM written as one registered always block; small and local, synthesis equivalent.}
+waive -du {soc_mem_ecc} -rules {W415a STARC05-2.2.3.3} -msg {.*(ecc_ce_o|ecc_ue_o|ecc_addr_o).*} -regexp -comment {Error-report pulses default to 0 each cycle and are set by the read-fix or RMW-fix cycle (last write wins). A read fix and an RMW2 cannot coincide: reads are held off (busy) during read-modify-write.}
+waive -du {soc_mem_ecc} -rules {W528} -msg {Variable '(rmw_pend|mem_d).*' set but not read.*} -regexp -comment {rmw_pend is a reset-only leftover (no reader, removed by synthesis; cleanup tracked); mem_d (write codeword) is unused in the read-only ROM configuration.}
+waive -du {soc_mem_ecc} -rules {FlopEConst} -msg {.*w_idx_q.*} -regexp -comment {ROM configuration (READ_ONLY=1): writes are rejected, so the write-index register never loads; active in the SRAM configuration.}
+
+# --- R2 scrubber (int/v2.0, parameter SCRUB) -- P1.7 sign-off lane, reviewed 2026-12-06 -----------
+waive -du {soc_mem_ecc} -rules {W415a STARC05-2.2.3.3} -msg {.*(s_chk_q|s_wb_q|s_due_q).*} -regexp -comment {Scrubber state flags: set by one event and cleared later in the same clocked block (s_chk_q: captured on s_rd_q, cleared on s_decide; s_wb_q: set on a correctable scrub read, cleared once written back or dropped; s_due_q: set by the interval timer, cleared on advance / stale re-read). The clear is the intended priority (last write wins); s_rd needs ~s_chk_q, so a capture and a decide never coincide.}
+waive -du {soc_mem_ecc} -rules {W528} -msg {Variable '(s_single|s_tmr_hit|s_advance|s_data_q.*)' set but not read.*} -regexp -comment {Default SCRUB=0 only: these scrubber terms are read inside if (SCRUB != 0) of the state block (soc_mem_ecc.v); with SCRUB=1 they are live (lint re-run with SCRUB=1, see P1.7 sign-off notes).}
+# SCRUB=0 coding artefact -- RTL fix deferred to v2.1 (release errata ERRATA-V20-LINT); DC compile removes all s_* cells, build/signoff/sg_dc_ecc/cmp.log:
+# with SCRUB=0 the scrubber registers are assigned only in the async-reset branch, so SpyGlass and DC
+# elaborate them as reset-enabled latches with constant D (DC elaborate: 20 latches SRAM / 17 ROM).
+# compile_ultra removes all of them (0 latches, no s_* cells in the SCRUB=0 netlists; SCRUB=1 has no
+# latches at all; build/signoff/sg_dc_ecc/cmp.log). Fix: give the SCRUB=0 case an else branch that
+# assigns the s_* registers their reset constants (or move their reset under SCRUB != 0).
+waive -du {soc_mem_ecc} -rules {InferLatch} -msg {.*'(s_chk_q|s_tmr_q.*|s_idx_q.*|s_stale_q|s_syn_q.*|s_due_q|s_rd_q|s_wb_q|s_data_q.*)'.*} -regexp -comment {RTL fix deferred to v2.1 (ERRATA-V20-LINT); no latch after compile: SCRUB=0 scrubber registers assigned only under !rst_n elaborate as reset-enabled latches with constant D; their outputs are unused with SCRUB=0 (s_rd, s_wb_go and the report path are gated by SCRUB != 0) and DC compile removes them all (0 latches in the netlist).}
+waive -du {soc_mem_ecc} -rules {STARC05-1.3.1.3} -msg {.*used as non-reset/synchronous-reset at instance 'soc_mem_ecc\.s_[a-z_]+_reg.*} -regexp -comment {RTL fix deferred to v2.1 (ERRATA-V20-LINT); no latch after compile: same SCRUB=0 artefact as the InferLatch waiver above (rst_n is the enable of the constant scrubber latches); disappears with the fix.}

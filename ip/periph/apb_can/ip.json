@@ -1,0 +1,29 @@
+{
+  "id": "periph.apb_can",
+  "name": "apb_can",
+  "version": "1.0",
+  "kind": "peripheral",
+  "description": "CAN 2.0A/B controller, 1 TX buffer, 4-frame RX FIFO, 2 acceptance filters, bus-off recovery",
+  "license": "Apache-2.0 (clean-room, WiSilicon Magpie)",
+  "bus": { "protocol": "apb4", "role": "subordinate", "addr_bits": 12, "wait_states": 0, "pslverr": "unmapped offsets" },
+  "clock_reset": { "clock": "pclk", "clock_enable": "pclken", "reset": "presetn", "reset_type": "async-active-low" },
+  "interrupts": [ { "name": "irq_o", "type": "level-high", "plic_source": 7 } ],
+  "pins": [
+    { "name": "can_tx_o", "dir": "out", "width": 1 }, { "name": "can_rx_i", "dir": "in", "width": 1 }
+  ],
+  "soc_base": "0x10006000",
+  "ipid": "0x43410100 @ 0xFFC",
+  "files": {
+    "regs_spec": "regs/apb_can.json",
+    "filelist": "rtl/apb_can.f",
+    "top": "rtl/apb_can.v",
+    "c_header": "sw/apb_can_regs.h",
+    "manual": "docs/apb_can.html",
+    "register_table": "docs/apb_can_regs.html",
+    "testbench": "dv/tb_apb_can.sv",
+    "unit_run": "dv/run_unit.sh",
+    "lint_waivers": "lint/apb_can.awl",
+    "syn": "syn/run_dc.sh"
+  },
+  "generator": "ip/common/regs/regtool.py"
+}

@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>axi2apb Datasheet</title>
+<meta name="magpie:doc" content="datasheet">
+<meta name="magpie:ip" content="bus.axi2apb">
+<meta name="magpie:version" content="0.1.0">
+<style>
+:root{--bg:#ffffff;--fg:#1b2026;--muted:#5b6672;--line:#d6dbe0;--panel:#f5f7f8;--accent:#0f6e6a;
+--ok:#2d7a3a;--okbg:#e3f2e5;--warn:#a45a00;--warnbg:#fbefdc;--bad:#b0322b;--badbg:#f8e4e2}
+@media (prefers-color-scheme:dark){:root{--bg:#14181c;--fg:#e4e8ec;--muted:#9aa5b0;--line:#2e3740;--panel:#1b2127;
+--accent:#4cc2b9;--ok:#6fcf7e;--okbg:#173320;--warn:#f0a94a;--warnbg:#3a2a12;--bad:#f07a72;--badbg:#3d1c1a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14.5px/1.65 "Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 16px 64px}
+header{border-bottom:2px solid var(--accent);padding-bottom:14px;margin-bottom:6px}
+.brand{font:600 12px/1 Consolas,monospace;letter-spacing:.08em;color:var(--accent);text-transform:uppercase}
+h1{font-size:28px;margin:6px 0 2px}
+.sub{color:var(--muted)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:var(--muted);margin-top:8px}
+h2{font-size:18px;margin:34px 0 10px;padding-top:6px;border-top:1px solid var(--line)}
+h2 .n{color:var(--accent);font-family:Consolas,monospace;margin-right:8px}
+h3{font-size:15px;margin:20px 0 6px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{border-bottom:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--panel);color:var(--muted);font-size:12px;letter-spacing:.03em}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:5px;margin:8px 0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+code{font-family:Consolas,"IBM Plex Mono",monospace;font-size:.9em}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:10px 12px;overflow-x:auto;font:12.5px/1.55 Consolas,monospace}
+.chip{display:inline-block;font-size:11.5px;font-weight:700;padding:0 8px;border-radius:10px;line-height:20px}
+.ok{background:var(--okbg);color:var(--ok)}.warn{background:var(--warnbg);color:var(--warn)}.bad{background:var(--badbg);color:var(--bad)}
+.feat{columns:2 320px;padding-left:18px}
+.fig{border:1px solid var(--line);border-radius:5px;padding:10px;overflow-x:auto;background:var(--panel)}
+.fig svg{display:block;width:100%;height:auto;min-width:640px}
+.fig svg .box{fill:var(--bg);stroke:var(--fg);stroke-width:1.3}
+.fig svg .hi{fill:var(--okbg);stroke:var(--accent);stroke-width:1.5}
+.fig svg text{fill:var(--fg);font:13px system-ui,sans-serif}
+.fig svg .s{fill:var(--muted);font-size:11px}
+.fig svg .ln{stroke:var(--fg);stroke-width:1.5;fill:none}
+.cap{font-size:12px;color:var(--muted);margin-top:4px}
+.note{background:var(--warnbg);border-radius:4px;padding:10px 14px}
+@media print{h2{break-after:avoid}.tw,.fig{break-inside:avoid}}
+</style>
+</head>
+<body><main>
+
+<header>
+  <div class="brand">Magpie_M1A · Datasheet</div>
+  <h1>axi2apb</h1>
+  <div class="sub">AXI4 slave 轉 APB4 master 橋，含 PSEL 解碼與 PCLKEN 時脈致能</div>
+  <div class="meta">
+    <span>design_id <code>bus.axi2apb</code></span>
+    <span>version 0.2.0</span>
+    <span>RTL commit <code>3864958</code></span>
+    <span>date 2026-11-26</span>
+    <span>status <span class="chip warn">draft</span></span>
+  </div>
+</header>
+
+<section id="overview">
+<h2><span class="n">1</span>概述與特色</h2>
+<p>axi2apb 把 AXI4 交易轉成 APB4 傳輸，並依位址選出一個 APB completer。在 Magpie_M1A SoC 中它掛在互連 axi_xbar 的 slave 埠 4，後面接 UART、I2C、SPI、GPIO、Timer、WDT、CAN 與 SYSCTL 共 8 個 APB 周邊。面向 SoC 整合者與周邊設計者。</p>
+<ul class="feat">
+  <li>AXI4 slave：INCR / WRAP / FIXED burst（AxLEN ≤ 255）、narrow（AxSIZE ≤ 2），32 位元資料</li>
+  <li>APB4 master：PPROT、PSTRB、PREADY wait state、PSLVERR；讀取時 PSTRB = 0</li>
+  <li>每個 AXI beat 一次 APB 傳輸；PSLVERR → SLVERR，寫回應取所有 beat 最嚴重者</li>
+  <li>16 個 4 KB slot，<code>NSLV</code> 條 PSEL；空 slot 與視窗外位址回 DECERR，不產生 APB 存取</li>
+  <li>同頻 0 wait 單拍讀 4 拍、單拍寫 5 拍（含位址握手拍）</li>
+  <li>APB 與 AXI 同時脈，<code>pclken</code> 時脈致能，周邊不必改即可分頻</li>
+</ul>
+</section>
+
+<section id="block-diagram">
+<h2><span class="n">2</span>方塊圖</h2>
+<div class="fig">
+<svg viewBox="0 0 760 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="axi2apb block diagram">
+  <rect class="box" x="10" y="70" width="130" height="90" rx="4"/><text x="75" y="100" text-anchor="middle">AXI4 slave</text><text class="s" x="75" y="120" text-anchor="middle">AW / W / B</text><text class="s" x="75" y="138" text-anchor="middle">AR / R</text>
+  <rect class="hi" x="180" y="30" width="170" height="170" rx="4"/>
+  <text x="265" y="54" text-anchor="middle">請求與狀態機</text>
+  <text class="s" x="265" y="76" text-anchor="middle">AW / AR round-robin</text>
+  <text class="s" x="265" y="94" text-anchor="middle">標頭暫存 (id, addr, len…)</text>
+  <text class="s" x="265" y="112" text-anchor="middle">burst 位址產生</text>
+  <text class="s" x="265" y="130" text-anchor="middle">IDLE→SETUP→ACCESS→RESP</text>
+  <text class="s" x="265" y="148" text-anchor="middle">DECERR 路徑 (WDRAIN/RDERR)</text>
+  <rect class="hi" x="390" y="30" width="150" height="80" rx="4"/>
+  <text x="465" y="58" text-anchor="middle">slot 解碼</text>
+  <text class="s" x="465" y="78" text-anchor="middle">slot = ADDR[15:12]</text>
+  <text class="s" x="465" y="96" text-anchor="middle">slot &lt; NSLV → PSEL</text>
+  <rect class="hi" x="390" y="130" width="150" height="70" rx="4"/>
+  <text x="465" y="158" text-anchor="middle">回應多工</text>
+  <text class="s" x="465" y="178" text-anchor="middle">PRDATA / PREADY / PSLVERR</text>
+  <path class="ln" d="M140 115 H180 M350 70 H390 M350 165 H390"/>
+  <rect class="box" x="590" y="30" width="160" height="170" rx="4"/>
+  <text x="670" y="54" text-anchor="middle">APB4 匯流排</text>
+  <text class="s" x="670" y="76" text-anchor="middle">PADDR PWRITE PWDATA</text>
+  <text class="s" x="670" y="94" text-anchor="middle">PSTRB PPROT PENABLE</text>
+  <text class="s" x="670" y="112" text-anchor="middle">PSEL[NSLV-1:0]</text>
+  <text class="s" x="670" y="140" text-anchor="middle">0 UART … 6 CAN, 7 SYSCTL</text>
+  <path class="ln" d="M540 70 H590 M590 165 H540"/>
+  <text class="s" x="180" y="226">單一時脈域 clk；APB 狀態轉移以 pclken 限定</text>
+</svg>
+</div>
+<div class="cap">圖 1. axi2apb 架構（Magpie_M1A 設定 NSLV = 8）。</div>
+</section>
+
+<section id="interfaces">
+<h2><span class="n">3</span>介面與腳位</h2>
+<div class="tw"><table>
+<tr><th>訊號</th><th>方向</th><th class="num">寬度</th><th>時脈域</th><th>說明</th></tr>
+<tr><td><code>clk</code></td><td>in</td><td class="num">1</td><td>—</td><td>系統時脈（APB 也用它）</td></tr>
+<tr><td><code>rst_n</code></td><td>in</td><td class="num">1</td><td>clk（非同步確立）</td><td>低態有效重置</td></tr>
+<tr><td><code>pclken</code></td><td>in</td><td class="num">1</td><td>clk</td><td>APB 時脈致能；綁 1 表示 PCLK = ACLK</td></tr>
+<tr><td><code>s_axi_aw{id,addr,len,size,burst,prot,valid}</code> / <code>s_axi_awready</code></td><td>in / out</td><td class="num">IDW,AW,8,3,2,3,1 / 1</td><td>clk</td><td>寫位址</td></tr>
+<tr><td><code>s_axi_w{data,strb,last,valid}</code> / <code>s_axi_wready</code></td><td>in / out</td><td class="num">32,4,1,1 / 1</td><td>clk</td><td>寫資料；WLAST 不使用（beat 數取自 AWLEN）</td></tr>
+<tr><td><code>s_axi_b{id,resp,valid}</code> / <code>s_axi_bready</code></td><td>out / in</td><td class="num">IDW,2,1 / 1</td><td>clk</td><td>寫回應</td></tr>
+<tr><td><code>s_axi_ar{id,addr,len,size,burst,prot,valid}</code> / <code>s_axi_arready</code></td><td>in / out</td><td class="num">同 AW</td><td>clk</td><td>讀位址</td></tr>
+<tr><td><code>s_axi_r{id,data,resp,last,valid}</code> / <code>s_axi_rready</code></td><td>out / in</td><td class="num">IDW,32,2,1,1 / 1</td><td>clk</td><td>讀資料</td></tr>
+<tr><td><code>paddr</code></td><td>out</td><td class="num">AW</td><td>clk</td><td>字組對齊完整位址 <code>{ADDR[31:2], 2'b00}</code>，周邊取 [11:0]</td></tr>
+<tr><td><code>psel</code></td><td>out</td><td class="num">NSLV</td><td>clk</td><td>每個 completer 一條，至多一條為 1</td></tr>
+<tr><td><code>penable</code>, <code>pwrite</code></td><td>out</td><td class="num">1, 1</td><td>clk</td><td>全匯流排共用</td></tr>
+<tr><td><code>pwdata</code>, <code>pstrb</code>, <code>pprot</code></td><td>out</td><td class="num">32, 4, 3</td><td>clk</td><td>PSTRB 讀取時為 0；PPROT = AxPROT</td></tr>
+<tr><td><code>prdata</code></td><td>in</td><td class="num">NSLV×32</td><td>clk</td><td>completer <em>i</em> 在 <code>[i*32 +: 32]</code></td></tr>
+<tr><td><code>pready</code>, <code>pslverr</code></td><td>in</td><td class="num">NSLV, NSLV</td><td>clk</td><td>每個 completer 一條</td></tr>
+<tr><td><code>s_axi_awlock</code>, <code>s_axi_awcache</code>, <code>s_axi_arlock</code>, <code>s_axi_arcache</code></td><td>in</td><td class="num">1, 4, 1, 4</td><td>clk</td><td>只用來驗證 AxCHK 控制欄位（PARITY &gt; 0）</td></tr>
+<tr><td><code>s_axi_awchk</code>, <code>s_axi_archk</code>, <code>s_axi_wchk</code> / <code>s_axi_bchk</code>, <code>s_axi_rchk</code></td><td>in / out</td><td class="num">AXCK, AXCK, 5 / BCK, RCK</td><td>clk</td><td>R11 AXI 檢查位元（IDW = 5：AXCK = 8、BCK = 2、RCK = 6）</td></tr>
+<tr><td><code>s_axi_hchk_in</code> / <code>s_axi_hchk_out</code></td><td>in / out</td><td class="num">5 / 5</td><td>clk</td><td>PARITY = 2：VALID/READY 反相副本</td></tr>
+<tr><td><code>paddr_chk</code>, <code>pctrl_chk</code>, <code>pwdata_chk</code>, <code>pstrb_chk</code></td><td>out</td><td class="num">4, 1, 4, 1</td><td>clk</td><td>APB_PARITY = 1：PADDR / {PENABLE, PWRITE, PPROT} / PWDATA / PSTRB 奇同位</td></tr>
+<tr><td><code>prdata_chk</code>, <code>presp_chk</code></td><td>in</td><td class="num">NSLV×4, NSLV</td><td>clk</td><td>APB_PARITY = 1：completer 的 PRDATA 與 {PSLVERR, PREADY} 奇同位</td></tr>
+<tr><td><code>par_inj_i</code> / <code>par_err_o</code></td><td>in / out</td><td class="num">2 / 1</td><td>clk</td><td>[0] AXI 請求檢查、[1] 內部暫存器與 APB 檢查的自我測試注入；錯誤脈衝（1 拍延遲）</td></tr>
+</table></div>
+<p>AXI：不使用 AxLOCK / AxCACHE（exclusive 一律回 OKAY，AXI 允許）。APB4：PSTRB、PPROT、PSLVERR 完整支援；PENABLE 為共用訊號。</p>
+</section>
+
+<section id="parameters">
+<h2><span class="n">4</span>參數</h2>
+<div class="tw"><table>
+<tr><th>參數</th><th>預設</th><th>合法範圍</th><th>說明 / 對面積的影響</th></tr>
+<tr><td><code>IDW</code></td><td>5</td><td>≥ 1</td><td>AXI ID 寬，Magpie 為互連 slave 端 ID 寬 5；只影響 ID 暫存器</td></tr>
+<tr><td><code>AW</code></td><td>32</td><td>&gt; WIN_BITS</td><td>位址寬</td></tr>
+<tr><td><code>NSLV</code></td><td>8</td><td>1 … 2^(WIN_BITS−SLOT_BITS)</td><td>APB completer 數；PSEL 寬度與 PRDATA 多工器隨之增加</td></tr>
+<tr><td><code>BASE</code></td><td><code>32'h1000_0000</code></td><td>對齊 2^WIN_BITS</td><td>APB 視窗基底</td></tr>
+<tr><td><code>WIN_BITS</code></td><td>16</td><td>&gt; SLOT_BITS</td><td>視窗 64 KB</td></tr>
+<tr><td><code>SLOT_BITS</code></td><td>12</td><td>12（AXI 4 KB 規則）</td><td>每個 completer 4 KB；需 ≥ 12 才能保證 burst 不跨 slot</td></tr>
+<tr><td><code>PARITY</code></td><td>0</td><td>0、1、2</td><td>R11：0 關閉（與 0.1.0 逐拍相同）；1 AXI parity 檢查與產生，並對內部暫存的位址、ID、長度、設定、資料、回應加 parity（取自輸入檢查位元，不重算）；2 再加握手檢查</td></tr>
+<tr><td><code>APB_PARITY</code></td><td>0</td><td>0、1（需 PARITY &gt; 0）</td><td>APB 側檢查位元；周邊支援後再開</td></tr>
+</table></div>
+<p><code>SLW</code> 為衍生參數，不可覆寫。</p>
+</section>
+
+<section id="registers">
+<h2><span class="n">5</span>暫存器摘要</h2>
+<p>N/A — axi2apb 沒有軟體可見暫存器。下表為 Magpie_M1A SoC v1 的 APB slot 配置（BASE = <code>0x1000_0000</code>，NSLV = 8）；各周邊的暫存器見其 datasheet。</p>
+<div class="tw"><table>
+<tr><th class="num">PSEL</th><th>周邊</th><th class="num">基底位址</th><th>說明</th></tr>
+<tr><td class="num">0</td><td>UART</td><td class="num"><code>0x1000_0000</code></td><td></td></tr>
+<tr><td class="num">1</td><td>I2C</td><td class="num"><code>0x1000_1000</code></td><td></td></tr>
+<tr><td class="num">2</td><td>SPI</td><td class="num"><code>0x1000_2000</code></td><td></td></tr>
+<tr><td class="num">3</td><td>GPIO</td><td class="num"><code>0x1000_3000</code></td><td></td></tr>
+<tr><td class="num">4</td><td>Timer</td><td class="num"><code>0x1000_4000</code></td><td></td></tr>
+<tr><td class="num">5</td><td>WDT</td><td class="num"><code>0x1000_5000</code></td><td></td></tr>
+<tr><td class="num">6</td><td>CAN</td><td class="num"><code>0x1000_6000</code></td><td></td></tr>
+<tr><td class="num">7</td><td>SYSCTL</td><td class="num"><code>0x1000_7000</code></td><td>系統控制</td></tr>
+<tr><td class="num">—</td><td>slot 8–15</td><td class="num"><code>0x1000_8000–0x1000_FFFF</code></td><td>DECERR，不產生 APB 存取</td></tr>
+</table></div>
+</section>
+
+<section id="operation">
+<h2><span class="n">6</span>功能說明與操作流程</h2>
+<div class="tw"><table>
+<tr><th>狀態</th><th>動作</th><th>離開條件</th></tr>
+<tr><td>IDLE</td><td>AWREADY / ARREADY（round-robin），暫存標頭並解碼 slot</td><td>寫且有效 → WDATA；寫且無效 → WDRAIN；讀且有效 → SETUP；讀且無效 → RDERR</td></tr>
+<tr><td>WDATA</td><td>WREADY = 1，暫存 WDATA / WSTRB</td><td>WVALID → SETUP</td></tr>
+<tr><td>SETUP</td><td>PSEL = 1，PENABLE = 0</td><td>pclken → ACCESS</td></tr>
+<tr><td>ACCESS</td><td>PSEL = 1，PENABLE = 1</td><td>pclken &amp; PREADY：寫最後 beat → BRESP，寫非最後 → WDATA，讀 → RRESP</td></tr>
+<tr><td>RRESP</td><td>RVALID，RLAST = 最後 beat，RRESP = PSLVERR ? SLVERR : OKAY</td><td>RREADY：最後 → IDLE，否則 → SETUP</td></tr>
+<tr><td>BRESP</td><td>BVALID，BRESP = 累計最嚴重回應</td><td>BREADY → IDLE</td></tr>
+<tr><td>WDRAIN</td><td>DECERR 寫：吞掉 AWLEN+1 個 W</td><td>最後一個 W → BRESP（DECERR）</td></tr>
+<tr><td>RDERR</td><td>DECERR 讀：回 ARLEN+1 拍 RDATA = 0、RRESP = DECERR</td><td>最後一拍 RREADY → IDLE</td></tr>
+</table></div>
+<p>burst 位址：INCR 第一拍可不對齊，之後對齊 AxSIZE 遞增；WRAP 在 (AxLEN+1)×2^AxSIZE 邊界回繞；FIXED 保持不變。只改低 12 位元（burst 不跨 4 KB）。</p>
+<h3>周邊端規則</h3>
+<p>APB completer 的傳輸在 <code>PSEL &amp; PENABLE &amp; PREADY &amp; pclken</code> 時完成，寫入與讀取副作用都在此時發生；wait-state 計數只在 pclken 時前進。</p>
+<h3>軟體觀點</h3>
+<p>橋對軟體透明。PSLVERR 會以 SLVERR 回到 CPU，空 slot 回 DECERR，M1A 都會進入 load/store access fault 例外。</p>
+<pre>#include &lt;stdint.h&gt;
+#define APB_BASE        0x10000000u
+#define APB_SLOT(n)     (APB_BASE + ((uint32_t)(n) &lt;&lt; 12))
+#define APB_UART        APB_SLOT(0)
+#define APB_SYSCTL      APB_SLOT(7)
+#define APB_UNUSED      APB_SLOT(8)   /* DECERR -&gt; access fault */
+
+static inline uint32_t apb_rd(uint32_t a)             { return *(volatile uint32_t *)a; }
+static inline void     apb_wr(uint32_t a, uint32_t v) { *(volatile uint32_t *)a = v; }
+static inline void     apb_wr8(uint32_t a, uint8_t v) { *(volatile uint8_t *)a = v; } /* PSTRB one lane */
+
+uint32_t apb_smoke(void) {
+    apb_wr8(APB_UART + 0x0u, 'A');    /* byte write: PSTRB = 4'b0001 */
+    return apb_rd(APB_SYSCTL + 0x0u); /* word read : PSTRB = 4'b0000 */
+}</pre>
+</section>
+
+<section id="timing">
+<h2><span class="n">7</span>時序</h2>
+<p>同頻（pclken = 1）、0 wait state、單拍交易；第 0 拍為 AXI 位址握手。拍數與頻率無關，試合成在 1.40 ns（約 714 MHz）收斂。</p>
+<div class="fig">
+<svg viewBox="0 0 760 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="axi2apb read and write timing">
+  <text class="s" x="150" y="18">0</text><text class="s" x="250" y="18">1</text><text class="s" x="350" y="18">2</text><text class="s" x="450" y="18">3</text><text class="s" x="550" y="18">4</text><text class="s" x="650" y="18">5</text>
+  <text x="10" y="44">讀 AR 握手</text><path class="ln" d="M130 50 H140 V34 H240 V50 H730"/>
+  <text x="10" y="74">PSEL</text><path class="ln" d="M130 80 H240 V64 H440 V80 H730"/>
+  <text x="10" y="104">PENABLE</text><path class="ln" d="M130 110 H340 V94 H440 V110 H730"/>
+  <text x="10" y="134">RVALID</text><path class="ln" d="M130 140 H440 V124 H540 V140 H730"/>
+  <text x="10" y="168">寫 AW / W 握手</text><path class="ln" d="M130 174 H140 V158 H340 V174 H730"/>
+  <text x="10" y="198">PSEL / PENABLE</text><path class="ln" d="M130 204 H340 V188 H540 V204 H730"/>
+  <text x="10" y="228">BVALID</text><path class="ln" d="M130 234 H540 V218 H640 V234 H730"/>
+  <text class="s" x="560" y="118">讀：握手後第 3 拍 RVALID</text>
+  <text class="s" x="560" y="186">寫：AW(0) W(1) SETUP(2) ACCESS(3) B(4)</text>
+</svg>
+</div>
+<div class="cap">圖 2. 單拍讀與單拍寫時序（PCLKEN = 1、0 wait）。寫的 PSEL 列在第 2–3 拍為高，PENABLE 只在第 3 拍為高。</div>
+<div class="tw"><table>
+<tr><th>情況</th><th class="num">拍數</th><th>說明</th></tr>
+<tr><td>單拍讀：AR 握手 → RVALID</td><td class="num">3（含握手 4）</td><td>IDLE → SETUP → ACCESS → RRESP</td></tr>
+<tr><td>單拍寫：AW 握手 → BVALID</td><td class="num">4（含握手 5）</td><td>IDLE → WDATA → SETUP → ACCESS → BRESP；W 同時備妥時</td></tr>
+<tr><td>每個 APB wait state</td><td class="num">+1</td><td>PREADY 低</td></tr>
+<tr><td>pclken 每 N 拍一次</td><td class="num">SETUP、ACCESS 各 ≥ N</td><td>APB 端以 pclken 計拍</td></tr>
+<tr><td>burst 每增加一拍</td><td class="num">讀 +3、寫 +3（0 wait、READY 立即）</td><td>每 beat 回到 SETUP</td></tr>
+<tr><td>DECERR（空 slot）</td><td class="num">讀 1 / 寫 2</td><td>不經 APB，直接回應</td></tr>
+</table></div>
+<p>內部參考橋在同頻 0 wait 下一筆為 6 拍，本橋不慢於參考。</p>
+</section>
+
+<section id="clock-reset-irq">
+<h2><span class="n">8</span>時脈、重置與中斷</h2>
+<ul>
+  <li>時脈：單一時脈域 <code>clk</code>；APB 用同一時脈加 <code>pclken</code>。SoC v1 綁 1。SETUP→ACCESS 與 ACCESS 結束只在 pclken = 1 的邊緣發生；進入 SETUP 跟隨 AXI 握手，可能落在 pclken = 0 的邊緣，從 PCLK 域看是提早開始的 setup phase。</li>
+  <li>重置：<code>rst_n</code> 非同步確立、低態有效；重置後狀態 IDLE、PSEL/PENABLE = 0、所有 AXI VALID = 0、AW 與 AR 同時到時先服務寫。請以同步釋放的 rst_n 驅動。</li>
+  <li>中斷：N/A — 不產生中斷；APB 錯誤以 SLVERR、空 slot 以 DECERR 回應給 AXI master。</li>
+</ul>
+</section>
+
+<section id="ppa">
+<h2><span class="n">9</span>PPA（含條件）</h2>
+<div class="tw"><table>
+<tr><th>項目</th><th class="num">數值</th><th>條件</th><th>來源</th><th>狀態</th></tr>
+<tr><td><strong>設計目標</strong></td><td class="num"><strong>500 MHz（2.0 ns）</strong></td><td>SoC 設計目標，全 SVT、SS 0.81 V / 125 °C（Hans 2026-11-26 決定）。本 IP 試合成在更嚴的 1.40 ns 已收斂（見下列），2.0 ns 有餘裕</td><td>—</td><td><span class="chip ok">達標（trial）</span></td></tr>
+<tr><td>面積（NSLV = 8，IDW = 5）</td><td class="num">750 µm² ≈ 1.98 kGE</td><td>28 nm STDCELL_SVT SVT, ssg0p81v125c, DC X-2025.06-SP3 compile_ultra -no_autoungroup；kGE 以 STDCELL_NAND2_CELL（2 輸入 NAND x1）= 0.378 µm² 換算</td><td><code>ip/bus/axi_xbar/syn/work/axi2apb/area.rpt</code></td><td><span class="chip warn">trial</span></td></tr>
+<tr><td>時序 / 目標</td><td class="num">1.40 ns，WNS +0.325 ns</td><td>clock uncertainty 0.05 ns、transition 0.05 ns，所有輸入/輸出 delay 0.42 ns，輸出負載 5 fF，驅動 STDCELL_DRIVE_CELL（x2 buffer）</td><td><code>ip/bus/axi_xbar/syn/work/axi2apb/qor.rpt</code></td><td><span class="chip warn">trial</span></td></tr>
+<tr><td>功耗</td><td class="num">動態 327 µW、漏電 10 µW</td><td>DC 預設 toggle 率，無 SAIF，1.40 ns；僅供數量級參考</td><td><code>ip/bus/axi_xbar/syn/work/axi2apb/power.rpt</code></td><td><span class="chip warn">trial</span></td></tr>
+<tr><td>面積（PARITY = 2，APB_PARITY = 1）</td><td class="num">1,171 µm² ≈ 3.10 kGE（+1.12）</td><td>同上；WNS +0.051 ns</td><td><code>ip/bus/axi_xbar/syn/work/axi2apb_p2/area.rpt</code></td><td><span class="chip warn">trial</span></td></tr>
+</table></div>
+<p class="note">trial = DC 試合成，無 DFT／實體資訊；sign-off = APR 後 PT 多角落。</p>
+</section>
+
+<section id="verification">
+<h2><span class="n">10</span>驗證狀態</h2>
+<div class="tw"><table>
+<tr><th>項目</th><th>結果</th><th>工具</th><th>證據</th></tr>
+<tr><td>Unit testbench（NSLV = 7，slot 7 驗 DECERR）</td><td>PASS 32/32（8 seed × pclken 分頻 1/2/3/5 × 4,000 筆，共 128,000 筆，約 70 萬讀 beat），scoreboard 0 失敗</td><td>VCS X-2025.06-SP1</td><td><code>ip/bus/axi2apb/dv/work/s*_d*.log</code></td></tr>
+<tr><td>系統 testbench（axi_xbar + 本橋，NSLV = 8）</td><td>PASS 36/36（12 seed × 分頻 1/2/3），共 216,000 筆</td><td>VCS X-2025.06-SP1</td><td><code>ip/bus/axi_xbar/dv/work/sys_s*_d*.log</code></td></tr>
+<tr><td>Code coverage（unit）</td><td>line 98.53 / cond 100 / toggle 95.79 / FSM 狀態 100、轉移 77.78 / branch 98.00 %</td><td>VCS urg</td><td><code>ip/bus/axi2apb/dv/work/urgReport/</code></td></tr>
+<tr><td>功能覆蓋</td><td>100 %（方向×burst×長度、size、回應、slot、PSEL×讀寫、PSLVERR×讀寫、PSTRB、PPROT、wait 0/1/2/≥3）</td><td>SV covergroup</td><td>同上 <code>groups.txt</code></td></tr>
+<tr><td>協定檢查 / SVA</td><td>0 fail（AXI4 檢查器、每個 PSEL 一顆 APB4 檢查器、PSEL one-hot、PENABLE 伴隨 PSEL）</td><td><code>sva/apb4_checker.sv</code>、<code>../axi_xbar/sva/axi4_checker.sv</code></td><td><code>urgReport/asserts.txt</code></td></tr>
+<tr><td>Lint</td><td>0 error / 0 warning（waiver 2：單一 always 區塊 FSM 的風格規則、WLAST 未使用）</td><td>SpyGlass X-2025.06-SP1，rtl_handoff lint/lint_rtl</td><td><code>ip/bus/axi_xbar/lint/work/sg_axi2apb/</code>、<code>lint/waivers.awl</code></td></tr>
+<tr><td>R11 介面保護（系統 testbench，PARITY = 2、APB_PARITY = 1）</td><td>PASS 16/16：誤報 0；橋相關故障（AXI 輸入、內部暫存器翻轉、PRDATA/回應檢查、PADDR/PWDATA 檢查位元、自我測試注入）全部偵測，延遲 1 拍（HSR: HSR-BUS-01、03、06、07、08）</td><td>VCS X-2025.06-SP1</td><td><code>ip/bus/axi_xbar/dv/work/par_s*_d*.log</code></td></tr>
+<tr><td>與 0.1.0 逐拍比對（HSR: HSR-BUS-09）</td><td>0 差異（PARITY = 0 與 2）</td><td>VCS</td><td><code>ref-mismatch=0</code></td></tr>
+<tr><td>獨立 RTL 審查</td><td>未發現協定或功能錯誤；pclken 進入 SETUP 的時機已寫入第 8 節</td><td>第二意見靜態審查</td><td><code>flow/jobs/bus-01/report.html</code></td></tr>
+<tr><td>參考 IP 對接（內部）</td><td>APB 端時序與內部參考橋比對由參考 IP 環境負責</td><td>testbench/</td><td>僅內部，交付版不含</td></tr>
+</table></div>
+<p>未覆蓋項目：FSM 4 條「交易中途重置回 IDLE」轉移（所有狀態皆到達，非重置轉移 100%）；<code>default</code> 分支（8 個狀態全部使用，不可達）；<code>AXI_C_AW_W_SAME</code>（設計上 AW 之後才收 W）。</p>
+</section>
+
+<section id="limitations">
+<h2><span class="n">11</span>限制與已知問題</h2>
+<ul>
+  <li>一次處理一筆 AXI 交易，讀寫不重疊。</li>
+  <li>burst 的 beat 之間 PSEL 回到 SETUP，沒有「同一 completer 連續存取不拉低 PSEL」的最佳化。</li>
+  <li>只支援 32 位元 AXI 資料寬；不支援非同步 PCLK（跨時脈域）。</li>
+  <li>交易中途重置未在模擬中驗證（列為後續測試）。</li>
+  <li>R11：內部的 beat 計數器與狀態機沒有 parity；burst 位址遞增後的 parity 由新位址重算（遞增器本身不在保護內）。PSEL 線沒有個別檢查位元。</li>
+  <li>除上述設計限制外，無已知功能問題（截至 commit <code>3864958</code>）。</li>
+</ul>
+</section>
+
+<section id="integration">
+<h2><span class="n">12</span>整合注意事項與交付內容</h2>
+<ul>
+  <li>Filelist：<code>ip/bus/axi2apb/rtl/axi2apb.v</code>；頂層模組 <code>axi2apb</code>。</li>
+  <li>Magpie_M1A 設定：<code>IDW=5, NSLV=8, BASE=32'h1000_0000</code>，<code>pclken</code> 綁 1；AXI 端接 axi_xbar 的 slave 埠 4，AxLOCK / AxCACHE 不接。</li>
+  <li>周邊必須以 <code>PSEL &amp; PENABLE &amp; PREADY &amp; pclken</code> 完成傳輸，並各自加 <code>pclken</code> 輸入；未接周邊的 slot 請 PREADY 綁 1、PSLVERR 綁 1，或調小 NSLV 讓它回 DECERR。</li>
+  <li>SDC：單一時脈 clk；rst_n 設 false path（同步釋放）。若 pclken 由除頻產生，APB 路徑可視需要設 multicycle（目前綁 1，不需要）。CDC：無。</li>
+  <li>交付檔案：RTL、datasheet（本文件）、IP 手冊 <code>docs/axi2apb.html</code>、APB4 協定檢查器 <code>sva/apb4_checker.sv</code>、unit TB 與 APB completer 模型（<code>dv/</code>）、<code>ip.json</code>。無暫存器，故無 C header。</li>
+  <li>R11（PARITY &gt; 0）：filelist 加 <code>ip/bus/axi_xbar/rtl/axi_par_lib.v</code>；AXI 端檢查位元接 axi_xbar 的 slave 埠 4；<code>par_err_o</code> 與 xbar 的 OR 後接 safety_evt[2]，<code>par_inj_i</code> 接 SYSCTL SAFETY_INJ。APB_PARITY = 1 需要周邊產生 prdata_chk / presp_chk。</li>
+</ul>
+</section>
+
+<section id="revision">
+<h2><span class="n">13</span>修訂紀錄</h2>
+<div class="tw"><table>
+<tr><th>版本</th><th>日期</th><th>內容</th></tr>
+<tr><td>0.1.0</td><td>2026-11-26</td><td>初版：AXI4→APB4 橋、8 個 slot（slot 7 SYSCTL）、pclken；回歸、覆蓋率、lint、DC 試合成結果</td></tr>
+<tr><td>0.2.0</td><td>2026-11-28</td><td>R11：PARITY / APB_PARITY 參數（預設 0 不變）、AXI 與 APB 檢查位元、內部暫存器 parity、握手監控、自我測試注入；新增 AxLOCK/AxCACHE 輸入</td></tr>
+</table></div>
+</section>
+
+</main></body>
+</html>

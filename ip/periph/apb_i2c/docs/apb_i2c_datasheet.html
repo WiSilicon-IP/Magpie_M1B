@@ -1,0 +1,262 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: LicenseRef-WiSilicon-Proprietary
+     Copyright (c) 2026 WiSilicon. All rights reserved. Magpie_M1A — see LICENSE for terms. -->
+<!-- generated from regs/apb_i2c.json + run reports; RTL commit abba4c3 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apb_i2c Datasheet</title>
+<meta name="magpie:doc" content="datasheet">
+<meta name="magpie:ip" content="periph.apb_i2c">
+<meta name="magpie:version" content="1.0">
+<style>
+:root{--bg:#ffffff;--fg:#1b2026;--muted:#5b6672;--line:#d6dbe0;--panel:#f5f7f8;--accent:#0f6e6a;
+--ok:#2d7a3a;--okbg:#e3f2e5;--warn:#a45a00;--warnbg:#fbefdc;--bad:#b0322b;--badbg:#f8e4e2}
+@media (prefers-color-scheme:dark){:root{--bg:#14181c;--fg:#e4e8ec;--muted:#9aa5b0;--line:#2e3740;--panel:#1b2127;
+--accent:#4cc2b9;--ok:#6fcf7e;--okbg:#173320;--warn:#f0a94a;--warnbg:#3a2a12;--bad:#f07a72;--badbg:#3d1c1a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14.5px/1.65 "Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 16px 64px}
+header{border-bottom:2px solid var(--accent);padding-bottom:14px;margin-bottom:6px}
+.brand{font:600 12px/1 Consolas,monospace;letter-spacing:.08em;color:var(--accent);text-transform:uppercase}
+h1{font-size:28px;margin:6px 0 2px}
+.sub{color:var(--muted)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:var(--muted);margin-top:8px}
+h2{font-size:18px;margin:34px 0 10px;padding-top:6px;border-top:1px solid var(--line)}
+h2 .n{color:var(--accent);font-family:Consolas,monospace;margin-right:8px}
+h3{font-size:15px;margin:20px 0 6px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{border-bottom:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--panel);color:var(--muted);font-size:12px;letter-spacing:.03em}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:5px;margin:8px 0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+code{font-family:Consolas,"IBM Plex Mono",monospace;font-size:.9em}
+.chip{display:inline-block;font-size:11.5px;font-weight:700;padding:0 8px;border-radius:10px;line-height:20px}
+.ok{background:var(--okbg);color:var(--ok)}.warn{background:var(--warnbg);color:var(--warn)}.bad{background:var(--badbg);color:var(--bad)}
+.feat{columns:2 320px;padding-left:18px}
+.fig{border:1px solid var(--line);border-radius:5px;padding:10px;overflow-x:auto;background:var(--panel)}
+.fig svg{display:block;width:100%;height:auto;min-width:640px}
+.fig svg .box{fill:var(--bg);stroke:var(--fg);stroke-width:1.3}
+.fig svg .hi{fill:var(--okbg);stroke:var(--accent);stroke-width:1.5}
+.fig svg text{fill:var(--fg);font:13px system-ui,sans-serif}
+.fig svg .s{fill:var(--muted);font-size:11px}
+.fig svg .ln{stroke:var(--fg);stroke-width:1.5;fill:none}
+.cap{font-size:12px;color:var(--muted);margin-top:4px}
+.note{background:var(--warnbg);border-radius:4px;padding:10px 14px}
+@media print{h2{break-after:avoid}.tw,.fig{break-inside:avoid}}
+</style>
+</head>
+<body><main>
+
+<header>
+  <div class="brand">Magpie_M1A · Datasheet</div>
+  <h1>apb_i2c</h1>
+  <div class="sub">APB4 I2C master（8 筆指令佇列）+ 7 位元位址 slave，支援 clock stretching 與多 master 仲裁</div>
+  <div class="meta">
+    <span>design_id <code>periph.apb_i2c</code></span>
+    <span>version 1.0</span>
+    <span>RTL commit <code>abba4c3</code></span>
+    <span>date 2026-11-26</span>
+    <span>status <span class="chip warn">draft</span></span>
+  </div>
+</header>
+
+<section id="overview">
+<h2><span class="n">1</span>概述與特色</h2>
+<p>apb_i2c 是 Magpie_M1A SoC 的 I2C 控制器，基底 0x1000_1000。Master 以指令佇列描述每個位元組（START、STOP、讀寫、ACK/NACK），軟體一次排入整筆交易即可；slave 以 7 位元位址回應外部 master。SCL/SDA 為開汲極，輸入經同步與突波濾波。</p>
+<ul class="feat">
+  <li>APB4 從端，零等待，未對應偏移回 PSLVERR</li>
+  <li>Master：8 筆指令佇列（START/STOP/READ/NACK/NOBYTE）、repeated START</li>
+  <li>Standard / Fast / Fast-mode Plus：以 CLKDIV 與 SCLT 設定主控時序</li>
+  <li>支援 slave clock stretching、多 master 仲裁、NACK 偵測</li>
+  <li>NACK / 仲裁失敗時暫停後續指令，等軟體處理</li>
+  <li>7 位元位址 slave，TX 空或 RX 滿時拉住 SCL</li>
+  <li>Master RX、slave TX、slave RX 各 8 筆 FIFO</li>
+  <li>SCL/SDA 兩級同步 + 可設定長度突波濾波</li>
+</ul>
+<p>使用手冊：<a href="apb_i2c.html">apb_i2c.html</a>（操作細節與範例）。</p>
+</section>
+
+<section id="block-diagram">
+<h2><span class="n">2</span>方塊圖</h2>
+<div class="fig">
+<svg viewBox="0 0 760 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="apb_i2c block diagram">
+  <rect class="box" x="10" y="80" width="130" height="60" rx="4"/><text x="75" y="106" text-anchor="middle">APB4 slave</text><text class="s" x="75" y="124" text-anchor="middle">apb_i2c_regs</text>
+  <rect class="box" x="190" y="15" width="150" height="40" rx="4"/><text x="265" y="40" text-anchor="middle">CMD FIFO 8×13</text>
+  <rect class="box" x="190" y="65" width="150" height="40" rx="4"/><text x="265" y="90" text-anchor="middle">RX FIFO 8×8</text>
+  <rect class="box" x="190" y="115" width="150" height="40" rx="4"/><text x="265" y="140" text-anchor="middle">Slave TX FIFO</text>
+  <rect class="box" x="190" y="165" width="150" height="40" rx="4"/><text x="265" y="190" text-anchor="middle">Slave RX FIFO</text>
+  <rect class="hi" x="400" y="30" width="190" height="160" rx="4"/><text x="495" y="70" text-anchor="middle">apb_i2c_core</text>
+  <text class="s" x="495" y="94" text-anchor="middle">master 指令引擎</text><text class="s" x="495" y="112" text-anchor="middle">slave 位址 / 資料引擎</text><text class="s" x="495" y="130" text-anchor="middle">START/STOP 偵測</text><text class="s" x="495" y="148" text-anchor="middle">同步 + 突波濾波</text>
+  <rect class="box" x="640" y="70" width="110" height="80" rx="4"/><text x="695" y="104" text-anchor="middle">SCL</text><text x="695" y="124" text-anchor="middle">SDA</text><text class="s" x="695" y="142" text-anchor="middle">開汲極</text>
+  <path class="ln" d="M140 110 H165 V35 H190 M165 85 H190 M165 135 H190 M165 110 V185 H190 M340 35 H400 M340 85 H400 M340 135 H400 M340 185 H400 M590 110 H640"/>
+  <text class="s" x="10" y="215">單一時脈域 pclk</text>
+</svg>
+</div>
+<div class="cap">圖 1. apb_i2c 方塊圖：暫存器、四個 FIFO、master/slave 引擎；全部在 pclk 時脈域</div>
+</section>
+
+<section id="interfaces">
+<h2><span class="n">3</span>介面與腳位</h2>
+<div class="tw"><table>
+<tr><th>訊號</th><th>方向</th><th class="num">寬度</th><th>時脈域</th><th>說明</th></tr>
+<tr><td><code>pclk</code></td><td>in</td><td>1</td><td>pclk</td><td>APB 時脈，也是核心功能時脈</td></tr>
+<tr><td><code>presetn</code></td><td>in</td><td>1</td><td>非同步</td><td>低態有效非同步重置（建議外部同步解除）</td></tr>
+<tr><td><code>pclken</code></td><td>in</td><td>1</td><td>pclk</td><td>APB 傳輸限定（PCLKEN 慣例）：PSEL &amp; PENABLE &amp; PREADY &amp; pclken 時完成；同頻接 1。只限定 APB 存取，功能邏輯每個 pclk 都在跑</td></tr>
+<tr><td><code>psel / penable / pwrite</code></td><td>in</td><td>1</td><td>pclk</td><td>APB4 控制</td></tr>
+<tr><td><code>paddr</code></td><td>in</td><td>12</td><td>pclk</td><td>4 KB 視窗內位址</td></tr>
+<tr><td><code>pwdata / pstrb</code></td><td>in</td><td>32 / 4</td><td>pclk</td><td>寫入資料、位元組致能（逐位元組寫入）</td></tr>
+<tr><td><code>pprot</code></td><td>in</td><td>3</td><td>pclk</td><td>接受但不檢查</td></tr>
+<tr><td><code>prdata</code></td><td>out</td><td>32</td><td>pclk</td><td>讀取資料</td></tr>
+<tr><td><code>pready / pslverr</code></td><td>out</td><td>1</td><td>pclk</td><td>恆為零等待；未對應偏移回 PSLVERR</td></tr>
+<tr><td><code>irq_o</code></td><td>out</td><td>1</td><td>pclk</td><td>高準位中斷 = |(INT_STAT &amp; INT_EN)</td></tr>
+<tr><td><code>scl_o / scl_oe</code></td><td>out</td><td>1</td><td>pclk</td><td>開汲極：scl_o 恆 0，scl_oe=1 拉低 SCL</td></tr>
+<tr><td><code>scl_i</code></td><td>in</td><td>1</td><td>非同步</td><td>SCL 線上準位（內部同步 + 濾波）</td></tr>
+<tr><td><code>sda_o / sda_oe</code></td><td>out</td><td>1</td><td>pclk</td><td>開汲極：sda_oe=1 拉低 SDA</td></tr>
+<tr><td><code>sda_i</code></td><td>in</td><td>1</td><td>非同步</td><td>SDA 線上準位</td></tr>
+</table></div>
+<p>APB4 從端：零等待（PREADY 恆 1），PSTRB 逐位元組寫入，讀取時忽略 PSTRB，PPROT 不檢查；存取未定義偏移回 PSLVERR=1（寫入無作用、讀回 0）。同頻 0 wait 時一次讀或寫在 APB 上占 2 個 pclk（SETUP + ACCESS）。</p>
+<p>Pad 接法：<code>pad = scl_oe ? 1'b0 : 1'bz</code>，外部上拉電阻，<code>scl_i</code> 接 pad 輸入（SDA 相同）。</p>
+</section>
+
+<section id="parameters">
+<h2><span class="n">4</span>參數</h2>
+<div class="tw"><table>
+<tr><th>參數</th><th>預設</th><th>合法範圍</th><th>說明 / 對面積的影響</th></tr>
+<tr><td><code>FIFO_DEPTH</code></td><td>8</td><td>2、4、8</td><td>四個 FIFO 共用；level 欄位 4 位元</td></tr>
+<tr><td><code>FIFO_AW</code></td><td>3</td><td>log2(FIFO_DEPTH)</td><td>須與 FIFO_DEPTH 一致</td></tr>
+<tr><td><code>FILT</code></td><td>4</td><td>1–15</td><td>SCL/SDA 突波濾波長度（pclk 週期）；pclk 100 MHz 時 4 → 50 ns 濾除，符合 Fast-mode 突波規格</td></tr>
+</table></div>
+</section>
+
+<section id="registers">
+<h2><span class="n">5</span>暫存器摘要</h2>
+<p>基底位址 <code>0x1000_1000</code>（SoC 預設）。完整位元欄位見 <a href="apb_i2c_regs.html">暫存器手冊</a>；C header <code>sw/apb_i2c_regs.h</code>。表格由 regtool 來源 <code>regs/apb_i2c.json</code> 產生，勿手改。</p>
+<div class="tw"><table>
+<tr><th class="num">偏移</th><th>名稱</th><th>存取</th><th class="num">重置值</th><th>說明</th></tr>
+<tr><td class="num"><code>0x000</code></td><td>CTRL</td><td>RW</td><td class="num"><code>0x00000000</code></td><td>Control</td></tr>
+<tr><td class="num"><code>0x004</code></td><td>STATUS</td><td>RO</td><td class="num"><code>0x00000044</code></td><td>Status</td></tr>
+<tr><td class="num"><code>0x008</code></td><td>CMD</td><td>WO</td><td class="num"><code>0x00000000</code></td><td>Master command, pushed into the 8-entry command FIFO</td></tr>
+<tr><td class="num"><code>0x00C</code></td><td>RXDATA</td><td>RO</td><td class="num"><code>0x00000000</code></td><td>Read pops one byte from the master RX FIFO (0 when empty)</td></tr>
+<tr><td class="num"><code>0x010</code></td><td>CLKDIV</td><td>RW</td><td class="num"><code>0x000000F9</code></td><td>Base tick = DIV+1 PCLK cycles；SCLT 為零時，名目 f_SCL = f_PCLK/(4*(DIV+1))，不含濾波延遲及 stretching。建議 DIV &gt;= 7。</td></tr>
+<tr><td class="num"><code>0x014</code></td><td>SADDR</td><td>RW</td><td class="num"><code>0x00000000</code></td><td>Slave own address</td></tr>
+<tr><td class="num"><code>0x018</code></td><td>STXDATA</td><td>WO</td><td class="num"><code>0x00000000</code></td><td>Write pushes a byte into the slave TX FIFO (data returned to a reading master)</td></tr>
+<tr><td class="num"><code>0x01C</code></td><td>SRXDATA</td><td>RO</td><td class="num"><code>0x00000000</code></td><td>Read pops one byte written to us by a master (0 when empty)</td></tr>
+<tr><td class="num"><code>0x020</code></td><td>INT_EN</td><td>RW</td><td class="num"><code>0x00000000</code></td><td>Interrupt enable</td></tr>
+<tr><td class="num"><code>0x024</code></td><td>INT_STAT</td><td>RO/W1C</td><td class="num"><code>0x00000001</code></td><td>Interrupt status; irq = |(INT_STAT &amp; INT_EN). Master halts while NACK or ARBLOST is set.</td></tr>
+<tr><td class="num"><code>0x028</code></td><td>FIFO_CTRL</td><td>W1P</td><td class="num"><code>0x00000000</code></td><td>FIFO flush</td></tr>
+<tr><td class="num"><code>0x02C</code></td><td>SCLT</td><td>RW</td><td class="num"><code>0x00000000</code></td><td>LOW [15:0]、HIGH [31:16]：低、高相位額外的 PCLK 週期；LOW 也延長 STOP 後匯流排空閒時間。任一欄位非零時，START／STOP 建立時間改為至少 2Q+LOW；僅在停用控制器時設定，零值維持舊時序。</td></tr>
+<tr><td class="num"><code>0xFFC</code></td><td>ID</td><td>RO</td><td class="num"><code>0x49320100</code></td><td>IP identification (&#x27;I2&#x27;, v1.0)</td></tr>
+</table></div>
+</section>
+
+<section id="operation">
+<h2><span class="n">6</span>功能說明與操作流程</h2>
+<p>Master 依序執行指令佇列：START 指令先產生（repeated）START；匯流排被其他 master 佔用時等 STOP 才開始。每個位元組結束後，寫入遇到 NACK 就設 NACK 旗標並暫停（保持匯流排），讀取的位元組放進 RX FIFO；帶 STOP 的指令最後產生 STOP 並設 DONE。仲裁失敗時立即釋放匯流排並設 ARBLOST。Slave 偵測 START 後收位址，相符就 ACK；master 讀取時從 slave TX FIFO 送資料（空就拉住 SCL 並設 STXREQ），master 寫入時資料進 slave RX FIFO（滿就拉住 SCL）。</p>
+<pre><code>#include "apb_i2c_regs.h"
+#define I2C ((volatile uint32_t *)0x10001000u)
+enum { START = 1u&lt;&lt;8, STOP = 1u&lt;&lt;9, READ = 1u&lt;&lt;10, NACK = 1u&lt;&lt;11, NOBYTE = 1u&lt;&lt;12 };
+int eeprom_read(uint8_t dev, uint8_t ptr, uint8_t *buf, int n)     /* 1 &lt;= n &lt;= 6 */
+{
+    I2C[0x10/4] = 62;                         /* CLKDIV: Fast-mode @ 100 MHz */
+    I2C[0x2C/4] = 9;                          /* SCLT.LOW: 1.35 us minimum */
+    I2C[0x00/4] = 1;                          /* CTRL.EN                   */
+    I2C[0x08/4] = START | (dev &lt;&lt; 1);         /* address + W               */
+    I2C[0x08/4] = ptr;
+    I2C[0x08/4] = START | (dev &lt;&lt; 1) | 1;     /* repeated START, + R       */
+    for (int i = 0; i &lt; n; i++)
+        I2C[0x08/4] = READ | (i == n - 1 ? (NACK | STOP) : 0);
+    uint32_t st;
+    do st = I2C[0x24/4]; while (!(st &amp; 0x1C)); /* DONE | ARBLOST | NACK     */
+    if (st &amp; 0x0C) {                          /* error: flush, release     */
+        I2C[0x28/4] = 0x3; I2C[0x24/4] = 0x0C;
+        if (st &amp; 0x04) I2C[0x08/4] = NOBYTE | STOP;
+        return -1;
+    }
+    I2C[0x24/4] = 0x10;
+    for (int i = 0; i &lt; n; i++) buf[i] = (uint8_t)I2C[0x0C/4];
+    return 0;
+}</code></pre>
+</section>
+
+<section id="timing">
+<h2><span class="n">7</span>時序</h2>
+<p>APB：零等待，讀寫各 2 個 pclk（SETUP + ACCESS）；寫入 TX/指令 FIFO 的資料在 ACCESS 後下一個 pclk 進入 FIFO。</p>
+<p>令 Q = CLKDIV.DIV + 1、L = SCLT.LOW、H = SCLT.HIGH，單位均為 PCLK 週期。無拉伸時資料位元低時間為 (2Q+L)/PCLK；高時間至少 (2Q+H)/PCLK，輸入同步及濾波會再增加時間。因此 SCL 頻率不高於 PCLK/(4Q+L+H)。零值維持原始波形，但不能只憑舊的 50% 設定保證各模式的所有最小時間；Standard mode 請設非零 SCLT。SoC 的 PCLK 為系統時脈；下表為 HAL 的目標速率及保守下界，實際速率會因濾波及拉伸而較低。</p>
+<div class="tw"><table><tr><th>PCLK</th><th>目標</th><th>DIV</th><th>LOW / HIGH</th><th>tLOW / tHIGH 下界 (µs)</th></tr>
+<tr><td>50 MHz</td><td>100 kHz</td><td>124</td><td>0 / 1</td><td>5.00 / 5.02</td></tr>
+<tr><td>50 MHz</td><td>400 kHz</td><td>31</td><td>4 / 0</td><td>1.36 / 1.28</td></tr>
+<tr><td>50 MHz</td><td>1 MHz</td><td>13</td><td>0 / 0</td><td>0.56 / 0.56</td></tr>
+<tr><td>500 MHz</td><td>100 kHz</td><td>1249</td><td>0 / 1</td><td>5.00 / 5.002</td></tr>
+<tr><td>500 MHz</td><td>400 kHz</td><td>312</td><td>49 / 0</td><td>1.35 / 1.252</td></tr>
+<tr><td>500 MHz</td><td>1 MHz</td><td>139</td><td>0 / 0</td><td>0.56 / 0.56</td></tr></table></div>
+<p>UM10204 的 Standard、Fast、Fast-mode Plus 低／高最小值分別為 4.7／4.0、1.3／0.6、0.5／0.26 µs。資料保持時間為 Q，資料建立時間至少 Q+L；START 保持 2Q；SCLT 非零時 repeated START 與 STOP 的建立時間至少為 2Q+L，SCLT 為零時維持原有的 Q。STOP 後空閒至少 2Q+L。請依模式選擇適當的 Q、L、H，並考慮上升時間及負載。SCL 的高準位計時等待實際高電平，支援時脈拉伸；建議 DIV ≥ 7。Slave 資料建立時間仍由 CLKDIV 決定。</p>
+</section>
+
+<section id="clock-reset-irq">
+<h2><span class="n">8</span>時脈、重置與中斷</h2>
+<ul>
+  <li>時脈：單一時脈 <code>pclk</code>；外部腳位輸入在內部做兩級同步，沒有第二個時脈域。</li>
+  <li>重置：<code>presetn</code> 非同步低態有效，所有控制暫存器與 FIFO 指標清除（FIFO 儲存陣列不重置，空時內容無意義）。重置後輸出：scl_oe = sda_oe = 0（兩條線釋放）、irq_o=0。</li>
+  <li>中斷：<code>irq_o</code> 高準位 = |(INT_STAT &amp; INT_EN)；W1C 位元寫 1 清除，準位型位元（CMDE、RXNE、STXREQ、SRXNE）隨狀態自動清除。SoC PLIC source ID <b>2</b>。</li>
+</ul>
+</section>
+
+<section id="ppa">
+<h2><span class="n">9</span>PPA（含條件）</h2>
+<div class="tw"><table>
+<tr><th>項目</th><th class="num">數值</th><th>條件</th><th>來源</th><th>狀態</th></tr>
+<tr><td><strong>設計目標</strong></td><td class="num"><strong>500 MHz（2.0 ns）</strong></td><td>SoC 設計目標，全 SVT、SS 0.81 V / 125 °C（Hans 2026-11-26 決定）。本 IP 試合成在更嚴的 1.40 ns 已收斂（見下列），2.0 ns 有餘裕</td><td>—</td><td><span class="chip ok">達標（trial）</span></td></tr>
+<tr><td>面積</td><td>5.04 kGE<br>1,907 µm²</td><td>28 nm STDCELL_SVT SVT，ssg0p81v125c，DC X-2025.06-SP3 compile_ultra；kGE 以 STDCELL_NAND2_CELL（2 輸入 NAND x1）= 0.378 µm² 換算</td><td><code>ip/periph/apb_i2c/syn/work/summary.txt</code>、<code>area.rpt</code></td><td><span class="chip warn">trial</span></td></tr>
+<tr><td>頻率</td><td>1.40 ns（714 MHz）達成<br>WNS +0.165 ns</td><td>pclk 1.40 ns，uncertainty 0.05 ns，I/O delay 各 30 % 週期，輸入驅動 STDCELL_DRIVE_CELL（x2 buffer），輸出負載 5 fF</td><td><code>ip/periph/apb_i2c/syn/work/timing.rpt</code></td><td><span class="chip warn">trial</span></td></tr>
+<tr><td>功耗</td><td>動態 1.0137 mW<br>漏電 25.7824 uW</td><td>DC report_power，預設切換率（無 SAIF），714 MHz</td><td><code>ip/periph/apb_i2c/syn/work/power.rpt</code></td><td><span class="chip warn">trial</span></td></tr>
+</table></div>
+<p class="note">trial = DC 試合成，無 DFT／實體資訊；sign-off = APR 後 PT 多角落。重跑：<code>ip/periph/apb_i2c/syn/run_dc.sh</code>（報告在 <code>syn/work/</code>，不進版控）。</p>
+</section>
+
+<section id="verification">
+<h2><span class="n">10</span>驗證狀態</h2>
+<div class="tw"><table>
+<tr><th>項目</th><th>結果</th><th>工具</th><th>證據</th></tr>
+<tr><td>Unit testbench</td><td>PASS，83 個 APB 檢查、0 錯誤；另量測 SCL/SDA 預設與非對稱時序、Standard-mode START/STOP，master↔行為級 EEPROM（400 kHz、repeated START、slave 每 ACK 拉長 3 µs）、位址 NACK→暫停→清除→STOP、行為級 master→DUT slave（含 TX 空時 stretching）、DUT↔DUT（1 MHz）、雙 master 同時起始仲裁</td><td>VCS X-2025.06-SP1</td><td><code>ip/periph/apb_i2c/dv/run_unit.sh</code> → <code>work/sim.log</code></td></tr>
+<tr><td>Code coverage（DUT 模組）</td><td>line 97.65 %、cond 77.75 %、toggle 89.39 %、FSM 56.60 %、branch 94.09 %</td><td>VCS urg</td><td><code>ip/periph/apb_i2c/work/urg/dashboard.txt</code></td></tr>
+<tr><td>暫存器自動測試</td><td>重置值、讀寫、PSTRB、未對應偏移 PSLVERR 全過</td><td>regtool 產生的 TB include</td><td><code>dv/apb_i2c_regs_tb.svh</code></td></tr>
+<tr><td>APB4 協定檢查</td><td>dut_a: 1365 筆傳輸 0 fail；dut_b: 15 筆傳輸 0 fail</td><td>共用 apb4_checker（SVA）</td><td><code>ip/bus/axi2apb/sva/apb4_checker.sv</code></td></tr>
+<tr><td>Lint</td><td>0 error / 0 warning（waiver 5 條，皆為寫法風格類並附理由）</td><td>SpyGlass X-2025.06-SP1 lint/lint_rtl（rtl_handoff）</td><td><code>lint/apb_i2c.awl</code>、<code>build/lint/apb_i2c/</code></td></tr>
+<tr><td>內部參考模型對接</td><td>內部參考模型只有 master，對接方向為「參考 master ↔ 本 IP slave」；待內部參考環境接上</td><td>內部參考環境</td><td>僅內部，交付版不含</td></tr>
+</table></div>
+</section>
+
+<section id="limitations">
+<h2><span class="n">11</span>限制與已知問題</h2>
+<ul>
+  <li>只支援 7 位元位址；無 10 位元位址、general call、SMBus 逾時。</li>
+  <li>Slave 被定址時一律 ACK，不能主動 NACK 資料。</li>
+  <li>Master 沒有 clock stretching 逾時；slave 永久拉住 SCL 時以 CTRL.EN=0 復位。</li>
+  <li>建立時間由 DIV 及 SCLT.LOW 決定；保持時間由 DIV 決定。</li>
+  <li>無其他已知問題（截至 commit <code>abba4c3</code>）。</li>
+</ul>
+</section>
+
+<section id="integration">
+<h2><span class="n">12</span>整合注意事項與交付內容</h2>
+<ul>
+  <li>Filelist：<code>ip/periph/apb_i2c/rtl/apb_i2c.f</code>（路徑相對 repo 根目錄）；頂層模組 <code>apb_i2c</code>；Verilog-2001。</li>
+  <li>SDC：單一時脈 <code>pclk</code>；<code>presetn</code> 設 false path（非同步重置，建議外部同步解除）。SCL/SDA 為慢速開汲極訊號，可對 pad 路徑設寬鬆的 I/O delay 或 false path（協定時間由 DIV 計數保證）。</li>
+  <li>CDC：外部輸入（scl_i、sda_i）為非同步訊號，核心內已有兩級同步器，CDC 工具可依此 waive。</li>
+  
+  <li>交付檔案：<code>rtl/</code>（RTL + filelist）、<code>regs/apb_i2c.json</code>、<code>sw/apb_i2c_regs.h</code>、<code>docs/apb_i2c_datasheet.html</code>、<code>docs/apb_i2c.html</code>、<code>docs/apb_i2c_regs.html</code>、<code>dv/</code>（unit TB、BFM、<code>run_unit.sh</code>）、<code>lint/apb_i2c.awl</code>、<code>syn/</code>（DC 試合成腳本）、<code>ip.json</code>。</li>
+</ul>
+</section>
+
+<section id="revision">
+<h2><span class="n">13</span>修訂紀錄</h2>
+<div class="tw"><table>
+<tr><th>版本</th><th>日期</th><th>內容</th></tr>
+<tr><td>1.0</td><td>2026-11-26</td><td>初版：RTL、暫存器、unit TB、lint、DC 試合成</td></tr>
+</table></div>
+</section>
+
+</main></body>
+</html>

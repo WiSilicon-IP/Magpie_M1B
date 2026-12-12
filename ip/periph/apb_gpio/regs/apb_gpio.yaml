@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: LicenseRef-WiSilicon-Proprietary
+# Copyright (c) 2026 WiSilicon. All rights reserved.
+# Magpie_M1A — see LICENSE for terms.
+# apb_gpio register map -- source of truth. Run:
+#   python3 ip/common/regs/regtool.py ip/periph/apb_gpio/regs/apb_gpio.yaml
+name: apb_gpio
+title: APB4 GPIO
+version: "1.1"
+addr_bits: 12
+desc: |
+  32 支雙向 GPIO。每支腳可個別設定方向、輸出值，輸入經兩級同步。
+  輸出支援原子化的設定 / 清除 / 反轉暫存器。每支腳可設準位或邊緣中斷（上升、下降或雙邊緣）。
+registers:
+  - name: DIN
+    offset: 0x00
+    desc: 輸入值（經兩級同步，比腳位晚 2 個 PCLK）。
+    fields:
+      - {name: VAL, bits: "31:0", access: RO, desc: "第 n 位元 = gpio_i[n]"}
+
+  - name: DOUT
+    offset: 0x04
+    desc: 輸出值。也會被 DOUT_SET / DOUT_CLR / DOUT_TGL 更新。
+    fields:
+      - {name: VAL, bits: "31:0", access: RW, reset: 0, hwwe: true, desc: "第 n 位元驅動 gpio_o[n]"}
+
+  - name: DOUT_SET
+    offset: 0x08
+    desc: 寫 1 的位元把 DOUT 對應位元設為 1，其他位元不變。
+    fields:
+      - {name: VAL, bits: "31:0", access: W1P, desc: 設定遮罩}
+
+  - name: DOUT_CLR
+    offset: 0x0C
+    desc: 寫 1 的位元把 DOUT 對應位元清為 0。
+    fields:
+      - {name: VAL, bits: "31:0", access: W1P, desc: 清除遮罩}
+
+  - name: DOUT_TGL
+    offset: 0x10
+    desc: 寫 1 的位元把 DOUT 對應位元反轉。
+    fields:
+      - {name: VAL, bits: "31:0", access: W1P, desc: 反轉遮罩}
+
+  - name: OE
+    offset: 0x14
+    wprot: true
+    swmod: true
+    desc: 輸出致能。1 = 該腳為輸出（gpio_oe[n]=1）。
+    fields:
+      - {name: VAL, bits: "31:0", access: RW, reset: 0, desc: 方向}
+
+  - name: IE
+    offset: 0x18
+    wprot: true
+    swmod: true
+    desc: 中斷致能。irq_o = |(IS & IE)。
+    fields:
+      - {name: VAL, bits: "31:0", access: RW, reset: 0, desc: 每支腳的中斷致能}
+
+  - name: ITYPE
+    offset: 0x1C
+    wprot: true
+    swmod: true
+    desc: 中斷型態。0 = 準位，1 = 邊緣。
+    fields:
+      - {name: VAL, bits: "31:0", access: RW, reset: 0, desc: 型態}
+
+  - name: IPOL
+    offset: 0x20
+    wprot: true
+    swmod: true
+    desc: 中斷極性。準位：1 = 高準位、0 = 低準位；邊緣：1 = 上升、0 = 下降。
+    fields:
+      - {name: VAL, bits: "31:0", access: RW, reset: 0xFFFFFFFF, desc: 極性}
+
+  - name: IBOTH
+    offset: 0x24
+    wprot: true
+    swmod: true
+    desc: 雙邊緣。1 = 上升與下降都觸發（只在 ITYPE=1 時有效，忽略 IPOL）。
+    fields:
+      - {name: VAL, bits: "31:0", access: RW, reset: 0, desc: 雙邊緣致能}
+
+  - name: IS
+    offset: 0x28
+    desc: |
+      中斷狀態，寫 1 清除。不論 IE 為何都會記錄事件。
+      準位型的腳在準位持續時會一直被重新設定，需先移除中斷來源再清除。
+    fields:
+      - {name: VAL, bits: "31:0", access: W1C, desc: 每支腳的中斷旗標}
+
+  # ---------------- safety extension (SAFETY=1; HSR-GPIO-01..03) ----------------
+  # With SAFETY=0 these registers exist but have no effect (read back their reset values).
+  - name: SAFE_VAL
+    offset: 0x40
+    wprot: true
+    swmod: true
+    desc: 安全狀態輸出值（HSR-GPIO-01）。safety_err_i=1 時 gpio_o 改為此值。上鎖後不可寫。
+    fields:
+      - {name: VAL, bits: "31:0", access: RW, reset: 0, desc: "第 n 位元 = 安全狀態下 gpio_o[n]"}
+
+  - name: SAFE_OE
+    offset: 0x44
+    wprot: true
+    swmod: true
+    desc: 安全狀態輸出致能（HSR-GPIO-01）。safety_err_i=1 時 gpio_oe 改為此值。上鎖後不可寫。
+    fields:
+      - {name: VAL, bits: "31:0", access: RW, reset: 0, desc: "第 n 位元 = 安全狀態下 gpio_oe[n]"}
+
+  - name: RB_EN
+    offset: 0x48
+    wprot: true
+    swmod: true
+    desc: 輸出回讀比對致能（HSR-GPIO-02）。只比對實際為輸出（gpio_oe=1）的腳。
+    fields:
+      - {name: VAL, bits: "31:0", access: RW, reset: 0, desc: 每支腳的回讀比對致能}
+
+  - name: RB_FILT
+    offset: 0x4C
+    wprot: true
+    swmod: true
+    desc: 回讀濾波。驅動值與同步後的輸入不一致必須連續超過 CYC 個 PCLK 才記為錯誤（涵蓋 pad 延遲與負載）。
+    fields:
+      - {name: CYC, bits: "15:0", access: RW, reset: 0x10, desc: 濾波長度（PCLK）}
+
+  - name: RB_ERR
+    offset: 0x50
+    desc: 回讀錯誤，寫 1 清除（HSR-GPIO-02）。
+    fields:
+      - {name: VAL, bits: "31:0", access: W1C, desc: 第 n 支腳驅動值與腳位實際值不一致}
+
+  - name: SFT_CTRL
+    offset: 0x54
+    wprot: true
+    swmod: true
+    desc: 安全控制。上鎖後不可寫。
+    fields:
+      - {name: RBREQ, bits: 1, access: RW, reset: 0, desc: 回讀錯誤也送出 safety_req_o}
+      - {name: RBIE, bits: 0, access: RW, reset: 0, desc: 回讀錯誤中斷致能（併入 irq_o）}
+
+  - name: SFT_LOCK
+    rwtest: false
+    offset: 0x58
+    swmod: true
+    desc: 一次性鎖定（HSR-GPIO-03）。LOCK 寫 1 後，OE、IE、ITYPE、IPOL、IBOTH、SAFE_VAL、SAFE_OE、RB_EN、RB_FILT、SFT_CTRL 的寫入被忽略，直到重置。
+    fields:
+      - {name: LOCK, bits: 0, access: W1S, reset: 0, desc: 寫 1 上鎖；只有重置能解除}
+
+  - name: SFT_STAT
+    offset: 0x5C
+    desc: 安全狀態（唯讀）。
+    fields:
+      - {name: PERR, bits: 3, access: RO, desc: 受保護暫存器 parity 錯誤（保持到重置，並送出 safety_req_o）}
+      - {name: LOCKED, bits: 2, access: RO, desc: 已上鎖且鎖定生效}
+      - {name: SAFE_ACT, bits: 1, access: RO, desc: safety_err_i=1，輸出處於安全狀態}
+      - {name: SAFETY, bits: 0, access: RO, desc: 參數 SAFETY（1 = 安全擴充有效）}
+
+  - name: IPID
+    offset: 0xFFC
+    desc: IP 識別碼。
+    fields:
+      - {name: CODE, bits: "31:16", access: RO, value: 0x4750, desc: "'GP'"}
+      - {name: MAJOR, bits: "15:8", access: RO, value: 1, desc: 主版本}
+      - {name: MINOR, bits: "7:0", access: RO, value: 1, desc: 次版本}

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>apb_wdt 使用手冊</title>
+<style>
+:root{--bg:#f7f8f9;--fg:#1c2127;--muted:#5d6874;--line:#d8dde2;--panel:#fff;--acc:#0f6e6a;--accs:#e3f1ef}
+@media (prefers-color-scheme:dark){:root{--bg:#13171b;--fg:#e3e7eb;--muted:#9aa5b0;--line:#2f3841;--panel:#1a2026;--acc:#4cc2b9;--accs:#163331}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 "Noto Sans TC","Segoe UI",system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:32px 20px 64px}h1{font-size:26px;margin:0 0 4px}
+h2{font-size:19px;margin:36px 0 8px;padding-top:8px;border-top:1px solid var(--line)}p,li{max-width:78ch}.meta{color:var(--muted);font-size:13px}
+code,pre{font-family:"IBM Plex Mono",Consolas,monospace;font-size:.88em}code{background:var(--accs);padding:1px 5px;border-radius:3px}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px;overflow-x:auto;line-height:1.5}pre code{background:none;padding:0}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--panel);margin:10px 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--bg);color:var(--muted);font-size:12px}tr:last-child td{border-bottom:0}a{color:var(--acc)}
+</style></head><body><main>
+<h1>apb_wdt 使用手冊</h1>
+<div class="meta">版本 1.0 · APB4 從端 · Magpie_M1A 周邊 · 暫存器表：<a href="apb_wdt_regs.html">apb_wdt_regs.html</a> · <a href="apb_wdt_datasheet.html">Datasheet</a></div>
+
+<h2>功能</h2>
+<ul>
+<li>32 位元遞減看門狗，8 位元預除器</li>
+<li>兩階段逾時：第一次逾時發中斷（給軟體最後機會），第二次逾時輸出重置請求脈衝</li>
+<li>餵狗需寫入金鑰 0xFEEDC0DE；錯誤金鑰被忽略並記錄在 IS.BADFEED</li>
+<li>LOCK 金鑰保護 LOAD / CTRL，失控的程式無法關掉看門狗</li>
+<li><code>dbg_halt_i</code>：CPU 除錯暫停時看門狗暫停</li>
+</ul>
+
+<h2>介面</h2>
+<div class="tw"><table>
+<tr><th>埠 / 參數</th><th>方向</th><th>寬度</th><th>說明</th></tr>
+<tr><td><code>RST_CYCLES</code></td><td>參數</td><td></td><td>wdt_rst_o 脈衝寬度（PCLK 週期，1–255，預設 16）</td></tr>
+<tr><td><code>pclk, presetn</code></td><td>in</td><td>1</td><td>時脈、非同步低態重置</td></tr>
+<tr><td><code>pclken</code></td><td>in</td><td>1</td><td>APB 時脈致能（PCLKEN 慣例）：傳輸在 PSEL &amp; PENABLE &amp; PREADY &amp; pclken 時完成。PCLK 與匯流排同頻時接 1。只限定 APB 存取，功能邏輯每個 pclk 都在跑</td></tr>
+<tr><td>APB4（<code>psel penable pwrite paddr[11:0] pwdata pstrb pprot prdata pready pslverr</code>）</td><td></td><td></td><td>零等待；pprot 不檢查</td></tr>
+<tr><td><code>dbg_halt_i</code></td><td>in</td><td>1</td><td>1 = 暫停計數；不用時接 0</td></tr>
+<tr><td><code>irq_o</code></td><td>out</td><td>1</td><td>IS.TO &amp; CTRL.IE，高準位有效</td></tr>
+<tr><td><code>wdt_rst_o</code></td><td>out</td><td>1</td><td>重置請求，高態脈衝 RST_CYCLES 拍</td></tr>
+</table></div>
+
+<h2>整合注意事項</h2>
+<ul>
+<li><code>wdt_rst_o</code> 應送到 SoC 的重置控制器，由它產生系統重置並記錄重置原因。看門狗自己通常也會被這個系統重置清掉，所以重置原因不能存在看門狗內部。</li>
+<li>重置控制器需把脈衝延長或鎖存到重置完成；不要把 <code>wdt_rst_o</code> 直接接回看門狗的 <code>presetn</code>。</li>
+<li>看門狗時脈若會被時脈閘控關閉，看門狗就會停止；需要時請放在常開時脈上。</li>
+</ul>
+
+<h2>逾時流程</h2>
+<ol>
+<li>EN=0 時 VALUE 持續等於 LOAD；成功餵狗時 VALUE ← LOAD。</li>
+<li>EN 寫 1 後每 PRESC+1 個 PCLK 減 1；計到 0 的下一個節拍為逾時。從寫入 EN（或餵狗）那一拍起算，逾時 = (LOAD+1) × (PRESC+1) 個 PCLK，第一次與之後每一次都相同。</li>
+<li>第一次逾時：IS.TO ← 1（IE=1 時 irq_o=1），VALUE ← LOAD 繼續計。</li>
+<li>再次逾時時若 IS.TO 仍為 1 且 RSTEN=1：輸出 wdt_rst_o 脈衝。RSTEN=0 時只保留中斷。</li>
+</ol>
+<p>餵狗只重載計數器，不清 IS.TO；ISR 要同時寫 <code>IS = TO</code> 與餵狗。</p>
+
+<h2>程式設計</h2>
+<pre><code>#include "apb_wdt_regs.h"
+#define WDT0 ((apb_wdt_regs_t *)0x10005000u)
+#define WDT_FEED_KEY   0xFEEDC0DEu
+#define WDT_UNLOCK_KEY 0xC0DE5AFEu
+
+/* PCLK=100 MHz，PRESC=99 → 1 MHz 節拍；逾時 500 ms */
+void wdt_start(void) {
+    WDT0-&gt;LOCK = WDT_UNLOCK_KEY;
+    WDT0-&gt;LOAD = 500000u - 1u;
+    WDT0-&gt;IS   = 3u;
+    WDT0-&gt;CTRL = APB_WDT_FIELD_SET(CTRL, PRESC, 99)
+               | APB_WDT_CTRL_RSTEN_MASK | APB_WDT_CTRL_IE_MASK | APB_WDT_CTRL_EN_MASK;
+    WDT0-&gt;LOCK = 0;                      /* 任何非金鑰值 → 鎖定 */
+}
+static inline void wdt_feed(void) { WDT0-&gt;FEED = WDT_FEED_KEY; }
+
+void wdt_isr(void) {                     /* 第一次逾時：記錄現場，決定是否救回 */
+    WDT0-&gt;IS = APB_WDT_IS_TO_MASK;
+    wdt_feed();
+}</code></pre>
+<p>FEED 與 LOCK 必須以 32 位元一次寫入（PSTRB=0xF）；部分位元組寫入視為錯誤金鑰。鎖定中仍可餵狗與清 IS。</p>
+
+<h2>驗證與實作狀態</h2>
+<div class="tw"><table>
+<tr><th>項目</th><th>結果</th></tr>
+<tr><td>單元模擬（VCS，<code>dv/tb_apb_wdt.sv</code>）</td><td>PASS，53 項檢查，0 錯誤；APB4 協定檢查器 99 筆傳輸 0 失敗</td></tr>
+<tr><td>Code coverage</td><td>line 100%、branch 100%、cond 86.3%、toggle 83.1%（LOAD/VALUE 高位元在短逾時測試中不翻轉）</td></tr>
+<tr><td>SpyGlass lint/lint_rtl</td><td>0 error、0 warning（waiver：pprot 未使用、IS.BADFEED 只供讀取）</td></tr>
+<tr><td>DC 試合成（SVT SS 0.81V 125C，2.5 ns）</td><td>約 450 µm²，WNS +0.06 ns @ 2.5 ns（setup 達標；理想時脈，hold 由 CTS 後處理，非簽核數字）</td></tr>
+</table></div>
+<p>單元測試檢查：第一次逾時的精確週期（由 EN 寫入那一拍起算 (LOAD+1)×(PRESC+1)，與參考 IP 比對一致）、關閉時 VALUE 跟隨 LOAD、RSTEN=0 不重置、持續餵狗不逾時、錯誤金鑰與部分 PSTRB、ISR 及時清除不重置、未清除時重置脈衝的時間點與寬度、鎖定保護與解鎖金鑰、dbg_halt、EN 上升重載。</p>
+
+<h2>限制</h2>
+<ul><li>沒有視窗看門狗（過早餵狗不視為錯誤）；重置原因需由 SoC 重置控制器記錄。</li></ul>
+</main></body></html>

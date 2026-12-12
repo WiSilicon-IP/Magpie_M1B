@@ -1,0 +1,1502 @@
+{
+  "package": {
+    "name": "Magpie_M1B",
+    "cpu_version": "@ip.json",
+    "soc_version": "@ip.json",
+    "vendor": "wisilicon.com",
+    "library": "magpie_m1b",
+    "module_prefix": ""
+  },
+  "target": {
+    "period_ns": 2.0,
+    "technology": "28 nm STDCELL_SVT",
+    "corner": "SS",
+    "voltage_v": 0.81,
+    "temperature_c": 125,
+    "setup_uncertainty_ns": 0.08,
+    "hold_uncertainty_ns": 0.03,
+    "io_budget_fraction": 0.4,
+    "tck_period_ns": 20.0,
+    "tck_uncertainty_ns": 0.2,
+    "source": "flow/asic/syn/constraints/magpie_m1b_soc_top.sdc"
+  },
+  "cpu": {
+    "isa": "RV32IMC_Zba_Zbb_Zbs_Zicond_Zicsr_Zifencei",
+    "parameters": {
+      "RESET_PC": "32'h0000_0000",
+      "ROM_HEX": "\"\"",
+      "SRAM_HEX": "\"\"",
+      "ROM_WORDS": "4096",
+      "SRAM_WORDS": "32768",
+      "MEM_READ_LATENCY": "0",
+      "RV32A": "0",
+      "PMP_ENTRIES": "0",
+      "PMP_GRANULARITY": "0",
+      "LOCKSTEP": "0",
+      "LOCKSTEP_OFFSET": "2",
+      "LOCKSTEP_SHADOW_BP": "0",
+      "MEM_ECC": "0",
+      "MEM_FASTPATH": "0",
+      "FASTPATH_FETCH_REG": "0",
+      "MEM_SCRUB": "0",
+      "SAFETY_NMI": "0",
+      "SAFETY_PINS": "0",
+      "SAFETY_WDT_ASYNC": "0",
+      "BUS_ERR_EN": "0",
+      "SAFETY_WDT": "0",
+      "FLASH_XIP": "0",
+      "FLASH_LINE_CRC": "0",
+      "ICACHE_BYTES": "0"
+    }
+  },
+  "memory_map": [
+    {
+      "name": "ROM",
+      "base": 0,
+      "size": 16384,
+      "fetchable": true
+    },
+    {
+      "name": "CLINT",
+      "base": 33554432,
+      "size": 65536,
+      "fetchable": false
+    },
+    {
+      "name": "PLIC",
+      "base": 201326592,
+      "size": 67108864,
+      "fetchable": false
+    },
+    {
+      "name": "APB",
+      "base": 268435456,
+      "size": 65536,
+      "fetchable": false
+    },
+    {
+      "name": "SRAM",
+      "base": 536870912,
+      "size": 131072,
+      "fetchable": true
+    }
+  ],
+  "apb_slots": [
+    {
+      "slot": 0,
+      "name": "UART",
+      "base": 268435456,
+      "size": 4096
+    },
+    {
+      "slot": 1,
+      "name": "I2C",
+      "base": 268439552,
+      "size": 4096
+    },
+    {
+      "slot": 2,
+      "name": "SPI",
+      "base": 268443648,
+      "size": 4096
+    },
+    {
+      "slot": 3,
+      "name": "GPIO",
+      "base": 268447744,
+      "size": 4096
+    },
+    {
+      "slot": 4,
+      "name": "TIMER",
+      "base": 268451840,
+      "size": 4096
+    },
+    {
+      "slot": 5,
+      "name": "WDT",
+      "base": 268455936,
+      "size": 4096
+    },
+    {
+      "slot": 6,
+      "name": "CAN",
+      "base": 268460032,
+      "size": 4096
+    },
+    {
+      "slot": 7,
+      "name": "SYSCTL",
+      "base": 268464128,
+      "size": 4096
+    },
+    {
+      "slot": 8,
+      "name": "DECERR",
+      "base": 268468224,
+      "size": 4096
+    },
+    {
+      "slot": 9,
+      "name": "DECERR",
+      "base": 268472320,
+      "size": 4096
+    },
+    {
+      "slot": 10,
+      "name": "DECERR",
+      "base": 268476416,
+      "size": 4096
+    },
+    {
+      "slot": 11,
+      "name": "DECERR",
+      "base": 268480512,
+      "size": 4096
+    },
+    {
+      "slot": 12,
+      "name": "DECERR",
+      "base": 268484608,
+      "size": 4096
+    },
+    {
+      "slot": 13,
+      "name": "DECERR",
+      "base": 268488704,
+      "size": 4096
+    },
+    {
+      "slot": 14,
+      "name": "DECERR",
+      "base": 268492800,
+      "size": 4096
+    },
+    {
+      "slot": 15,
+      "name": "DECERR",
+      "base": 268496896,
+      "size": 4096
+    }
+  ],
+  "interrupts": [
+    {
+      "name": "UART",
+      "id": 1
+    },
+    {
+      "name": "I2C",
+      "id": 2
+    },
+    {
+      "name": "SPI",
+      "id": 3
+    },
+    {
+      "name": "GPIO",
+      "id": 4
+    },
+    {
+      "name": "TIMER",
+      "id": 5
+    },
+    {
+      "name": "WDT",
+      "id": 6
+    },
+    {
+      "name": "CAN",
+      "id": 7
+    },
+    {
+      "name": "BUSERR",
+      "id": 8
+    }
+  ],
+  "register_layouts": {
+    "SYSCTL": [
+      {
+        "name": "RST_CAUSE",
+        "offset": 0,
+        "desc": "",
+        "fields": [
+          {
+            "name": "POR",
+            "lo": 0,
+            "hi": 0,
+            "width": 1,
+            "mask": 1,
+            "access": "W1C",
+            "reset": 1,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          },
+          {
+            "name": "WDT",
+            "lo": 1,
+            "hi": 1,
+            "width": 1,
+            "mask": 2,
+            "access": "W1C",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          },
+          {
+            "name": "NDMRESET",
+            "lo": 2,
+            "hi": 2,
+            "width": 1,
+            "mask": 4,
+            "access": "W1C",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      },
+      {
+        "name": "BERR_STAT",
+        "offset": 4,
+        "desc": "",
+        "fields": [
+          {
+            "name": "VALID",
+            "lo": 0,
+            "hi": 0,
+            "width": 1,
+            "mask": 1,
+            "access": "W1C",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          },
+          {
+            "name": "WRITE",
+            "lo": 1,
+            "hi": 1,
+            "width": 1,
+            "mask": 2,
+            "access": "RO",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          },
+          {
+            "name": "FETCH",
+            "lo": 2,
+            "hi": 2,
+            "width": 1,
+            "mask": 4,
+            "access": "RO",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          },
+          {
+            "name": "OVERFLOW",
+            "lo": 3,
+            "hi": 3,
+            "width": 1,
+            "mask": 8,
+            "access": "W1C",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          },
+          {
+            "name": "RESP",
+            "lo": 4,
+            "hi": 5,
+            "width": 2,
+            "mask": 48,
+            "access": "RO",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      },
+      {
+        "name": "BERR_ADDR",
+        "offset": 8,
+        "desc": "",
+        "fields": [
+          {
+            "name": "VALUE",
+            "lo": 0,
+            "hi": 31,
+            "width": 32,
+            "mask": 4294967295,
+            "access": "RO",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      },
+      {
+        "name": "BERR_IE",
+        "offset": 12,
+        "desc": "",
+        "fields": [
+          {
+            "name": "ENABLE",
+            "lo": 0,
+            "hi": 0,
+            "width": 1,
+            "mask": 1,
+            "access": "RW",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      },
+      {
+        "name": "IPID",
+        "offset": 4092,
+        "desc": "",
+        "fields": [
+          {
+            "name": "VALUE",
+            "lo": 0,
+            "hi": 31,
+            "width": 32,
+            "mask": 4294967295,
+            "access": "RO",
+            "reset": 1398341888,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      }
+    ],
+    "CLINT": [
+      {
+        "name": "MSIP",
+        "offset": 0,
+        "desc": "",
+        "fields": [
+          {
+            "name": "MSIP",
+            "lo": 0,
+            "hi": 0,
+            "width": 1,
+            "mask": 1,
+            "access": "RW",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      },
+      {
+        "name": "MTIMECMP_LO",
+        "offset": 16384,
+        "desc": "",
+        "fields": [
+          {
+            "name": "VALUE",
+            "lo": 0,
+            "hi": 31,
+            "width": 32,
+            "mask": 4294967295,
+            "access": "RW",
+            "reset": 4294967295,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      },
+      {
+        "name": "MTIMECMP_HI",
+        "offset": 16388,
+        "desc": "",
+        "fields": [
+          {
+            "name": "VALUE",
+            "lo": 0,
+            "hi": 31,
+            "width": 32,
+            "mask": 4294967295,
+            "access": "RW",
+            "reset": 4294967295,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      },
+      {
+        "name": "MTIME_LO",
+        "offset": 49144,
+        "desc": "",
+        "fields": [
+          {
+            "name": "VALUE",
+            "lo": 0,
+            "hi": 31,
+            "width": 32,
+            "mask": 4294967295,
+            "access": "RO",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      },
+      {
+        "name": "MTIME_HI",
+        "offset": 49148,
+        "desc": "",
+        "fields": [
+          {
+            "name": "VALUE",
+            "lo": 0,
+            "hi": 31,
+            "width": 32,
+            "mask": 4294967295,
+            "access": "RO",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      }
+    ],
+    "PLIC": [
+      {
+        "name": "PRIORITY1",
+        "offset": 4,
+        "desc": "",
+        "fields": [
+          {
+            "name": "PRIORITY",
+            "lo": 0,
+            "hi": 2,
+            "width": 3,
+            "mask": 7,
+            "access": "RW",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      },
+      {
+        "name": "PRIORITY2",
+        "offset": 8,
+        "desc": "",
+        "fields": [
+          {
+            "name": "PRIORITY",
+            "lo": 0,
+            "hi": 2,
+            "width": 3,
+            "mask": 7,
+            "access": "RW",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      },
+      {
+        "name": "PRIORITY3",
+        "offset": 12,
+        "desc": "",
+        "fields": [
+          {
+            "name": "PRIORITY",
+            "lo": 0,
+            "hi": 2,
+            "width": 3,
+            "mask": 7,
+            "access": "RW",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      },
+      {
+        "name": "PRIORITY4",
+        "offset": 16,
+        "desc": "",
+        "fields": [
+          {
+            "name": "PRIORITY",
+            "lo": 0,
+            "hi": 2,
+            "width": 3,
+            "mask": 7,
+            "access": "RW",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      },
+      {
+        "name": "PRIORITY5",
+        "offset": 20,
+        "desc": "",
+        "fields": [
+          {
+            "name": "PRIORITY",
+            "lo": 0,
+            "hi": 2,
+            "width": 3,
+            "mask": 7,
+            "access": "RW",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      },
+      {
+        "name": "PRIORITY6",
+        "offset": 24,
+        "desc": "",
+        "fields": [
+          {
+            "name": "PRIORITY",
+            "lo": 0,
+            "hi": 2,
+            "width": 3,
+            "mask": 7,
+            "access": "RW",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      },
+      {
+        "name": "PRIORITY7",
+        "offset": 28,
+        "desc": "",
+        "fields": [
+          {
+            "name": "PRIORITY",
+            "lo": 0,
+            "hi": 2,
+            "width": 3,
+            "mask": 7,
+            "access": "RW",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      },
+      {
+        "name": "PRIORITY8",
+        "offset": 32,
+        "desc": "",
+        "fields": [
+          {
+            "name": "PRIORITY",
+            "lo": 0,
+            "hi": 2,
+            "width": 3,
+            "mask": 7,
+            "access": "RW",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      },
+      {
+        "name": "PRIORITY9",
+        "offset": 36,
+        "desc": "",
+        "fields": [
+          {
+            "name": "PRIORITY",
+            "lo": 0,
+            "hi": 2,
+            "width": 3,
+            "mask": 7,
+            "access": "RW",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      },
+      {
+        "name": "PRIORITY10",
+        "offset": 40,
+        "desc": "",
+        "fields": [
+          {
+            "name": "PRIORITY",
+            "lo": 0,
+            "hi": 2,
+            "width": 3,
+            "mask": 7,
+            "access": "RW",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      },
+      {
+        "name": "PRIORITY11",
+        "offset": 44,
+        "desc": "",
+        "fields": [
+          {
+            "name": "PRIORITY",
+            "lo": 0,
+            "hi": 2,
+            "width": 3,
+            "mask": 7,
+            "access": "RW",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      },
+      {
+        "name": "PRIORITY12",
+        "offset": 48,
+        "desc": "",
+        "fields": [
+          {
+            "name": "PRIORITY",
+            "lo": 0,
+            "hi": 2,
+            "width": 3,
+            "mask": 7,
+            "access": "RW",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      },
+      {
+        "name": "PRIORITY13",
+        "offset": 52,
+        "desc": "",
+        "fields": [
+          {
+            "name": "PRIORITY",
+            "lo": 0,
+            "hi": 2,
+            "width": 3,
+            "mask": 7,
+            "access": "RW",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      },
+      {
+        "name": "PRIORITY14",
+        "offset": 56,
+        "desc": "",
+        "fields": [
+          {
+            "name": "PRIORITY",
+            "lo": 0,
+            "hi": 2,
+            "width": 3,
+            "mask": 7,
+            "access": "RW",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      },
+      {
+        "name": "PRIORITY15",
+        "offset": 60,
+        "desc": "",
+        "fields": [
+          {
+            "name": "PRIORITY",
+            "lo": 0,
+            "hi": 2,
+            "width": 3,
+            "mask": 7,
+            "access": "RW",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      },
+      {
+        "name": "PENDING",
+        "offset": 4096,
+        "desc": "",
+        "fields": [
+          {
+            "name": "SOURCES",
+            "lo": 1,
+            "hi": 15,
+            "width": 15,
+            "mask": 65534,
+            "access": "RO",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      },
+      {
+        "name": "ENABLE",
+        "offset": 8192,
+        "desc": "",
+        "fields": [
+          {
+            "name": "SOURCES",
+            "lo": 1,
+            "hi": 15,
+            "width": 15,
+            "mask": 65534,
+            "access": "RW",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      },
+      {
+        "name": "THRESHOLD",
+        "offset": 2097152,
+        "desc": "",
+        "fields": [
+          {
+            "name": "THRESHOLD",
+            "lo": 0,
+            "hi": 2,
+            "width": 3,
+            "mask": 7,
+            "access": "RW",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      },
+      {
+        "name": "CLAIM_COMPLETE",
+        "offset": 2097156,
+        "desc": "Reading claims the highest-priority interrupt; writing its ID completes it.",
+        "fields": [
+          {
+            "name": "ID",
+            "lo": 0,
+            "hi": 3,
+            "width": 4,
+            "mask": 15,
+            "access": "RW",
+            "reset": 0,
+            "value": null,
+            "ro_reset": true,
+            "desc": "",
+            "enum": []
+          }
+        ]
+      }
+    ]
+  },
+  "peripherals": [
+    {
+      "name": "apb_uart",
+      "version": "1.0",
+      "ip_dir": "ip/periph/apb_uart",
+      "regs_spec": "ip/periph/apb_uart/regs/apb_uart.yaml",
+      "top": "apb_uart",
+      "rtl": "ip/periph/apb_uart/rtl/apb_uart.v",
+      "filelist": "ip/periph/apb_uart/rtl/apb_uart.f",
+      "irq_source": 1,
+      "pins": [
+        {
+          "name": "uart_tx_o",
+          "dir": "out",
+          "width": 1
+        },
+        {
+          "name": "uart_rx_i",
+          "dir": "in",
+          "width": 1
+        }
+      ],
+      "parameters": {},
+      "docs": [
+        "ip/periph/apb_uart/docs/apb_uart.html",
+        "ip/periph/apb_uart/docs/apb_uart_datasheet.html",
+        "ip/periph/apb_uart/docs/apb_uart_regs.html"
+      ],
+      "c_header": "ip/periph/apb_uart/sw/apb_uart_regs.h",
+      "source_files": [
+        "ip/common/regs/rtl/magpie_sync2.v",
+        "ip/common/regs/rtl/magpie_fifo.v",
+        "ip/periph/apb_uart/rtl/apb_uart_regs.v",
+        "ip/periph/apb_uart/rtl/apb_uart.v"
+      ]
+    },
+    {
+      "name": "apb_i2c",
+      "version": "1.0",
+      "ip_dir": "ip/periph/apb_i2c",
+      "regs_spec": "ip/periph/apb_i2c/regs/apb_i2c.json",
+      "top": "apb_i2c",
+      "rtl": "ip/periph/apb_i2c/rtl/apb_i2c.v",
+      "filelist": "ip/periph/apb_i2c/rtl/apb_i2c.f",
+      "irq_source": 2,
+      "pins": [
+        {
+          "name": "scl_o",
+          "dir": "out",
+          "width": 1,
+          "note": "tied 0, open drain"
+        },
+        {
+          "name": "scl_oe",
+          "dir": "out",
+          "width": 1
+        },
+        {
+          "name": "scl_i",
+          "dir": "in",
+          "width": 1
+        },
+        {
+          "name": "sda_o",
+          "dir": "out",
+          "width": 1,
+          "note": "tied 0, open drain"
+        },
+        {
+          "name": "sda_oe",
+          "dir": "out",
+          "width": 1
+        },
+        {
+          "name": "sda_i",
+          "dir": "in",
+          "width": 1
+        }
+      ],
+      "parameters": {
+        "FIFO_DEPTH": "8",
+        "FIFO_AW": "3",
+        "FILT": "4"
+      },
+      "docs": [
+        "ip/periph/apb_i2c/docs/apb_i2c.html",
+        "ip/periph/apb_i2c/docs/apb_i2c_datasheet.html",
+        "ip/periph/apb_i2c/docs/apb_i2c_regs.html"
+      ],
+      "c_header": "ip/periph/apb_i2c/sw/apb_i2c_regs.h",
+      "source_files": [
+        "ip/periph/apb_i2c/rtl/apb_i2c_fifo.v",
+        "ip/periph/apb_i2c/rtl/apb_i2c_regs.v",
+        "ip/periph/apb_i2c/rtl/apb_i2c_core.v",
+        "ip/periph/apb_i2c/rtl/apb_i2c.v"
+      ]
+    },
+    {
+      "name": "apb_spi",
+      "version": "1.0",
+      "ip_dir": "ip/periph/apb_spi",
+      "regs_spec": "ip/periph/apb_spi/regs/apb_spi.json",
+      "top": "apb_spi",
+      "rtl": "ip/periph/apb_spi/rtl/apb_spi.v",
+      "filelist": "ip/periph/apb_spi/rtl/apb_spi.f",
+      "irq_source": 3,
+      "pins": [
+        {
+          "name": "sck_o",
+          "dir": "out",
+          "width": 1
+        },
+        {
+          "name": "sck_oe",
+          "dir": "out",
+          "width": 1
+        },
+        {
+          "name": "sck_i",
+          "dir": "in",
+          "width": 1
+        },
+        {
+          "name": "mosi_o",
+          "dir": "out",
+          "width": 1
+        },
+        {
+          "name": "mosi_oe",
+          "dir": "out",
+          "width": 1
+        },
+        {
+          "name": "mosi_i",
+          "dir": "in",
+          "width": 1
+        },
+        {
+          "name": "miso_i",
+          "dir": "in",
+          "width": 1
+        },
+        {
+          "name": "miso_o",
+          "dir": "out",
+          "width": 1
+        },
+        {
+          "name": "miso_oe",
+          "dir": "out",
+          "width": 1
+        },
+        {
+          "name": "cs_n_o",
+          "dir": "out",
+          "width": 4
+        },
+        {
+          "name": "cs_n_oe",
+          "dir": "out",
+          "width": 1
+        },
+        {
+          "name": "cs_n_i",
+          "dir": "in",
+          "width": 1
+        }
+      ],
+      "parameters": {
+        "FIFO_DEPTH": "8",
+        "FIFO_AW": "3"
+      },
+      "docs": [
+        "ip/periph/apb_spi/docs/apb_spi.html",
+        "ip/periph/apb_spi/docs/apb_spi_datasheet.html",
+        "ip/periph/apb_spi/docs/apb_spi_regs.html"
+      ],
+      "c_header": "ip/periph/apb_spi/sw/apb_spi_regs.h",
+      "source_files": [
+        "ip/periph/apb_spi/rtl/apb_spi_fifo.v",
+        "ip/periph/apb_spi/rtl/apb_spi_regs.v",
+        "ip/periph/apb_spi/rtl/apb_spi_core.v",
+        "ip/periph/apb_spi/rtl/apb_spi.v"
+      ]
+    },
+    {
+      "name": "apb_gpio",
+      "version": "1.0",
+      "ip_dir": "ip/periph/apb_gpio",
+      "regs_spec": "ip/periph/apb_gpio/regs/apb_gpio.yaml",
+      "top": "apb_gpio",
+      "rtl": "ip/periph/apb_gpio/rtl/apb_gpio.v",
+      "filelist": "ip/periph/apb_gpio/rtl/apb_gpio.f",
+      "irq_source": 4,
+      "pins": [
+        {
+          "name": "gpio_i",
+          "dir": "in",
+          "width": 32
+        },
+        {
+          "name": "gpio_o",
+          "dir": "out",
+          "width": 32
+        },
+        {
+          "name": "gpio_oe",
+          "dir": "out",
+          "width": 32
+        }
+      ],
+      "parameters": {
+        "SAFETY": "0"
+      },
+      "docs": [
+        "ip/periph/apb_gpio/docs/apb_gpio.html",
+        "ip/periph/apb_gpio/docs/apb_gpio_datasheet.html",
+        "ip/periph/apb_gpio/docs/apb_gpio_regs.html"
+      ],
+      "c_header": "ip/periph/apb_gpio/sw/apb_gpio_regs.h",
+      "source_files": [
+        "ip/common/regs/rtl/magpie_sync2.v",
+        "ip/periph/apb_gpio/rtl/apb_gpio_regs.v",
+        "ip/periph/apb_gpio/rtl/apb_gpio.v"
+      ]
+    },
+    {
+      "name": "apb_timer",
+      "version": "1.0",
+      "ip_dir": "ip/periph/apb_timer",
+      "regs_spec": "ip/periph/apb_timer/regs/apb_timer.yaml",
+      "top": "apb_timer",
+      "rtl": "ip/periph/apb_timer/rtl/apb_timer.v",
+      "filelist": "ip/periph/apb_timer/rtl/apb_timer.f",
+      "irq_source": 5,
+      "pins": [
+        {
+          "name": "dbg_halt_i",
+          "dir": "in",
+          "width": 1
+        }
+      ],
+      "parameters": {
+        "SAFETY": "0"
+      },
+      "docs": [
+        "ip/periph/apb_timer/docs/apb_timer.html",
+        "ip/periph/apb_timer/docs/apb_timer_datasheet.html",
+        "ip/periph/apb_timer/docs/apb_timer_regs.html"
+      ],
+      "c_header": "ip/periph/apb_timer/sw/apb_timer_regs.h",
+      "source_files": [
+        "ip/periph/apb_timer/rtl/apb_timer_regs.v",
+        "ip/periph/apb_timer/rtl/apb_timer.v"
+      ]
+    },
+    {
+      "name": "apb_wdt",
+      "version": "1.0",
+      "ip_dir": "ip/periph/apb_wdt",
+      "regs_spec": "ip/periph/apb_wdt/regs/apb_wdt.yaml",
+      "top": "apb_wdt",
+      "rtl": "ip/periph/apb_wdt/rtl/apb_wdt.v",
+      "filelist": "ip/periph/apb_wdt/rtl/apb_wdt.f",
+      "irq_source": 6,
+      "pins": [
+        {
+          "name": "dbg_halt_i",
+          "dir": "in",
+          "width": 1
+        },
+        {
+          "name": "wdt_rst_o",
+          "dir": "out",
+          "width": 1
+        }
+      ],
+      "parameters": {
+        "RST_CYCLES": "16",
+        "SAFETY": "0",
+        "AUTO_EN": "0"
+      },
+      "docs": [
+        "ip/periph/apb_wdt/docs/apb_wdt.html",
+        "ip/periph/apb_wdt/docs/apb_wdt_datasheet.html",
+        "ip/periph/apb_wdt/docs/apb_wdt_regs.html"
+      ],
+      "c_header": "ip/periph/apb_wdt/sw/apb_wdt_regs.h",
+      "source_files": [
+        "ip/periph/apb_wdt/rtl/apb_wdt_regs.v",
+        "ip/periph/apb_wdt/rtl/apb_wdt_wdom.v",
+        "ip/periph/apb_wdt/rtl/apb_wdt.v"
+      ]
+    },
+    {
+      "name": "apb_can",
+      "version": "1.0",
+      "ip_dir": "ip/periph/apb_can",
+      "regs_spec": "ip/periph/apb_can/regs/apb_can.json",
+      "top": "apb_can",
+      "rtl": "ip/periph/apb_can/rtl/apb_can.v",
+      "filelist": "ip/periph/apb_can/rtl/apb_can.f",
+      "irq_source": 7,
+      "pins": [
+        {
+          "name": "can_tx_o",
+          "dir": "out",
+          "width": 1
+        },
+        {
+          "name": "can_rx_i",
+          "dir": "in",
+          "width": 1
+        }
+      ],
+      "parameters": {
+        "RXF_DEPTH": "4",
+        "RXF_AW": "2"
+      },
+      "docs": [
+        "ip/periph/apb_can/docs/apb_can.html",
+        "ip/periph/apb_can/docs/apb_can_datasheet.html",
+        "ip/periph/apb_can/docs/apb_can_regs.html"
+      ],
+      "c_header": "ip/periph/apb_can/sw/apb_can_regs.h",
+      "source_files": [
+        "ip/periph/apb_can/rtl/apb_can_fifo.v",
+        "ip/periph/apb_can/rtl/apb_can_regs.v",
+        "ip/periph/apb_can/rtl/apb_can_btl.v",
+        "ip/periph/apb_can/rtl/apb_can_bsp.v",
+        "ip/periph/apb_can/rtl/apb_can.v"
+      ]
+    }
+  ],
+  "bus_ip": [
+    {
+      "name": "axi_xbar",
+      "version": "0.1.0",
+      "ip_dir": "ip/bus/axi_xbar",
+      "rtl": "ip/bus/axi_xbar/rtl/axi_xbar.v",
+      "rtl_files": [
+        "ip/bus/axi_xbar/rtl/axi_xbar.v",
+        "ip/bus/axi_xbar/rtl/axi_xbar_decerr.v"
+      ],
+      "parameters": {
+        "NM": "2",
+        "NS": "5",
+        "IDW": "4",
+        "AW": "32",
+        "DW": "32",
+        "MAXO": "4",
+        "S_BASE": "{32'h1000_0000, 32'h0C00_0000, 32'h0200_0000,\n                                    32'h2000_0000, 32'h0000_0000}",
+        "S_MASK": "{32'hFFFF_0000, 32'hFC00_0000, 32'hFFFF_0000,\n                                    32'hFFFE_0000, 32'hFFFF_C000}",
+        "CONN": "{NM*NS{1'b1}}",
+        "PARITY": "0",
+        "MIW": "(NM > 1) ? $clog2(NM) : 1",
+        "SIDW": "IDW + MIW",
+        "SW": "$clog2(NS + 1)",
+        "CW": "$clog2(MAXO + 1)",
+        "SBW": "DW / 8",
+        "IDC": "(IDW + 7) / 8",
+        "SIDC": "(SIDW + 7) / 8",
+        "AXCK": "AW / 8 + IDC + 3",
+        "SXCK": "AW / 8 + SIDC + 3",
+        "WCK": "DW / 8 + 1",
+        "BCK": "IDC + 1",
+        "SBCK": "SIDC + 1",
+        "RCK": "DW / 8 + IDC + 1",
+        "SRCK": "DW / 8 + SIDC + 1"
+      },
+      "overrides": {
+        "NM": "NM",
+        "NS": "NS",
+        "IDW": "IDW",
+        "S_BASE": "XB_BASE",
+        "S_MASK": "XB_MASK",
+        "CONN": "XB_CONN"
+      }
+    },
+    {
+      "name": "axi2apb",
+      "version": "0.1.0",
+      "ip_dir": "ip/bus/axi2apb",
+      "rtl": "ip/bus/axi2apb/rtl/axi2apb.v",
+      "rtl_files": [
+        "ip/bus/axi2apb/rtl/axi2apb.v"
+      ],
+      "parameters": {
+        "IDW": "5",
+        "AW": "32",
+        "NSLV": "8",
+        "BASE": "32'h1000_0000",
+        "WIN_BITS": "16",
+        "SLOT_BITS": "12",
+        "PARITY": "0",
+        "APB_PARITY": "0",
+        "SLW": "(NSLV > 1) ? $clog2(NSLV) : 1",
+        "IDC": "(IDW + 7) / 8",
+        "AXCK": "AW / 8 + IDC + 3",
+        "WCK": "32 / 8 + 1",
+        "BCK": "IDC + 1",
+        "RCK": "32 / 8 + IDC + 1"
+      },
+      "overrides": {
+        "IDW": "SIDW",
+        "NSLV": "NSLV"
+      }
+    }
+  ],
+  "soc": {
+    "top": "magpie_m1b_soc_top",
+    "rtl": "soc/rtl/magpie_m1b_soc_top.v",
+    "filelist": "soc/rtl/magpie_soc.f",
+    "localparams": {
+      "NM": "3",
+      "NS": "(FLASH_XIP != 0) ? 6 : 5",
+      "IDW": "4",
+      "SIDW": "6",
+      "NSLV": "(FLASH_XIP != 0) ? 9 : 8"
+    },
+    "source_files": [
+      "rtl/def.vh",
+      "rtl/rfu.v",
+      "rtl/alu.v",
+      "rtl/bmu.v",
+      "rtl/idu.v",
+      "rtl/cdec.v",
+      "rtl/lsu.v",
+      "rtl/csr.v",
+      "rtl/pmp.v",
+      "rtl/trigger.v",
+      "rtl/mul.v",
+      "rtl/div.v",
+      "rtl/ras.v",
+      "rtl/bp_fa.v",
+      "rtl/fetch.v",
+      "rtl/core.v",
+      "rtl/cpu_m1b_top.v",
+      "rtl/cpu_m1b_lockstep.v",
+      "rtl/ibus_pipe2legacy.v",
+      "rtl/dbus_pipe2legacy.v",
+      "rtl/cpu_m1b_dcls_top.v",
+      "rtl/axil_bridge.v",
+      "soc/rtl/clint.v",
+      "soc/rtl/dm.v",
+      "soc/rtl/dtm.v",
+      "ip/bus/axi_xbar/rtl/axi_xbar_decerr.v",
+      "ip/bus/axi_xbar/rtl/axi_xbar.v",
+      "ip/bus/axi2apb/rtl/axi2apb.v",
+      "ip/common/regs/rtl/magpie_sync2.v",
+      "ip/common/regs/rtl/magpie_fifo.v",
+      "ip/periph/apb_uart/rtl/apb_uart_regs.v",
+      "ip/periph/apb_uart/rtl/apb_uart.v",
+      "ip/common/regs/rtl/magpie_sync2.v",
+      "ip/periph/apb_gpio/rtl/apb_gpio_regs.v",
+      "ip/periph/apb_gpio/rtl/apb_gpio.v",
+      "ip/periph/apb_timer/rtl/apb_timer_regs.v",
+      "ip/periph/apb_timer/rtl/apb_timer.v",
+      "ip/periph/apb_wdt/rtl/apb_wdt_regs.v",
+      "ip/periph/apb_wdt/rtl/apb_wdt_wdom.v",
+      "ip/periph/apb_wdt/rtl/apb_wdt.v",
+      "ip/periph/apb_i2c/rtl/apb_i2c_fifo.v",
+      "ip/periph/apb_i2c/rtl/apb_i2c_regs.v",
+      "ip/periph/apb_i2c/rtl/apb_i2c_core.v",
+      "ip/periph/apb_i2c/rtl/apb_i2c.v",
+      "ip/periph/apb_spi/rtl/apb_spi_fifo.v",
+      "ip/periph/apb_spi/rtl/apb_spi_regs.v",
+      "ip/periph/apb_spi/rtl/apb_spi_core.v",
+      "ip/periph/apb_spi/rtl/apb_spi.v",
+      "ip/periph/apb_can/rtl/apb_can_fifo.v",
+      "ip/periph/apb_can/rtl/apb_can_regs.v",
+      "ip/periph/apb_can/rtl/apb_can_btl.v",
+      "ip/periph/apb_can/rtl/apb_can_bsp.v",
+      "ip/periph/apb_can/rtl/apb_can.v",
+      "ip/periph/xip_qspi/rtl/xip_qspi_regs.v",
+      "ip/periph/xip_qspi/rtl/xip_qspi_ctrl.v",
+      "ip/periph/xip_qspi/rtl/xip_qspi_axi.v",
+      "ip/periph/xip_qspi/rtl/xip_qspi.v",
+      "soc/rtl/soc_mem.v",
+      "ip/sys/soc_mem/rtl/magpie_spram_model.v",
+      "ip/sys/soc_mem/rtl/soc_mem_t28.v",
+      "ip/sys/soc_mem/rtl/soc_secded_39_32.v",
+      "ip/sys/soc_mem/rtl/soc_mem_ecc.v",
+      "soc/rtl/soc_rstgen.v",
+      "soc/rtl/axi4_to_reg.v",
+      "soc/rtl/soc_mem_fastpath.v",
+      "soc/rtl/soc_icache.v",
+      "soc/rtl/soc_plic.v",
+      "soc/rtl/soc_icg.v",
+      "soc/rtl/soc_sysctl.v",
+      "soc/rtl/magpie_m1b_soc_top.v"
+    ],
+    "instances": [
+      {
+        "component": "axi_xbar",
+        "instance": "u_xbar",
+        "parameters": [
+          [
+            "NM",
+            "NM"
+          ],
+          [
+            "NS",
+            "NS"
+          ],
+          [
+            "IDW",
+            "IDW"
+          ],
+          [
+            "S_BASE",
+            "XB_BASE"
+          ],
+          [
+            "S_MASK",
+            "XB_MASK"
+          ],
+          [
+            "CONN",
+            "XB_CONN"
+          ]
+        ]
+      },
+      {
+        "component": "axi2apb",
+        "instance": "u_apb",
+        "parameters": [
+          [
+            "IDW",
+            "SIDW"
+          ],
+          [
+            "NSLV",
+            "NSLV"
+          ]
+        ]
+      },
+      {
+        "component": "soc_mem",
+        "instance": "u_rom",
+        "parameters": [
+          [
+            "WORDS",
+            "ROM_WORDS"
+          ],
+          [
+            "READ_ONLY",
+            "1"
+          ],
+          [
+            "INIT_HEX",
+            "ROM_HEX"
+          ]
+        ]
+      },
+      {
+        "component": "soc_mem",
+        "instance": "u_sram",
+        "parameters": [
+          [
+            "WORDS",
+            "SRAM_WORDS"
+          ],
+          [
+            "READ_ONLY",
+            "0"
+          ],
+          [
+            "INIT_HEX",
+            "SRAM_HEX"
+          ]
+        ]
+      },
+      {
+        "component": "apb_uart",
+        "instance": "u_uart",
+        "parameters": []
+      },
+      {
+        "component": "apb_i2c",
+        "instance": "u_i2c",
+        "parameters": []
+      },
+      {
+        "component": "apb_spi",
+        "instance": "u_spi",
+        "parameters": []
+      },
+      {
+        "component": "apb_gpio",
+        "instance": "u_gpio",
+        "parameters": []
+      },
+      {
+        "component": "apb_timer",
+        "instance": "u_timer",
+        "parameters": []
+      },
+      {
+        "component": "apb_wdt",
+        "instance": "u_wdt",
+        "parameters": [
+          [
+            "SAFETY",
+            "SAFETY_WDT"
+          ]
+        ]
+      },
+      {
+        "component": "apb_can",
+        "instance": "u_can",
+        "parameters": []
+      }
+    ]
+  },
+  "memory_ip": {
+    "name": "soc_mem",
+    "version": "1.0",
+    "rtl": "soc/rtl/soc_mem.v"
+  }
+}

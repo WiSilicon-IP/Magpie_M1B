@@ -1,0 +1,56 @@
+CAPI=2:
+# SPDX-License-Identifier: LicenseRef-WiSilicon-Proprietary
+name: "wisilicon:m1b:platform:0.1.0"
+
+filesets:
+  common:
+    files:
+      - common/regs/rtl/magpie_sync2.v
+      - common/regs/rtl/magpie_fifo.v
+    file_type: systemVerilogSource
+  bus:
+    files:
+      - bus/axi_xbar/rtl/axi_xbar_decerr.v
+      - bus/axi_xbar/rtl/axi_xbar.v
+      - bus/axi2apb/rtl/axi2apb.v
+    file_type: systemVerilogSource
+  periph:
+    files:
+      - periph/apb_uart/rtl/apb_uart_regs.v
+      - periph/apb_uart/rtl/apb_uart.v
+      - periph/apb_gpio/rtl/apb_gpio_regs.v
+      - periph/apb_gpio/rtl/apb_gpio.v
+      - periph/apb_timer/rtl/apb_timer_regs.v
+      - periph/apb_timer/rtl/apb_timer.v
+      - periph/apb_wdt/rtl/apb_wdt_regs.v
+      - periph/apb_wdt/rtl/apb_wdt_wdom.v
+      - periph/apb_wdt/rtl/apb_wdt.v
+      - periph/apb_i2c/rtl/apb_i2c_fifo.v
+      - periph/apb_i2c/rtl/apb_i2c_regs.v
+      - periph/apb_i2c/rtl/apb_i2c_core.v
+      - periph/apb_i2c/rtl/apb_i2c.v
+      - periph/apb_spi/rtl/apb_spi_fifo.v
+      - periph/apb_spi/rtl/apb_spi_regs.v
+      - periph/apb_spi/rtl/apb_spi_core.v
+      - periph/apb_spi/rtl/apb_spi.v
+      - periph/apb_can/rtl/apb_can_fifo.v
+      - periph/apb_can/rtl/apb_can_regs.v
+      - periph/apb_can/rtl/apb_can_btl.v
+      - periph/apb_can/rtl/apb_can_bsp.v
+      - periph/apb_can/rtl/apb_can.v
+      - periph/xip_qspi/rtl/xip_qspi_regs.v
+      - periph/xip_qspi/rtl/xip_qspi_ctrl.v
+      - periph/xip_qspi/rtl/xip_qspi_axi.v
+      - periph/xip_qspi/rtl/xip_qspi.v
+    file_type: systemVerilogSource
+  sys:
+    files:
+      - sys/soc_mem/rtl/magpie_spram_model.v
+      - sys/soc_mem/rtl/soc_mem_t28.v
+      - sys/soc_mem/rtl/soc_secded_39_32.v
+      - sys/soc_mem/rtl/soc_mem_ecc.v
+    file_type: systemVerilogSource
+
+targets:
+  default:
+    filesets: [common, bus, periph, sys]

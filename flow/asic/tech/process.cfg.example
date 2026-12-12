@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: LicenseRef-WiSilicon-Proprietary
+# Copyright (c) 2026 WiSilicon. All rights reserved.
+# Magpie_M1B — see LICENSE for terms.
+#
+# Process / library configuration template for the licensee.
+#   cp flow/asic/tech/process.cfg.example flow/asic/tech/process.cfg   and fill in the values for your process kit.
+# flow/lib/env.sh sources flow/asic/tech/process.cfg (plain KEY=VALUE, bash syntax, exported with set -a).
+# The package contains no foundry data and no foundry names: everything process-specific is
+# supplied here. Documentation refers to the standard-cell library by the alias STDCELL_SVT
+# (28 nm SVT, 9-track; characterisation corner SS 0.81 V / 125 C for the delivered PPA trials).
+#
+# Keys used by the delivered scripts (synthesis trials, memory wrappers, IP-XACT/SDC generation)
+# are marked [used]; the others are used only by the physical-implementation flow, which is not
+# part of this package, and may stay empty.
+
+# ---- standard cells (STDCELL_SVT) -------------------------------------------------------------
+STDCELL_SVT=                 # library name of the SVT standard-cell library (alias used in docs)
+STDCELL_ROOT=                # root directory of the standard-cell kit
+LIB_NLDM=                    # [used] directory holding the NLDM .lib/.db files
+LIB_PREFIX=                  # library file-name prefix
+LIB_SS=                      # [used] SS corner library name (synthesis target), e.g. <prefix>ssg0p81v125c
+LIB_SS_COLD=                 # SS 0 C corner (optional)
+LIB_SS_M40=                  # SS -40 C corner (optional)
+LIB_TT=                      # TT corner (power)
+LIB_TT_HOT=                  # TT 85 C corner (optional)
+LIB_FF=                      # FF corner (hold)
+LIB_FF_0C=                   # FF 0 C corner (optional)
+STDCELL_DRIVE_CELL=          # [used] input driving cell for block-level synthesis, e.g. a x2 buffer
+STDCELL_NAND2_CELL=          # [used] 2-input NAND cell used to convert area to kGE
+LEF_DIR=
+STDCELL_LEF=
+STDCELL_GDS=
+STDCELL_VLG=                 # standard-cell Verilog models (gate-level simulation)
+STDCELL_CDL=
+
+# ---- memories (SRAM_BANK 8192x32 single-port, ROM_4K 4096x32) --------------------------------
+MEMORY_ROOT=                 # [used] root of your memory-compiler installation / outputs
+MEM_GEN_ROOT=                # [used] directory where generated macros are placed
+MEM_SRAM_CELL=               # [used] SRAM macro cell name (8192 words x 32 bits, sync read, bit write)
+MEM_SRAM_DIR=                # [used] directory of the SRAM macro views (.lib/.db/.v/.lef)
+MEM_ROM_CELL=                # [used] ROM macro cell name (4096 words x 32 bits, sync read)
+MEM_ROM_DIR=                 # [used] directory of the ROM macro views
+SRAM_DIR=
+SOC_MEM_DIR=
+
+# ---- physical implementation (not part of the delivered flow) ---------------------------------
+PDK_DERIVED=
+METAL_STACK=
+TECH_LEF=
+STREAM_MAP=
+QRC_DIR=
+STARRC_DIR=
+APR_MIN_ROUTE_LAYER=
+APR_MAX_ROUTE_LAYER=
+CALIBRE_DRC_DECK=
+CALIBRE_ANT_DECK=
+CALIBRE_LVS_DIR=
+TF_ROOT=
+IPDK_TARBALL=
+PRTF_DIR=

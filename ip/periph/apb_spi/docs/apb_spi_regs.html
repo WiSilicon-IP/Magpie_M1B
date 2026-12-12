@@ -1,0 +1,512 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>apb_spi 暫存器表</title><style>
+:root{--bg:#f7f8f9;--fg:#1c2127;--muted:#5d6874;--line:#d8dde2;--panel:#fff;--acc:#0f6e6a;--accs:#e3f1ef;
+--rw:#e3f1ef;--ro:#eceff3;--w1:#fbefdc;--rsv:repeating-linear-gradient(45deg,#f1f2f4 0 4px,#e6e8eb 4px 8px)}
+@media (prefers-color-scheme:dark){:root{--bg:#13171b;--fg:#e3e7eb;--muted:#9aa5b0;--line:#2f3841;--panel:#1a2026;
+--acc:#4cc2b9;--accs:#163331;--rw:#163331;--ro:#232a31;--w1:#3a2a12;--rsv:repeating-linear-gradient(45deg,#1d2329 0 4px,#252c33 4px 8px)}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);
+font:15px/1.6 "Noto Sans TC","Segoe UI",system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:40px 0 8px;padding-top:8px;border-top:1px solid var(--line)}
+.meta{color:var(--muted);font-size:13px}code,.mono{font-family:"IBM Plex Mono",Consolas,monospace;font-size:.9em}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--panel);margin:10px 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:6px 10px;border-bottom:1px solid var(--line);
+text-align:left;vertical-align:top}th{background:var(--bg);color:var(--muted);font-size:12px}tr:last-child td{border-bottom:0}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap;font-family:"IBM Plex Mono",Consolas,monospace}
+.bits{display:grid;grid-template-columns:repeat(32,minmax(18px,1fr));min-width:640px;font-size:11px;text-align:center}
+.bits div{border:1px solid var(--line);margin:-1px 0 0 -1px;padding:3px 1px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bits .h{color:var(--muted);border:0}.bits .rsv{background:var(--rsv)}.bits .RW,.bits .WO{background:var(--rw)}
+.bits .RO{background:var(--ro)}.bits .W1C,.bits .W1S,.bits .RC,.bits .W1P{background:var(--w1)}
+.tag{font-size:11px;font-weight:700;padding:0 6px;border-radius:9px;background:var(--accs);color:var(--acc)}
+a{color:var(--acc)}p{max-width:80ch}.desc{white-space:pre-line}
+</style></head><body><main>
+<h1><code>apb_spi</code> 暫存器表</h1>
+<div class="meta">版本 1.0 · 位址視窗 4096 bytes · 由 <code>regtool.py</code> v1.0 從 <code>regs/apb_spi.yaml</code> 自動產生，請勿手改</div>
+<p class="desc">APB4 SPI master/slave controller, 8-entry TX/RX FIFOs</p>
+<h2>存取屬性</h2><div class="tw"><table><tr><th>屬性</th><th>軟體讀</th><th>軟體寫</th></tr>
+<tr><td><span class="tag">RW</span></td><td>讀回寫入值</td><td>寫入</td></tr>
+<tr><td><span class="tag">RO</span></td><td>讀硬體狀態</td><td>忽略</td></tr>
+<tr><td><span class="tag">WO</span></td><td>讀回 0</td><td>寫入</td></tr>
+<tr><td><span class="tag">W1C</span></td><td>讀回旗標</td><td>寫 1 清除；硬體可設定</td></tr>
+<tr><td><span class="tag">W1P</span></td><td>讀回 0</td><td>寫入值只在寫入當拍送給硬體（不保存）；單一位元欄位即寫 1 產生脈衝</td></tr>
+</table></div>
+<p>未對應的位址：讀回 0，回應 PSLVERR。所有暫存器為 32 位元，需以字組對齊存取；寫入依 <code>PSTRB</code> 逐位元組生效。</p>
+<h2>暫存器總覽</h2><div class="tw"><table><tr><th>位移</th><th>名稱</th><th>重置值</th><th>說明</th></tr>
+<tr><td class="n">0x000</td><td><a href="#CTRL"><code>CTRL</code></a></td><td class="n">0x00000002</td><td>Control</td></tr>
+<tr><td class="n">0x004</td><td><a href="#STATUS"><code>STATUS</code></a></td><td class="n">0x00000002</td><td>Status</td></tr>
+<tr><td class="n">0x008</td><td><a href="#CLKDIV"><code>CLKDIV</code></a></td><td class="n">0x00000001</td><td>Master SCK divider: f_SCK = f_PCLK / (2*(DIV+1))</td></tr>
+<tr><td class="n">0x00C</td><td><a href="#CS"><code>CS</code></a></td><td class="n">0x00000001</td><td>Chip-select control (master)</td></tr>
+<tr><td class="n">0x010</td><td><a href="#TXDATA"><code>TXDATA</code></a></td><td class="n">0x00000000</td><td>Write pushes one frame into TX FIFO (ignored when full)</td></tr>
+<tr><td class="n">0x014</td><td><a href="#RXDATA"><code>RXDATA</code></a></td><td class="n">0x00000000</td><td>Read pops one frame from RX FIFO (0 when empty)</td></tr>
+<tr><td class="n">0x018</td><td><a href="#INT_EN"><code>INT_EN</code></a></td><td class="n">0x00000000</td><td>Interrupt enable</td></tr>
+<tr><td class="n">0x01C</td><td><a href="#INT_STAT"><code>INT_STAT</code></a></td><td class="n">0x00000001</td><td>Interrupt status; irq = |(INT_STAT &amp; INT_EN)</td></tr>
+<tr><td class="n">0x020</td><td><a href="#FIFO_CTRL"><code>FIFO_CTRL</code></a></td><td class="n">0x00000000</td><td>FIFO watermarks and flush</td></tr>
+<tr><td class="n">0xFFC</td><td><a href="#ID"><code>ID</code></a></td><td class="n">0x53500100</td><td>IP identification (&#x27;SP&#x27;, v1.0)</td></tr>
+</table></div>
+<h2 id="CTRL"><code>CTRL</code> <span class="meta">位移 0x000 · 重置 0x00000002</span></h2>
+<p class="desc">Control</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 14" title=""></div>
+<div class="RW" style="grid-column:span 1" title="RXDIS">RXDIS</div>
+<div class="RW" style="grid-column:span 1" title="LOOP">LOOP</div>
+<div class="rsv" style="grid-column:span 6" title=""></div>
+<div class="RW" style="grid-column:span 2" title="FSIZE">FSIZE</div>
+<div class="rsv" style="grid-column:span 3" title=""></div>
+<div class="RW" style="grid-column:span 1" title="LSBF">LSBF</div>
+<div class="RW" style="grid-column:span 1" title="CPHA">CPHA</div>
+<div class="RW" style="grid-column:span 1" title="CPOL">CPOL</div>
+<div class="RW" style="grid-column:span 1" title="MSTR">MSTR</div>
+<div class="RW" style="grid-column:span 1" title="EN">EN</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">17</td><td><code>RXDIS</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">Discard received frames (transmit-only)</td></tr>
+<tr><td class="n">16</td><td><code>LOOP</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">Master internal loopback MOSI-&gt;MISO</td></tr>
+<tr><td class="n">9:8</td><td><code>FSIZE</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">Frame size<br><code>0</code> BITS8<br><code>1</code> BITS16<br><code>2</code> BITS32</td></tr>
+<tr><td class="n">4</td><td><code>LSBF</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">1 = LSB first</td></tr>
+<tr><td class="n">3</td><td><code>CPHA</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">0 = sample on leading edge, 1 = sample on trailing edge</td></tr>
+<tr><td class="n">2</td><td><code>CPOL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">SCK idle level</td></tr>
+<tr><td class="n">1</td><td><code>MSTR</code></td><td><span class="tag">RW</span></td><td class="n">0x1</td><td class="desc">1 = master, 0 = slave</td></tr>
+<tr><td class="n">0</td><td><code>EN</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">Controller enable. Clearing aborts any transfer.</td></tr>
+</table></div>
+<h2 id="STATUS"><code>STATUS</code> <span class="meta">位移 0x004 · 重置 0x00000002</span></h2>
+<p class="desc">Status</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 12" title=""></div>
+<div class="RO" style="grid-column:span 4" title="RXLVL">RXLVL</div>
+<div class="rsv" style="grid-column:span 4" title=""></div>
+<div class="RO" style="grid-column:span 4" title="TXLVL">TXLVL</div>
+<div class="rsv" style="grid-column:span 3" title=""></div>
+<div class="RO" style="grid-column:span 1" title="RXF">RXF</div>
+<div class="RO" style="grid-column:span 1" title="RXNE">RXNE</div>
+<div class="RO" style="grid-column:span 1" title="TXF">TXF</div>
+<div class="RO" style="grid-column:span 1" title="TXE">TXE</div>
+<div class="RO" style="grid-column:span 1" title="BUSY">BUSY</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">19:16</td><td><code>RXLVL</code></td><td><span class="tag">RO</span></td><td class="n">0x0</td><td class="desc">RX FIFO level</td></tr>
+<tr><td class="n">11:8</td><td><code>TXLVL</code></td><td><span class="tag">RO</span></td><td class="n">0x0</td><td class="desc">TX FIFO level</td></tr>
+<tr><td class="n">4</td><td><code>RXF</code></td><td><span class="tag">RO</span></td><td class="n">0x0</td><td class="desc">RX FIFO full</td></tr>
+<tr><td class="n">3</td><td><code>RXNE</code></td><td><span class="tag">RO</span></td><td class="n">0x0</td><td class="desc">RX FIFO not empty</td></tr>
+<tr><td class="n">2</td><td><code>TXF</code></td><td><span class="tag">RO</span></td><td class="n">0x0</td><td class="desc">TX FIFO full</td></tr>
+<tr><td class="n">1</td><td><code>TXE</code></td><td><span class="tag">RO</span></td><td class="n">0x1</td><td class="desc">TX FIFO empty</td></tr>
+<tr><td class="n">0</td><td><code>BUSY</code></td><td><span class="tag">RO</span></td><td class="n">0x0</td><td class="desc">Master FSM active or slave selected</td></tr>
+</table></div>
+<h2 id="CLKDIV"><code>CLKDIV</code> <span class="meta">位移 0x008 · 重置 0x00000001</span></h2>
+<p class="desc">Master SCK divider: f_SCK = f_PCLK / (2*(DIV+1))</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 16" title=""></div>
+<div class="RW" style="grid-column:span 16" title="DIV">DIV</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">15:0</td><td><code>DIV</code></td><td><span class="tag">RW</span></td><td class="n">0x1</td><td class="desc"></td></tr>
+</table></div>
+<h2 id="CS"><code>CS</code> <span class="meta">位移 0x00C · 重置 0x00000001</span></h2>
+<p class="desc">Chip-select control (master)</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 22" title=""></div>
+<div class="RW" style="grid-column:span 1" title="ASSERT">ASSERT</div>
+<div class="RW" style="grid-column:span 1" title="MANUAL">MANUAL</div>
+<div class="rsv" style="grid-column:span 4" title=""></div>
+<div class="RW" style="grid-column:span 4" title="SEL">SEL</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">9</td><td><code>ASSERT</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">Manual CS level (1 = asserted/low)</td></tr>
+<tr><td class="n">8</td><td><code>MANUAL</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">1 = CS follows ASSERT, 0 = CS automatic around FIFO bursts</td></tr>
+<tr><td class="n">3:0</td><td><code>SEL</code></td><td><span class="tag">RW</span></td><td class="n">0x1</td><td class="desc">Mask of cs_n lines to drive</td></tr>
+</table></div>
+<h2 id="TXDATA"><code>TXDATA</code> <span class="meta">位移 0x010 · 重置 0x00000000</span></h2>
+<p class="desc">Write pushes one frame into TX FIFO (ignored when full)</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="WO" style="grid-column:span 32" title="DATA">DATA</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>DATA</code></td><td><span class="tag">WO</span></td><td class="n">0x0</td><td class="desc"></td></tr>
+</table></div>
+<h2 id="RXDATA"><code>RXDATA</code> <span class="meta">位移 0x014 · 重置 0x00000000</span></h2>
+<p class="desc">Read pops one frame from RX FIFO (0 when empty)</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="DATA">DATA</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>DATA</code></td><td><span class="tag">RO</span></td><td class="n">0x0</td><td class="desc"></td></tr>
+</table></div>
+<h2 id="INT_EN"><code>INT_EN</code> <span class="meta">位移 0x018 · 重置 0x00000000</span></h2>
+<p class="desc">Interrupt enable</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 27" title=""></div>
+<div class="RW" style="grid-column:span 1" title="DONE">DONE</div>
+<div class="RW" style="grid-column:span 1" title="TXUNF">TXUNF</div>
+<div class="RW" style="grid-column:span 1" title="RXOVF">RXOVF</div>
+<div class="RW" style="grid-column:span 1" title="RXWM">RXWM</div>
+<div class="RW" style="grid-column:span 1" title="TXWM">TXWM</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">4</td><td><code>DONE</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc"></td></tr>
+<tr><td class="n">3</td><td><code>TXUNF</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc"></td></tr>
+<tr><td class="n">2</td><td><code>RXOVF</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc"></td></tr>
+<tr><td class="n">1</td><td><code>RXWM</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc"></td></tr>
+<tr><td class="n">0</td><td><code>TXWM</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc"></td></tr>
+</table></div>
+<h2 id="INT_STAT"><code>INT_STAT</code> <span class="meta">位移 0x01C · 重置 0x00000001</span></h2>
+<p class="desc">Interrupt status; irq = |(INT_STAT &amp; INT_EN)</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 27" title=""></div>
+<div class="W1C" style="grid-column:span 1" title="DONE">DONE</div>
+<div class="W1C" style="grid-column:span 1" title="TXUNF">TXUNF</div>
+<div class="W1C" style="grid-column:span 1" title="RXOVF">RXOVF</div>
+<div class="RO" style="grid-column:span 1" title="RXWM">RXWM</div>
+<div class="RO" style="grid-column:span 1" title="TXWM">TXWM</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">4</td><td><code>DONE</code></td><td><span class="tag">W1C</span></td><td class="n">0x0</td><td class="desc">Master burst finished / slave deselected</td></tr>
+<tr><td class="n">3</td><td><code>TXUNF</code></td><td><span class="tag">W1C</span></td><td class="n">0x0</td><td class="desc">Slave frame started with TX FIFO empty (zeros sent)</td></tr>
+<tr><td class="n">2</td><td><code>RXOVF</code></td><td><span class="tag">W1C</span></td><td class="n">0x0</td><td class="desc">Frame received while RX FIFO full (dropped)</td></tr>
+<tr><td class="n">1</td><td><code>RXWM</code></td><td><span class="tag">RO</span></td><td class="n">0x0</td><td class="desc">RX level &gt;  FIFO_CTRL.RXWM (level)</td></tr>
+<tr><td class="n">0</td><td><code>TXWM</code></td><td><span class="tag">RO</span></td><td class="n">0x1</td><td class="desc">TX level &lt;= FIFO_CTRL.TXWM (level)</td></tr>
+</table></div>
+<h2 id="FIFO_CTRL"><code>FIFO_CTRL</code> <span class="meta">位移 0x020 · 重置 0x00000000</span></h2>
+<p class="desc">FIFO watermarks and flush</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="W1P" style="grid-column:span 1" title="RXFLUSH">RXFLUSH</div>
+<div class="W1P" style="grid-column:span 1" title="TXFLUSH">TXFLUSH</div>
+<div class="rsv" style="grid-column:span 10" title=""></div>
+<div class="RW" style="grid-column:span 4" title="RXWM">RXWM</div>
+<div class="rsv" style="grid-column:span 12" title=""></div>
+<div class="RW" style="grid-column:span 4" title="TXWM">TXWM</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31</td><td><code>RXFLUSH</code></td><td><span class="tag">W1P</span></td><td class="n">—</td><td class="desc"></td></tr>
+<tr><td class="n">30</td><td><code>TXFLUSH</code></td><td><span class="tag">W1P</span></td><td class="n">—</td><td class="desc"></td></tr>
+<tr><td class="n">19:16</td><td><code>RXWM</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc"></td></tr>
+<tr><td class="n">3:0</td><td><code>TXWM</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc"></td></tr>
+</table></div>
+<h2 id="ID"><code>ID</code> <span class="meta">位移 0xFFC · 重置 0x53500100</span></h2>
+<p class="desc">IP identification (&#x27;SP&#x27;, v1.0)</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="ID">ID</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>ID</code></td><td><span class="tag">RO</span></td><td class="n">0x53500100</td><td class="desc"></td></tr>
+</table></div>
+</main></body></html>

@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: LicenseRef-WiSilicon-Proprietary
+# Copyright (c) 2026 WiSilicon. All rights reserved.
+# Magpie_M1A — see LICENSE for terms.
+# apb_uart register map -- source of truth. Run:
+#   python3 ip/common/regs/regtool.py ip/periph/apb_uart/regs/apb_uart.yaml
+name: apb_uart
+title: APB4 UART
+version: "1.0"
+addr_bits: 12
+desc: |
+  全雙工非同步序列埠。16 倍超取樣，資料 5–8 位元、可選奇偶校驗、1 或 2 個停止位元。
+  TX 與 RX 各有 16 筆 FIFO，可設門檻中斷、RX 逾時中斷與錯誤中斷。
+  鮑率 = PCLK / ((BAUD.DIV + 1) × 16)。
+registers:
+  - name: TXDATA
+    offset: 0x00
+    swmod: true
+    desc: 傳送資料。寫入時把一個字元推入 TX FIFO；FIFO 滿時寫入被丟棄並設 IS.TXOVR。
+    fields:
+      - {name: DATA, bits: "7:0", access: W1P, desc: 要傳送的字元（資料位元少於 8 時只送低位）}
+
+  - name: RXDATA
+    offset: 0x04
+    swacc: true
+    desc: 接收資料。讀取時從 RX FIFO 取出一個字元；FIFO 空時讀回 EMPTY=1 且不取出。
+    fields:
+      - {name: EMPTY, bits: 31, access: RO, desc: 1 = 讀取當下 RX FIFO 為空，DATA 無效}
+      - {name: PERR, bits: 9, access: RO, desc: 此字元奇偶校驗錯誤}
+      - {name: FERR, bits: 8, access: RO, desc: 此字元停止位元錯誤（frame error）}
+      - {name: DATA, bits: "7:0", access: RO, desc: 接收到的字元}
+
+  - name: STATUS
+    offset: 0x08
+    desc: 即時狀態。
+    fields:
+      - {name: RXLVL, bits: "20:16", access: RO, desc: RX FIFO 內字元數（0–16）}
+      - {name: TXLVL, bits: "12:8", access: RO, desc: TX FIFO 內字元數（0–16）}
+      - {name: RXBUSY, bits: 5, access: RO, desc: 接收器正在收一個字元}
+      - {name: TXBUSY, bits: 4, access: RO, desc: 傳送器正在送一個字元或 TX FIFO 非空}
+      - {name: RXEMPTY, bits: 3, access: RO, desc: RX FIFO 空}
+      - {name: RXFULL, bits: 2, access: RO, desc: RX FIFO 滿}
+      - {name: TXEMPTY, bits: 1, access: RO, desc: TX FIFO 空}
+      - {name: TXFULL, bits: 0, access: RO, desc: TX FIFO 滿}
+
+  - name: CTRL
+    offset: 0x0C
+    desc: 線路設定與致能。傳送或接收進行中修改格式欄位，結果未定義；請先等 STATUS.TXBUSY/RXBUSY 為 0。
+    fields:
+      - {name: LOOP, bits: 7, access: RW, reset: 0, desc: 內部迴路：RX 改接 TX 移位輸出，uart_tx_o 保持高位準}
+      - {name: STOP2, bits: 6, access: RW, reset: 0, desc: 1 = 傳送 2 個停止位元（接收只檢查第一個）}
+      - {name: PARODD, bits: 5, access: RW, reset: 0, desc: 1 = 奇校驗，0 = 偶校驗}
+      - {name: PAREN, bits: 4, access: RW, reset: 0, desc: 1 = 加入奇偶校驗位元}
+      - name: DBITS
+        bits: "3:2"
+        access: RW
+        reset: 3
+        desc: 資料位元數
+        enum:
+          - {name: BITS5, value: 0}
+          - {name: BITS6, value: 1}
+          - {name: BITS7, value: 2}
+          - {name: BITS8, value: 3}
+      - {name: RXEN, bits: 1, access: RW, reset: 0, desc: 接收致能}
+      - {name: TXEN, bits: 0, access: RW, reset: 0, desc: 傳送致能（關閉時 FIFO 仍可寫入，但不送出）}
+
+  - name: BAUD
+    offset: 0x10
+    desc: 鮑率除數。PCLK=100 MHz 時，DIV=53 約 115200 bps（誤差 +0.47%）。
+    fields:
+      - {name: DIV, bits: "15:0", access: RW, reset: 53, desc: 16 倍取樣時脈 = PCLK / (DIV+1)；最小值 1}
+
+  - name: FIFOCTRL
+    offset: 0x14
+    desc: FIFO 門檻與清除。
+    fields:
+      - {name: RXFLUSH, bits: 17, access: W1P, desc: 寫 1 清空 RX FIFO}
+      - {name: TXFLUSH, bits: 16, access: W1P, desc: 寫 1 清空 TX FIFO（正在移出的字元會送完）}
+      - {name: RXTHR, bits: "11:8", access: RW, reset: 0, desc: RX 門檻：RXLVL > RXTHR 時 IS.RXTHR=1}
+      - {name: TXTHR, bits: "3:0", access: RW, reset: 0, desc: TX 門檻：TXLVL <= TXTHR 時 IS.TXTHR=1}
+
+  - name: IE
+    offset: 0x18
+    desc: 中斷致能。uart_irq_o = |(IS & IE)。
+    fields:
+      - {name: TXOVR, bits: 6, access: RW, reset: 0, desc: TX FIFO 溢位中斷致能}
+      - {name: FERR, bits: 5, access: RW, reset: 0, desc: 停止位元錯誤中斷致能}
+      - {name: PERR, bits: 4, access: RW, reset: 0, desc: 奇偶校驗錯誤中斷致能}
+      - {name: RXOVR, bits: 3, access: RW, reset: 0, desc: RX FIFO 溢位中斷致能}
+      - {name: RXTO, bits: 2, access: RW, reset: 0, desc: RX 逾時中斷致能}
+      - {name: RXTHR, bits: 1, access: RW, reset: 0, desc: RX 門檻中斷致能}
+      - {name: TXTHR, bits: 0, access: RW, reset: 0, desc: TX 門檻中斷致能}
+
+  - name: IS
+    offset: 0x1C
+    desc: 中斷狀態。TXTHR/RXTHR 是即時準位；其餘為黏著旗標，寫 1 清除。
+    fields:
+      - {name: TXOVR, bits: 6, access: W1C, desc: TX FIFO 滿時又寫入 TXDATA}
+      - {name: FERR, bits: 5, access: W1C, desc: 收到停止位元為 0 的字元}
+      - {name: PERR, bits: 4, access: W1C, desc: 收到奇偶校驗錯誤的字元}
+      - {name: RXOVR, bits: 3, access: W1C, desc: RX FIFO 滿時又收到字元（新字元丟棄）}
+      - {name: RXTO, bits: 2, access: W1C, desc: RX FIFO 非空且 32 個位元時間內沒有新字元也沒有讀取}
+      - {name: RXTHR, bits: 1, access: RO, desc: RXLVL > FIFOCTRL.RXTHR}
+      - {name: TXTHR, bits: 0, access: RO, desc: TXLVL <= FIFOCTRL.TXTHR}
+
+  - name: IPID
+    offset: 0xFFC
+    desc: IP 識別碼。
+    fields:
+      - {name: CODE, bits: "31:16", access: RO, value: 0x5541, desc: "'UA'"}
+      - {name: MAJOR, bits: "15:8", access: RO, value: 1, desc: 主版本}
+      - {name: MINOR, bits: "7:0", access: RO, value: 0, desc: 次版本}

@@ -1,0 +1,935 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>xip_qspi 暫存器表</title><style>
+:root{--bg:#f7f8f9;--fg:#1c2127;--muted:#5d6874;--line:#d8dde2;--panel:#fff;--acc:#0f6e6a;--accs:#e3f1ef;
+--rw:#e3f1ef;--ro:#eceff3;--w1:#fbefdc;--rsv:repeating-linear-gradient(45deg,#f1f2f4 0 4px,#e6e8eb 4px 8px)}
+@media (prefers-color-scheme:dark){:root{--bg:#13171b;--fg:#e3e7eb;--muted:#9aa5b0;--line:#2f3841;--panel:#1a2026;
+--acc:#4cc2b9;--accs:#163331;--rw:#163331;--ro:#232a31;--w1:#3a2a12;--rsv:repeating-linear-gradient(45deg,#1d2329 0 4px,#252c33 4px 8px)}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);
+font:15px/1.6 "Noto Sans TC","Segoe UI",system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:40px 0 8px;padding-top:8px;border-top:1px solid var(--line)}
+.meta{color:var(--muted);font-size:13px}code,.mono{font-family:"IBM Plex Mono",Consolas,monospace;font-size:.9em}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--panel);margin:10px 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:6px 10px;border-bottom:1px solid var(--line);
+text-align:left;vertical-align:top}th{background:var(--bg);color:var(--muted);font-size:12px}tr:last-child td{border-bottom:0}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap;font-family:"IBM Plex Mono",Consolas,monospace}
+.bits{display:grid;grid-template-columns:repeat(32,minmax(18px,1fr));min-width:640px;font-size:11px;text-align:center}
+.bits div{border:1px solid var(--line);margin:-1px 0 0 -1px;padding:3px 1px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bits .h{color:var(--muted);border:0}.bits .rsv{background:var(--rsv)}.bits .RW,.bits .WO{background:var(--rw)}
+.bits .RO{background:var(--ro)}.bits .W1C,.bits .W1S,.bits .RC,.bits .W1P{background:var(--w1)}
+.tag{font-size:11px;font-weight:700;padding:0 6px;border-radius:9px;background:var(--accs);color:var(--acc)}
+a{color:var(--acc)}p{max-width:80ch}.desc{white-space:pre-line}
+</style></head><body><main>
+<h1><code>xip_qspi</code> 暫存器表</h1>
+<div class="meta">版本 1.0 · 位址視窗 4096 bytes · 由 <code>regtool.py</code> v1.0 從 <code>regs/xip_qspi.yaml</code> 自動產生，請勿手改</div>
+<p class="desc">QSPI NOR flash controller with execute-in-place (memory-mapped AXI4 read port) and direct command mode</p>
+<h2>存取屬性</h2><div class="tw"><table><tr><th>屬性</th><th>軟體讀</th><th>軟體寫</th></tr>
+<tr><td><span class="tag">RW</span></td><td>讀回寫入值</td><td>寫入</td></tr>
+<tr><td><span class="tag">RO</span></td><td>讀硬體狀態</td><td>忽略</td></tr>
+<tr><td><span class="tag">WO</span></td><td>讀回 0</td><td>寫入</td></tr>
+<tr><td><span class="tag">W1C</span></td><td>讀回旗標</td><td>寫 1 清除；硬體可設定</td></tr>
+<tr><td><span class="tag">W1P</span></td><td>讀回 0</td><td>寫入值只在寫入當拍送給硬體（不保存）；單一位元欄位即寫 1 產生脈衝</td></tr>
+</table></div>
+<p>未對應的位址：讀回 0，回應 PSLVERR。所有暫存器為 32 位元，需以字組對齊存取；寫入依 <code>PSTRB</code> 逐位元組生效。</p>
+<h2>暫存器總覽</h2><div class="tw"><table><tr><th>位移</th><th>名稱</th><th>重置值</th><th>說明</th></tr>
+<tr><td class="n">0x000</td><td><a href="#CTRL"><code>CTRL</code></a></td><td class="n">0x00000001</td><td>Control. Writes are applied when the XIP engine is idle (see STATUS.PEND). Write-protected while cfg_lock_i=1 (HSR-XIP-04).</td></tr>
+<tr><td class="n">0x004</td><td><a href="#STATUS"><code>STATUS</code></a></td><td class="n">0x00000080</td><td>Status</td></tr>
+<tr><td class="n">0x008</td><td><a href="#CLK"><code>CLK</code></a></td><td class="n">0x00003004</td><td>SCK and sampling timing. f_SCK = f_clk / (2*(DIV+1)). Write-protected while cfg_lock_i=1 (HSR-XIP-04).</td></tr>
+<tr><td class="n">0x00C</td><td><a href="#XCFG"><code>XCFG</code></a></td><td class="n">0xA5004003</td><td>XIP read command format. Reset = READ (03h), 1-1-1, 4-byte address. Write-protected while cfg_lock_i=1 (HSR-XIP-04).</td></tr>
+<tr><td class="n">0x010</td><td><a href="#XOFS"><code>XOFS</code></a></td><td class="n">0x00000000</td><td>Flash byte address of XIP window offset 0 (4 KB aligned) Write-protected while cfg_lock_i=1 (HSR-XIP-04).</td></tr>
+<tr><td class="n">0x014</td><td><a href="#HOLD"><code>HOLD</code></a></td><td class="n">0x000000FF</td><td>Idle clk cycles a read stream stays open waiting for the next sequential address. 0 = close at once, 0xFFFF = never close Write-protected while cfg_lock_i=1 (HSR-XIP-04).</td></tr>
+<tr><td class="n">0x018</td><td><a href="#DCTRL"><code>DCTRL</code></a></td><td class="n">0x00000000</td><td>Direct command mode request Write-protected while cfg_lock_i=1 (HSR-XIP-04).</td></tr>
+<tr><td class="n">0x01C</td><td><a href="#DCMD"><code>DCMD</code></a></td><td class="n">0x00000000</td><td>Direct transfer. A write starts one transfer when STATUS.DMODE=1 and STATUS.DBUSY=0 (ignored otherwise) Write-protected while cfg_lock_i=1 (HSR-XIP-04).</td></tr>
+<tr><td class="n">0x020</td><td><a href="#DDATA"><code>DDATA</code></a></td><td class="n">0x00000000</td><td>Direct transfer data: TX bytes before the transfer, RX bytes after it</td></tr>
+<tr><td class="n">0x024</td><td><a href="#DTO"><code>DTO</code></a></td><td class="n">0x00000000</td><td>Direct mode time-out: leave direct mode after TIMEOUT*1024 clk cycles without an access to DCTRL/DCMD/DDATA. 0 = off Write-protected while cfg_lock_i=1 (HSR-XIP-04).</td></tr>
+<tr><td class="n">0x028</td><td><a href="#INT_EN"><code>INT_EN</code></a></td><td class="n">0x00000000</td><td>Interrupt enable</td></tr>
+<tr><td class="n">0x02C</td><td><a href="#INT_STAT"><code>INT_STAT</code></a></td><td class="n">0x00000000</td><td>Interrupt status (write 1 to clear); irq_o = |(INT_STAT &amp; INT_EN)</td></tr>
+<tr><td class="n">0x030</td><td><a href="#CNT_CMD"><code>CNT_CMD</code></a></td><td class="n">0x00000000</td><td>XIP transfers started with a command byte</td></tr>
+<tr><td class="n">0x034</td><td><a href="#CNT_PE"><code>CNT_PE</code></a></td><td class="n">0x00000000</td><td>XIP transfers started without a command byte (continuous-read mode)</td></tr>
+<tr><td class="n">0x038</td><td><a href="#CNT_SEQ"><code>CNT_SEQ</code></a></td><td class="n">0x00000000</td><td>Bursts whose first word continued the open read stream (no new command or address)</td></tr>
+<tr><td class="n">0x03C</td><td><a href="#CNT_CLR"><code>CNT_CLR</code></a></td><td class="n">0x00000000</td><td>Counter clear</td></tr>
+<tr><td class="n">0x040</td><td><a href="#CNT_CRCERR"><code>CNT_CRCERR</code></a></td><td class="n">0x00000000</td><td>Lines that failed the CRC check twice</td></tr>
+<tr><td class="n">0x044</td><td><a href="#CNT_CRCRETRY"><code>CNT_CRCRETRY</code></a></td><td class="n">0x00000000</td><td>Lines that failed once and passed on the re-read (transient errors)</td></tr>
+<tr><td class="n">0x048</td><td><a href="#CRC_EADDR"><code>CRC_EADDR</code></a></td><td class="n">0x00000000</td><td>Window offset of the last line that failed the CRC check twice</td></tr>
+<tr><td class="n">0xFFC</td><td><a href="#ID"><code>ID</code></a></td><td class="n">0x58510100</td><td>IP identification (&#x27;XQ&#x27;, v1.0)</td></tr>
+</table></div>
+<h2 id="CTRL"><code>CTRL</code> <span class="meta">位移 0x000 · 重置 0x00000001 · 鎖定保護</span></h2>
+<p class="desc">Control. Writes are applied when the XIP engine is idle (see STATUS.PEND). Write-protected while cfg_lock_i=1 (HSR-XIP-04).</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 29" title=""></div>
+<div class="RW" style="grid-column:span 1" title="CRC_EN">CRC_EN</div>
+<div class="RW" style="grid-column:span 1" title="FETCH_ERR">FETCH_ERR</div>
+<div class="RW" style="grid-column:span 1" title="XIP_EN">XIP_EN</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">2</td><td><code>CRC_EN</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">Line integrity check (needs LINE_CRC=1; ignored otherwise): the window maps to 36-byte flash records (32 B data + CRC-32C over {line index, data}); a line that fails twice is answered with SLVERR</td></tr>
+<tr><td class="n">1</td><td><code>FETCH_ERR</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">Instruction fetch (ARPROT[2]=1) that cannot be served: 0 = OKAY with the fixed illegal-instruction word, 1 = SLVERR</td></tr>
+<tr><td class="n">0</td><td><code>XIP_EN</code></td><td><span class="tag">RW</span></td><td class="n">0x1</td><td class="desc">1 = memory-mapped reads go to the flash; 0 = they get an immediate error response</td></tr>
+</table></div>
+<h2 id="STATUS"><code>STATUS</code> <span class="meta">位移 0x004 · 重置 0x00000080</span></h2>
+<p class="desc">Status</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 23" title=""></div>
+<div class="RO" style="grid-column:span 1" title="CRC">CRC</div>
+<div class="RO" style="grid-column:span 1" title="PEUNK">PEUNK</div>
+<div class="RO" style="grid-column:span 1" title="DREQ">DREQ</div>
+<div class="RO" style="grid-column:span 1" title="PEND">PEND</div>
+<div class="RO" style="grid-column:span 1" title="DBUSY">DBUSY</div>
+<div class="RO" style="grid-column:span 1" title="HOLD">HOLD</div>
+<div class="RO" style="grid-column:span 1" title="PE">PE</div>
+<div class="RO" style="grid-column:span 1" title="BUSY">BUSY</div>
+<div class="RO" style="grid-column:span 1" title="DMODE">DMODE</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">8</td><td><code>CRC</code></td><td><span class="tag">RO</span></td><td class="n">0x0</td><td class="desc">Line integrity check active (LINE_CRC=1 and CTRL.CRC_EN applied)</td></tr>
+<tr><td class="n">7</td><td><code>PEUNK</code></td><td><span class="tag">RO</span></td><td class="n">0x1</td><td class="desc">Continuous-read state of the flash unknown (after reset); a blind exit sequence is sent before the first transfer</td></tr>
+<tr><td class="n">6</td><td><code>DREQ</code></td><td><span class="tag">RO</span></td><td class="n">0x0</td><td class="desc">Direct mode requested, waiting for the XIP engine to drain</td></tr>
+<tr><td class="n">5</td><td><code>PEND</code></td><td><span class="tag">RO</span></td><td class="n">0x0</td><td class="desc">CTRL/CLK/XCFG/XOFS write waiting to be applied</td></tr>
+<tr><td class="n">4</td><td><code>DBUSY</code></td><td><span class="tag">RO</span></td><td class="n">0x0</td><td class="desc">Direct transfer in progress</td></tr>
+<tr><td class="n">3</td><td><code>HOLD</code></td><td><span class="tag">RO</span></td><td class="n">0x0</td><td class="desc">XIP read stream held open (CS low, SCK paused)</td></tr>
+<tr><td class="n">2</td><td><code>PE</code></td><td><span class="tag">RO</span></td><td class="n">0x0</td><td class="desc">Flash is in continuous-read (performance enhance) mode</td></tr>
+<tr><td class="n">1</td><td><code>BUSY</code></td><td><span class="tag">RO</span></td><td class="n">0x0</td><td class="desc">Chip select asserted (transfer in progress or held open)</td></tr>
+<tr><td class="n">0</td><td><code>DMODE</code></td><td><span class="tag">RO</span></td><td class="n">0x0</td><td class="desc">Direct command mode active (XIP suspended)</td></tr>
+</table></div>
+<h2 id="CLK"><code>CLK</code> <span class="meta">位移 0x008 · 重置 0x00003004 · 鎖定保護</span></h2>
+<p class="desc">SCK and sampling timing. f_SCK = f_clk / (2*(DIV+1)). Write-protected while cfg_lock_i=1 (HSR-XIP-04).</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 16" title=""></div>
+<div class="RW" style="grid-column:span 4" title="CSH">CSH</div>
+<div class="rsv" style="grid-column:span 2" title=""></div>
+<div class="RW" style="grid-column:span 2" title="RXDLY">RXDLY</div>
+<div class="RW" style="grid-column:span 8" title="DIV">DIV</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">15:12</td><td><code>CSH</code></td><td><span class="tag">RW</span></td><td class="n">0x3</td><td class="desc">CS high time and CS-to-first-SCK setup, minus one, in clk cycles</td></tr>
+<tr><td class="n">9:8</td><td><code>RXDLY</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">Input sampling point: clk cycles after the SCK rising edge (0 = on the rising edge). Must be &lt;= DIV+1</td></tr>
+<tr><td class="n">7:0</td><td><code>DIV</code></td><td><span class="tag">RW</span></td><td class="n">0x4</td><td class="desc">SCK half period minus one, in clk cycles (reset 4: 50 MHz at a 500 MHz clk, inside every flash&#x27;s plain READ limit)</td></tr>
+</table></div>
+<h2 id="XCFG"><code>XCFG</code> <span class="meta">位移 0x00C · 重置 0xA5004003 · 鎖定保護</span></h2>
+<p class="desc">XIP read command format. Reset = READ (03h), 1-1-1, 4-byte address. Write-protected while cfg_lock_i=1 (HSR-XIP-04).</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 8" title="MODE">MODE</div>
+<div class="rsv" style="grid-column:span 2" title=""></div>
+<div class="RW" style="grid-column:span 1" title="CONT">CONT</div>
+<div class="RW" style="grid-column:span 5" title="DUMMY">DUMMY</div>
+<div class="RW" style="grid-column:span 1" title="MODE_EN">MODE_EN</div>
+<div class="RW" style="grid-column:span 1" title="ADDR4">ADDR4</div>
+<div class="RW" style="grid-column:span 2" title="DLANES">DLANES</div>
+<div class="RW" style="grid-column:span 2" title="ALANES">ALANES</div>
+<div class="RW" style="grid-column:span 2" title="CLANES">CLANES</div>
+<div class="RW" style="grid-column:span 8" title="CMD">CMD</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:24</td><td><code>MODE</code></td><td><span class="tag">RW</span></td><td class="n">0xA5</td><td class="desc">Mode byte (Macronix performance enhance: A5h enters, FFh exits)</td></tr>
+<tr><td class="n">21</td><td><code>CONT</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">The MODE byte puts the flash into continuous-read mode: later transfers skip the command byte</td></tr>
+<tr><td class="n">20:16</td><td><code>DUMMY</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">Dummy clocks after the mode byte (the flash&#x27;s dummy count minus the mode clocks)</td></tr>
+<tr><td class="n">15</td><td><code>MODE_EN</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">Send the MODE byte after the address</td></tr>
+<tr><td class="n">14</td><td><code>ADDR4</code></td><td><span class="tag">RW</span></td><td class="n">0x1</td><td class="desc">1 = 4-byte address, 0 = 3-byte address</td></tr>
+<tr><td class="n">13:12</td><td><code>DLANES</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">Data lanes (same encoding)</td></tr>
+<tr><td class="n">11:10</td><td><code>ALANES</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">Address and mode-byte lanes (same encoding)</td></tr>
+<tr><td class="n">9:8</td><td><code>CLANES</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">Command lanes<br><code>0</code> X1<br><code>1</code> X2<br><code>2</code> X4</td></tr>
+<tr><td class="n">7:0</td><td><code>CMD</code></td><td><span class="tag">RW</span></td><td class="n">0x3</td><td class="desc">Read command opcode</td></tr>
+</table></div>
+<h2 id="XOFS"><code>XOFS</code> <span class="meta">位移 0x010 · 重置 0x00000000 · 鎖定保護</span></h2>
+<p class="desc">Flash byte address of XIP window offset 0 (4 KB aligned) Write-protected while cfg_lock_i=1 (HSR-XIP-04).</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 20" title="OFS">OFS</div>
+<div class="rsv" style="grid-column:span 12" title=""></div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:12</td><td><code>OFS</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc"></td></tr>
+</table></div>
+<h2 id="HOLD"><code>HOLD</code> <span class="meta">位移 0x014 · 重置 0x000000FF · 鎖定保護</span></h2>
+<p class="desc">Idle clk cycles a read stream stays open waiting for the next sequential address. 0 = close at once, 0xFFFF = never close Write-protected while cfg_lock_i=1 (HSR-XIP-04).</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 16" title=""></div>
+<div class="RW" style="grid-column:span 16" title="MAX">MAX</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">15:0</td><td><code>MAX</code></td><td><span class="tag">RW</span></td><td class="n">0xFF</td><td class="desc"></td></tr>
+</table></div>
+<h2 id="DCTRL"><code>DCTRL</code> <span class="meta">位移 0x018 · 重置 0x00000000 · 鎖定保護</span></h2>
+<p class="desc">Direct command mode request Write-protected while cfg_lock_i=1 (HSR-XIP-04).</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 31" title=""></div>
+<div class="RW" style="grid-column:span 1" title="REQ">REQ</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">0</td><td><code>REQ</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc">1 = enter direct mode (STATUS.DMODE=1 when entered); 0 = leave. Cleared by hardware on time-out<br><span class="meta">硬體也會更新此欄位</span></td></tr>
+</table></div>
+<h2 id="DCMD"><code>DCMD</code> <span class="meta">位移 0x01C · 重置 0x00000000 · 鎖定保護</span></h2>
+<p class="desc">Direct transfer. A write starts one transfer when STATUS.DMODE=1 and STATUS.DBUSY=0 (ignored otherwise) Write-protected while cfg_lock_i=1 (HSR-XIP-04).</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 19" title=""></div>
+<div class="WO" style="grid-column:span 5" title="NCLK">NCLK</div>
+<div class="rsv" style="grid-column:span 1" title=""></div>
+<div class="WO" style="grid-column:span 1" title="KEEP">KEEP</div>
+<div class="WO" style="grid-column:span 2" title="NBYTES">NBYTES</div>
+<div class="WO" style="grid-column:span 2" title="LANES">LANES</div>
+<div class="WO" style="grid-column:span 2" title="TYPE">TYPE</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">12:8</td><td><code>NCLK</code></td><td><span class="tag">WO</span></td><td class="n">0x0</td><td class="desc">Clocks for TYPE=DUMMY (0 = 32)</td></tr>
+<tr><td class="n">6</td><td><code>KEEP</code></td><td><span class="tag">WO</span></td><td class="n">0x0</td><td class="desc">Keep CS asserted after this transfer</td></tr>
+<tr><td class="n">5:4</td><td><code>NBYTES</code></td><td><span class="tag">WO</span></td><td class="n">0x0</td><td class="desc">Bytes minus one (TX/RX, 1-4 bytes, byte 0 = DDATA[7:0] first)</td></tr>
+<tr><td class="n">3:2</td><td><code>LANES</code></td><td><span class="tag">WO</span></td><td class="n">0x0</td><td class="desc">Lanes (0 = x1, 1 = x2, 2 = x4)</td></tr>
+<tr><td class="n">1:0</td><td><code>TYPE</code></td><td><span class="tag">WO</span></td><td class="n">0x0</td><td class="desc">Transfer type<br><code>0</code> TX<br><code>1</code> RX<br><code>2</code> DUMMY</td></tr>
+</table></div>
+<h2 id="DDATA"><code>DDATA</code> <span class="meta">位移 0x020 · 重置 0x00000000</span></h2>
+<p class="desc">Direct transfer data: TX bytes before the transfer, RX bytes after it</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RW" style="grid-column:span 32" title="DATA">DATA</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>DATA</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc"><br><span class="meta">硬體也會更新此欄位</span></td></tr>
+</table></div>
+<h2 id="DTO"><code>DTO</code> <span class="meta">位移 0x024 · 重置 0x00000000 · 鎖定保護</span></h2>
+<p class="desc">Direct mode time-out: leave direct mode after TIMEOUT*1024 clk cycles without an access to DCTRL/DCMD/DDATA. 0 = off Write-protected while cfg_lock_i=1 (HSR-XIP-04).</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 16" title=""></div>
+<div class="RW" style="grid-column:span 16" title="TIMEOUT">TIMEOUT</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">15:0</td><td><code>TIMEOUT</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc"></td></tr>
+</table></div>
+<h2 id="INT_EN"><code>INT_EN</code> <span class="meta">位移 0x028 · 重置 0x00000000</span></h2>
+<p class="desc">Interrupt enable</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 27" title=""></div>
+<div class="RW" style="grid-column:span 1" title="CRCERR">CRCERR</div>
+<div class="RW" style="grid-column:span 1" title="DENTER">DENTER</div>
+<div class="RW" style="grid-column:span 1" title="DERR">DERR</div>
+<div class="RW" style="grid-column:span 1" title="DTO">DTO</div>
+<div class="RW" style="grid-column:span 1" title="DDONE">DDONE</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">4</td><td><code>CRCERR</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc"></td></tr>
+<tr><td class="n">3</td><td><code>DENTER</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc"></td></tr>
+<tr><td class="n">2</td><td><code>DERR</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc"></td></tr>
+<tr><td class="n">1</td><td><code>DTO</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc"></td></tr>
+<tr><td class="n">0</td><td><code>DDONE</code></td><td><span class="tag">RW</span></td><td class="n">0x0</td><td class="desc"></td></tr>
+</table></div>
+<h2 id="INT_STAT"><code>INT_STAT</code> <span class="meta">位移 0x02C · 重置 0x00000000</span></h2>
+<p class="desc">Interrupt status (write 1 to clear); irq_o = |(INT_STAT &amp; INT_EN)</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 27" title=""></div>
+<div class="W1C" style="grid-column:span 1" title="CRCERR">CRCERR</div>
+<div class="W1C" style="grid-column:span 1" title="DENTER">DENTER</div>
+<div class="W1C" style="grid-column:span 1" title="DERR">DERR</div>
+<div class="W1C" style="grid-column:span 1" title="DTO">DTO</div>
+<div class="W1C" style="grid-column:span 1" title="DDONE">DDONE</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">4</td><td><code>CRCERR</code></td><td><span class="tag">W1C</span></td><td class="n">0x0</td><td class="desc">A line failed its CRC check twice (answered with SLVERR)</td></tr>
+<tr><td class="n">3</td><td><code>DENTER</code></td><td><span class="tag">W1C</span></td><td class="n">0x0</td><td class="desc">Direct mode entered</td></tr>
+<tr><td class="n">2</td><td><code>DERR</code></td><td><span class="tag">W1C</span></td><td class="n">0x0</td><td class="desc">Memory-mapped read answered with an error / illegal word (direct mode or XIP disabled)</td></tr>
+<tr><td class="n">1</td><td><code>DTO</code></td><td><span class="tag">W1C</span></td><td class="n">0x0</td><td class="desc">Direct mode left by time-out</td></tr>
+<tr><td class="n">0</td><td><code>DDONE</code></td><td><span class="tag">W1C</span></td><td class="n">0x0</td><td class="desc">Direct transfer finished</td></tr>
+</table></div>
+<h2 id="CNT_CMD"><code>CNT_CMD</code> <span class="meta">位移 0x030 · 重置 0x00000000</span></h2>
+<p class="desc">XIP transfers started with a command byte</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="N">N</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>N</code></td><td><span class="tag">RO</span></td><td class="n">0x0</td><td class="desc"></td></tr>
+</table></div>
+<h2 id="CNT_PE"><code>CNT_PE</code> <span class="meta">位移 0x034 · 重置 0x00000000</span></h2>
+<p class="desc">XIP transfers started without a command byte (continuous-read mode)</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="N">N</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>N</code></td><td><span class="tag">RO</span></td><td class="n">0x0</td><td class="desc"></td></tr>
+</table></div>
+<h2 id="CNT_SEQ"><code>CNT_SEQ</code> <span class="meta">位移 0x038 · 重置 0x00000000</span></h2>
+<p class="desc">Bursts whose first word continued the open read stream (no new command or address)</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="N">N</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>N</code></td><td><span class="tag">RO</span></td><td class="n">0x0</td><td class="desc"></td></tr>
+</table></div>
+<h2 id="CNT_CLR"><code>CNT_CLR</code> <span class="meta">位移 0x03C · 重置 0x00000000</span></h2>
+<p class="desc">Counter clear</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="rsv" style="grid-column:span 31" title=""></div>
+<div class="W1P" style="grid-column:span 1" title="CLR">CLR</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">0</td><td><code>CLR</code></td><td><span class="tag">W1P</span></td><td class="n">—</td><td class="desc"></td></tr>
+</table></div>
+<h2 id="CNT_CRCERR"><code>CNT_CRCERR</code> <span class="meta">位移 0x040 · 重置 0x00000000</span></h2>
+<p class="desc">Lines that failed the CRC check twice</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="N">N</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>N</code></td><td><span class="tag">RO</span></td><td class="n">0x0</td><td class="desc"></td></tr>
+</table></div>
+<h2 id="CNT_CRCRETRY"><code>CNT_CRCRETRY</code> <span class="meta">位移 0x044 · 重置 0x00000000</span></h2>
+<p class="desc">Lines that failed once and passed on the re-read (transient errors)</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="N">N</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>N</code></td><td><span class="tag">RO</span></td><td class="n">0x0</td><td class="desc"></td></tr>
+</table></div>
+<h2 id="CRC_EADDR"><code>CRC_EADDR</code> <span class="meta">位移 0x048 · 重置 0x00000000</span></h2>
+<p class="desc">Window offset of the last line that failed the CRC check twice</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="ADDR">ADDR</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>ADDR</code></td><td><span class="tag">RO</span></td><td class="n">0x0</td><td class="desc"></td></tr>
+</table></div>
+<h2 id="ID"><code>ID</code> <span class="meta">位移 0xFFC · 重置 0x58510100</span></h2>
+<p class="desc">IP identification (&#x27;XQ&#x27;, v1.0)</p>
+<div class="tw" style="padding:8px"><div class="bits">
+<div class="h">31</div>
+<div class="h">30</div>
+<div class="h">29</div>
+<div class="h">28</div>
+<div class="h">27</div>
+<div class="h">26</div>
+<div class="h">25</div>
+<div class="h">24</div>
+<div class="h">23</div>
+<div class="h">22</div>
+<div class="h">21</div>
+<div class="h">20</div>
+<div class="h">19</div>
+<div class="h">18</div>
+<div class="h">17</div>
+<div class="h">16</div>
+<div class="h">15</div>
+<div class="h">14</div>
+<div class="h">13</div>
+<div class="h">12</div>
+<div class="h">11</div>
+<div class="h">10</div>
+<div class="h">9</div>
+<div class="h">8</div>
+<div class="h">7</div>
+<div class="h">6</div>
+<div class="h">5</div>
+<div class="h">4</div>
+<div class="h">3</div>
+<div class="h">2</div>
+<div class="h">1</div>
+<div class="h">0</div>
+<div class="RO" style="grid-column:span 32" title="ID">ID</div>
+</div></div>
+<div class="tw"><table><tr><th>位元</th><th>欄位</th><th>存取</th><th>重置</th><th>說明</th></tr>
+<tr><td class="n">31:0</td><td><code>ID</code></td><td><span class="tag">RO</span></td><td class="n">0x58510100</td><td class="desc"></td></tr>
+</table></div>
+</main></body></html>

@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>soc_mem_t28 Datasheet</title>
+<meta name="magpie:doc" content="datasheet">
+<meta name="magpie:ip" content="sys.soc_mem_t28">
+<meta name="magpie:version" content="1.0">
+<style>
+:root{--bg:#ffffff;--fg:#1b2026;--muted:#5b6672;--line:#d6dbe0;--panel:#f5f7f8;--accent:#0f6e6a;
+--ok:#2d7a3a;--okbg:#e3f2e5;--warn:#a45a00;--warnbg:#fbefdc;--bad:#b0322b;--badbg:#f8e4e2}
+@media (prefers-color-scheme:dark){:root{--bg:#14181c;--fg:#e4e8ec;--muted:#9aa5b0;--line:#2e3740;--panel:#1b2127;
+--accent:#4cc2b9;--ok:#6fcf7e;--okbg:#173320;--warn:#f0a94a;--warnbg:#3a2a12;--bad:#f07a72;--badbg:#3d1c1a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14.5px/1.65 "Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 16px 64px}
+header{border-bottom:2px solid var(--accent);padding-bottom:14px;margin-bottom:6px}
+.brand{font:600 12px/1 Consolas,monospace;letter-spacing:.08em;color:var(--accent);text-transform:uppercase}
+h1{font-size:28px;margin:6px 0 2px}
+.sub{color:var(--muted)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:var(--muted);margin-top:8px}
+h2{font-size:18px;margin:34px 0 10px;padding-top:6px;border-top:1px solid var(--line)}
+h2 .n{color:var(--accent);font-family:Consolas,monospace;margin-right:8px}
+h3{font-size:15px;margin:20px 0 6px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{border-bottom:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--panel);color:var(--muted);font-size:12px;letter-spacing:.03em}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:5px;margin:8px 0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+code{font-family:Consolas,"IBM Plex Mono",monospace;font-size:.9em}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:10px 12px;overflow-x:auto;font-size:12.5px;line-height:1.5}
+.chip{display:inline-block;font-size:11.5px;font-weight:700;padding:0 8px;border-radius:10px;line-height:20px}
+.ok{background:var(--okbg);color:var(--ok)}.warn{background:var(--warnbg);color:var(--warn)}.bad{background:var(--badbg);color:var(--bad)}
+.feat{columns:2 320px;padding-left:18px}
+.fig{border:1px solid var(--line);border-radius:5px;padding:10px;overflow-x:auto;background:var(--panel)}
+.fig svg{display:block;width:100%;height:auto;min-width:640px}
+.fig svg .box{fill:var(--bg);stroke:var(--fg);stroke-width:1.3}
+.fig svg .hi{fill:var(--okbg);stroke:var(--accent);stroke-width:1.5}
+.fig svg text{fill:var(--fg);font:13px system-ui,sans-serif}
+.fig svg .s{fill:var(--muted);font-size:11px}
+.fig svg .ln{stroke:var(--fg);stroke-width:1.5;fill:none}
+.cap{font-size:12px;color:var(--muted);margin-top:4px}
+.note{background:var(--warnbg);border-radius:4px;padding:10px 14px}
+@media print{h2{break-after:avoid}.tw,.fig{break-inside:avoid}}
+</style>
+</head>
+<body><main>
+
+<header>
+  <div class="brand">Magpie_M1A · Datasheet</div>
+  <h1>soc_mem_t28</h1>
+  <div class="sub">SoC Boot ROM / SRAM 記憶體 wrapper：單埠同步記憶體 bank，暫存器匯流排介面，讀延遲 1 拍</div>
+  <div class="meta">
+    <span>design_id <code>sys.soc_mem_t28</code></span>
+    <span>version 1.0</span>
+    <span>RTL commit <code>712d013</code></span>
+    <span>date 2026-11-26</span>
+    <span>status <span class="chip warn">draft</span></span>
+  </div>
+</header>
+
+<section id="overview">
+<h2><span class="n">1</span>概述與特色</h2>
+<p>soc_mem_t28 把 28 nm memory compiler 產生的單埠同步 SRAM / ROM macro 包成 Magpie_M1A SoC 的暫存器匯流排從端，取代行為模型 <code>soc/rtl/soc_mem.v</code>，用於 ASIC 實作的 16 KB Boot ROM（0x0000_0000）與 128 KB SRAM（0x2000_0000）。macro 是同步讀，所以讀資料在存取後一拍有效，搭配 <code>axi4_to_reg #(.READ_LATENCY(1))</code>。沒有 macro 時用內附的行為模型，可在 RTL 模擬與 FPGA 使用。</p>
+<ul class="feat">
+  <li>與 soc_mem.v 相同的訊號：en / addr / wstrb / wdata / rdata / err</li>
+  <li>讀延遲 1 拍；寫入在當拍時脈邊緣完成，支援 byte write（BWEB）</li>
+  <li>多 bank：WORDS / BANK_WORDS 個 bank，每次存取只致能一個 bank（CEB）</li>
+  <li>READ_ONLY=1：不執行寫入並在寫入那拍回 err（→ AXI SLVERR）</li>
+  <li>以巨集定義切換 compiler macro 或行為模型，不改 RTL</li>
+  <li>行為模型支援 INIT_HEX 預載，跨 bank 自動切分</li>
+</ul>
+</section>
+
+<section id="block-diagram">
+<h2><span class="n">2</span>方塊圖</h2>
+<div class="fig">
+<svg viewBox="0 0 760 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="soc_mem_t28 block diagram">
+  <text class="s" x="10" y="16">時脈域：全部 clk（SoC 主時脈）</text>
+  <rect class="box" x="10" y="85" width="130" height="70" rx="4"/><text x="75" y="113" text-anchor="middle">axi4_to_reg</text><text class="s" x="75" y="132" text-anchor="middle">READ_LATENCY=1</text>
+  <rect class="hi" x="180" y="40" width="170" height="160" rx="4"/><text x="265" y="68" text-anchor="middle">bank 解碼</text><text class="s" x="265" y="90" text-anchor="middle">CEB / WEB / BWEB</text><text class="s" x="265" y="110" text-anchor="middle">ROM 寫入 → err</text><text class="s" x="265" y="150" text-anchor="middle">rbank_q（讀 bank 暫存）</text>
+  <rect class="box" x="400" y="25" width="150" height="36" rx="4"/><text x="475" y="48" text-anchor="middle">bank 0  8192×32</text>
+  <rect class="box" x="400" y="75" width="150" height="36" rx="4"/><text x="475" y="98" text-anchor="middle">bank 1  8192×32</text>
+  <rect class="box" x="400" y="125" width="150" height="36" rx="4"/><text x="475" y="148" text-anchor="middle">bank 2  8192×32</text>
+  <rect class="box" x="400" y="175" width="150" height="36" rx="4"/><text x="475" y="198" text-anchor="middle">bank 3  8192×32</text>
+  <rect class="box" x="600" y="85" width="140" height="70" rx="4"/><text x="670" y="113" text-anchor="middle">rdata mux</text><text class="s" x="670" y="132" text-anchor="middle">Q[rbank_q]</text>
+  <path class="ln" d="M140 120 H180 M350 43 H400 M350 93 H400 M350 143 H400 M350 193 H400 M550 43 H575 V193 H550 M575 120 H600 M600 140 H580"/>
+  <path class="ln" d="M670 155 V225 H75 V155"/><text class="s" x="300" y="221">rdata（存取後一拍有效）</text>
+</svg>
+</div>
+<div class="cap">圖 1. SRAM 設定（128 KB = 4 bank × 8192×32）。ROM 設定為單一 4096×32 bank，沒有寫入路徑。</div>
+</section>
+
+<section id="interfaces">
+<h2><span class="n">3</span>介面與腳位</h2>
+<div class="tw"><table>
+<tr><th>訊號</th><th>方向</th><th class="num">寬度</th><th>時脈域</th><th>說明</th></tr>
+<tr><td><code>clk</code></td><td>in</td><td class="num">1</td><td>—</td><td>SoC 時脈，同時是 macro CLK</td></tr>
+<tr><td><code>en</code></td><td>in</td><td class="num">1</td><td>clk</td><td>存取脈衝（每個 AXI beat 一拍）</td></tr>
+<tr><td><code>addr</code></td><td>in</td><td class="num">32</td><td>clk</td><td>位元組位址，使用 addr[log2(WORDS)+1:2]，高位忽略</td></tr>
+<tr><td><code>wstrb</code></td><td>in</td><td class="num">4</td><td>clk</td><td>0 = 讀；非 0 = 寫入的位元組致能</td></tr>
+<tr><td><code>wdata</code></td><td>in</td><td class="num">32</td><td>clk</td><td>寫入資料</td></tr>
+<tr><td><code>rdata</code></td><td>out</td><td class="num">32</td><td>clk</td><td>讀資料，在讀存取的下一拍有效，之後保持到下一次讀</td></tr>
+<tr><td><code>err</code></td><td>out</td><td class="num">1</td><td>clk</td><td>READ_ONLY=1 時寫入那一拍為 1（組合）；讀取恆 0</td></tr>
+</table></div>
+<p>沒有重置埠：記憶體內容與 bank 暫存器不需要重置（rdata 在第一次讀之前未定義）。</p>
+</section>
+
+<section id="parameters">
+<h2><span class="n">4</span>參數</h2>
+<div class="tw"><table>
+<tr><th>參數 / 巨集</th><th>預設</th><th>合法範圍</th><th>說明 / 對面積的影響</th></tr>
+<tr><td><code>WORDS</code></td><td>32768</td><td>2 的冪次</td><td>總字數（32 位元）。128 KB = 32768，16 KB = 4096</td></tr>
+<tr><td><code>BANK_WORDS</code></td><td>8192</td><td>2 的冪次，≤ WORDS</td><td>每個 bank 字數，必須等於 macro 的 words；bank 數 = WORDS/BANK_WORDS，多 bank 增加 rdata mux</td></tr>
+<tr><td><code>READ_ONLY</code></td><td>0</td><td>0 / 1</td><td>1 = ROM：不寫入、寫入回 err</td></tr>
+<tr><td><code>INIT_HEX</code></td><td>""</td><td>檔名</td><td>只用於行為模型的 $readmemh 預載（整個 WORDS 範圍的 hex 檔）</td></tr>
+<tr><td><code>ROM_TSEL</code></td><td>2'b01</td><td>2 位元</td><td>ROM macro 的 RTSEL / PTSEL / TRB 腳位；ROM_4K 模型要求 2'b01（其他值會報錯）。SRAM macro 沒有這類腳位</td></tr>
+<tr><td><code>`MAGPIE_T28_MACROS</code></td><td>未定義</td><td>—</td><td>定義時改用 compiler macro</td></tr>
+<tr><td><code>`MAGPIE_SRAM_CELL</code></td><td>SRAM_BANK</td><td>macro 模組名</td><td>SRAM bank macro，腳位 CLK/CEB/WEB/A[12:0]/D/BWEB/Q 與 AWT/SLP/SD（wrapper 接 0）</td></tr>
+<tr><td><code>`MAGPIE_ROM_IS_ROMCELL</code>、<code>`MAGPIE_ROM_CELL</code></td><td>ROM_4K</td><td>macro 模組名</td><td>ROM macro，腳位 CLK/CEB/A[11:0]/Q 與 SLP=0、RTSEL/PTSEL/TRB=ROM_TSEL；未定義 ROMCELL 時 ROM 用 SRAM cell 並固定唯讀。<code>`MAGPIE_MACRO_PRELOAD</code>（僅模擬）以 INIT_HEX 經 macro 的 preloadData 預載 SRAM</td></tr>
+</table></div>
+</section>
+
+<section id="registers">
+<h2><span class="n">5</span>暫存器摘要</h2>
+<p>N/A — soc_mem_t28 是記憶體，沒有控制暫存器。位址映射：ROM 0x0000_0000–0x0000_3FFF，SRAM 0x2000_0000–0x2001_FFFF；SRAM bank b 涵蓋 0x2000_0000 + b × 0x8000。</p>
+</section>
+
+<section id="operation">
+<h2><span class="n">6</span>功能說明與操作流程</h2>
+<ul>
+  <li>讀：en=1、wstrb=0 的那一拍，被選中的 bank 以 CEB=0、WEB=1 在時脈邊緣鎖住位址；同時 rbank_q 記下 bank 編號。下一拍 rdata = 該 bank 的 Q。</li>
+  <li>寫：en=1、wstrb≠0（且 READ_ONLY=0），被選中的 bank 以 CEB=0、WEB=0、BWEB=~{8{wstrb[i]}} 在時脈邊緣寫入；其他 bank 的 CEB 維持 1。寫入不改變 rdata。</li>
+  <li>ROM 寫入：不致能任何 bank，err=1。</li>
+  <li>軟體看起來和一般記憶體相同；只是每次讀取在 AXI 上多一拍（同頻讀一個 beat 3 拍，寫入不變）。</li>
+</ul>
+<pre><code>/* 軟體不需要特別處理；例：開機後測試 SRAM 各 bank 的第一個字 */
+#include &lt;stdint.h&gt;
+#define SRAM_BASE 0x20000000u
+int sram_bank_test(void) {
+    for (uint32_t b = 0; b &lt; 4; b++) {
+        volatile uint32_t *p = (volatile uint32_t *)(SRAM_BASE + b * 0x8000u);
+        *p = 0xA5A50000u | b;
+        if (*p != (0xA5A50000u | b)) return -1;
+    }
+    return 0;
+}</code></pre>
+</section>
+
+<section id="timing">
+<h2><span class="n">7</span>時序</h2>
+<div class="tw"><table>
+<tr><th>項目</th><th>數值</th><th>說明</th></tr>
+<tr><td>讀延遲（暫存器匯流排）</td><td class="num">1 clk</td><td>en 那拍取樣位址，下一拍 rdata 有效</td></tr>
+<tr><td>寫入</td><td class="num">0 等待</td><td>en 那拍的時脈邊緣寫入</td></tr>
+<tr><td>AXI 讀一個 beat</td><td class="num">3 clk</td><td>axi4_to_reg READ_LATENCY=1：存取、資料、RVALID</td></tr>
+<tr><td>AXI 寫一個 beat</td><td class="num">1 clk + B</td><td>與行為模型相同</td></tr>
+<tr><td>macro 時序（ssg0p81v125c）</td><td class="num">SRAM tcyc 1.036 / tcd 0.851 ns；ROM tcyc 1.136 / tcd 0.752 ns</td><td>來自 macro datasheet；DC 試合成 2.5 ns 下 macro Q → rdata 路徑 slack +0.47 ns（輸出延遲 40%）</td></tr>
+</table></div>
+</section>
+
+<section id="clock-reset-irq">
+<h2><span class="n">8</span>時脈、重置與中斷</h2>
+<ul>
+  <li>時脈：單一 clk，直接接 macro CLK；沒有內部閘控。</li>
+  <li>重置：無。記憶體內容開機後未定義（ROM 為 macro 內容）；rdata 在第一次讀之前未定義，axi4_to_reg 只在讀取後一拍取樣。</li>
+  <li>中斷：無。</li>
+  <li>macro 控制腳位：SRAM AWT=0、SLP=0、SD=0；ROM SLP=0、RTSEL=PTSEL=TRB=2'b01（不使用睡眠 / 關機模式）。</li>
+</ul>
+</section>
+
+<section id="ppa">
+<h2><span class="n">9</span>PPA（含條件）</h2>
+<div class="tw"><table>
+<tr><th>項目</th><th class="num">數值</th><th>條件</th><th>來源</th><th>狀態</th></tr>
+<tr><td>總面積（SRAM 128 KB，4 bank）</td><td class="num">225 801 µm²（macro 225 736 + wrapper 65）</td><td>4 × SRAM_BANK（8192×32 單埠 SRAM macro，每顆 178.43 × 316.29 µm = 56 434 µm²）；28 nm STDCELL_SVT，ssg0p81v125c，DC X-2025.06-SP3 compile_ultra，macro .db 連結</td><td><code>build/syn/soc_mem/sram/area.rpt</code></td><td><span class="chip warn">trial</span></td></tr>
+<tr><td>總面積（ROM 16 KB，1 bank）</td><td class="num">11 944 µm²（macro 11 942 + wrapper 2）</td><td>ROM_4K（4096×32 ROM macro，70.85 × 168.57 µm）；同上條件</td><td><code>build/syn/soc_mem/rom/area.rpt</code></td><td><span class="chip warn">trial</span></td></tr>
+<tr><td>時序</td><td class="num">WNS +0.47 ns（SRAM）/ +0.32 ns（ROM）@ 2.5 ns</td><td>含 macro 時序弧（ssg0p81v125c .db），不確定度 0.1 ns，輸入/輸出延遲各 40%，理想時脈；SRAM 關鍵路徑 macro Q → rdata mux</td><td><code>build/syn/soc_mem/*/qor.rpt</code></td><td><span class="chip warn">trial</span></td></tr>
+<tr><td>功耗</td><td class="num">SRAM 4.99 mW（漏電 2.73 mW）；ROM 0.27 mW（漏電 0.17 mW）</td><td>DC report_power，預設切換率，400 MHz，同上角落；macro 漏電依 .db（每顆 SRAM 843.9 µA）</td><td><code>build/syn/soc_mem/*/power.rpt</code></td><td><span class="chip warn">trial</span></td></tr>
+</table></div>
+<p class="note">trial = DC 試合成，無 DFT／實體資訊。面積幾乎全部是 macro；wrapper 只有 bank 解碼、CEB/WEB/BWEB 與 rdata mux（SRAM 65 µm² ≈ 0.17 kGE，以 STDCELL_SVT 2 輸入 NAND x1（STDCELL_NAND2_CELL）0.378 µm² 換算）。報告由 <code>ip/sys/soc_mem/syn/run_dc.sh 2.5</code> 產生（需 repo 外的 macro .db；<code>--stub</code> 只算 wrapper）。</p>
+</section>
+
+<section id="verification">
+<h2><span class="n">10</span>驗證狀態</h2>
+<div class="tw"><table>
+<tr><th>項目</th><th>結果</th><th>工具</th><th>證據</th></tr>
+<tr><td>Unit testbench（行為模型）</td><td>PASS，5957 項檢查，0 錯誤</td><td>VCS X-2025.06-SP1</td><td><code>dv/tb_soc_mem_t28.sv</code> → <code>build/sim/soc_mem/sim.log</code></td></tr>
+<tr><td>Code coverage</td><td>soc_mem_t28：line 93.2%、cond 94.4%、toggle 88.5%、branch 79.2%（未覆蓋為參數檢查 $fatal 與未設 INIT_HEX 的分支）；bank 模型 line 100%</td><td>VCS urg</td><td><code>build/sim/soc_mem/urg/dashboard.txt</code></td></tr>
+<tr><td>AXI 端到端</td><td>PASS（axi4_to_reg READ_LATENCY=1：單筆、INCR burst、WSTRB、ROM SLVERR）</td><td>VCS</td><td>同上</td></tr>
+<tr><td>Lint</td><td>0 error / 0 warning（SRAM 設定無 waiver；ROM 設定 4 條 waiver：唯讀時未用的寫入路徑）</td><td>SpyGlass X-2025.06-SP1，lint/lint_rtl</td><td><code>build/lint/soc_mem/*/lint_rtl.moresimple.rpt</code>；<code>lint/soc_mem.awl</code></td></tr>
+<tr><td>compiler macro 模型模擬</td><td>PASS，5957 項檢查，0 錯誤（同一組測試）</td><td>VCS + macro Verilog 模型 tt0p9v25c（UNIT_DELAY）</td><td><code>bash ip/sys/soc_mem/dv/run.sh --macro</code> → <code>build/sim/soc_mem_macro/sim.log</code></td></tr>
+</table></div>
+<p>單元測試內容：INIT_HEX 跨 bank 切分（每個 bank 首尾字）、ROM 內容、4000 次隨機讀寫與 byte strobe 對照參考陣列、bank 邊界、寫後讀、跨 bank 連續讀（rdata mux 用暫存的 bank 編號）、閒置時 rdata 保持、ROM 寫入 err 且內容不變；AXI 層 50 組隨機長度 INCR burst 寫讀、WSTRB 合併、ROM burst 讀與寫入 SLVERR。重現：<code>bash ip/sys/soc_mem/dv/run.sh --cov</code>。</p>
+</section>
+
+<section id="limitations">
+<h2><span class="n">11</span>限制與已知問題</h2>
+<ul>
+  <li>ROM 內容：macro 模型在模擬時從執行目錄讀 <code>ROM_4K.rom.v</code>（<code>@位址 資料</code> 格式），INIT_HEX 對 ROM macro 無效；boot 碼定案後由實體線以 intel-hex 重產 ROM macro。目前 ROM 為佔位內容。</li>
+  <li>macro 的內容預載（ROM 程式碼）由 macro 模型自己的預載機制或 ROM code 檔處理，INIT_HEX 只作用在行為模型。</li>
+  <li>不使用 SLP/SD 低功耗模式；沒有 ECC / parity；沒有 BIST 介面。</li>
+  <li>SoC 測試平台以階層路徑讀寫 <code>u_sram.mem</code>；改用本 wrapper 後路徑變成 <code>u_sram.g_bank[b].g_ram.u_cell.mem</code>。</li>
+</ul>
+</section>
+
+<section id="integration">
+<h2><span class="n">12</span>整合注意事項與交付內容</h2>
+<ul>
+  <li>Filelist：<code>rtl/soc_mem_t28.f</code>（行為模型 + wrapper）；頂層模組 <code>soc_mem_t28</code>。ASIC / macro 模擬：加入 macro Verilog 模型（<code>$MEMORY_ROOT/generated/magpie/</code>，路徑由 <code>tech/*.cfg</code> 設定，在 repo 外）並定義 <code>MAGPIE_T28_MACROS</code>、<code>MAGPIE_SRAM_CELL=SRAM_BANK</code>、<code>MAGPIE_ROM_IS_ROMCELL</code>、<code>MAGPIE_ROM_CELL=ROM_4K</code>（範例見 <code>dv/run.sh --macro</code>）。</li>
+  <li>axi4_to_reg 修改：<code>patches/axi4_to_reg_read_latency.diff</code> 為 axi4_to_reg 加 READ_LATENCY 參數（預設 0，行為不變），並在 magpie_soc_top 加 MEM_READ_LATENCY，s0/s1 使用 soc_mem_t28 時設 1。</li>
+  <li>SDC：單一時脈；macro 的時序弧來自 macro .lib/.db。</li>
+  <li>交付檔案：<code>rtl/</code>、<code>patches/</code>、<code>dv/</code>、<code>syn/</code>（含 macro 空殼，只供試合成）、<code>lint/</code>、本 datasheet。macro 產物（.v/.lib/.db/.lef/.gds）屬 PDK，不進 repo。</li>
+</ul>
+</section>
+
+<section id="revision">
+<h2><span class="n">13</span>修訂紀錄</h2>
+<div class="tw"><table>
+<tr><th>版本</th><th>日期</th><th>內容</th></tr>
+<tr><td>1.0</td><td>2026-11-26</td><td>初版：wrapper、行為模型、axi4_to_reg READ_LATENCY diff、unit TB；接上 SRAM_BANK / ROM_4K，腳位依 macro 修正（SRAM 無 RTSEL/WTSEL、加 AWT），macro 模型模擬 PASS，PPA 含 macro。</td></tr>
+</table></div>
+</section>
+
+</main></body>
+</html>

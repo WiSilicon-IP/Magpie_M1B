@@ -1,0 +1,76 @@
+{
+  "name": "apb_spi",
+  "desc": "APB4 SPI master/slave controller, 8-entry TX/RX FIFOs",
+  "width": 32,
+  "registers": [
+    { "name": "CTRL", "offset": "0x00", "access": "RW", "reset": "0x0",
+      "desc": "Control",
+      "fields": [
+        { "name": "EN",    "lsb": 0,  "width": 1, "desc": "Controller enable. Clearing aborts any transfer." },
+        { "name": "MSTR",  "lsb": 1,  "width": 1, "reset": "0x1", "desc": "1 = master, 0 = slave" },
+        { "name": "CPOL",  "lsb": 2,  "width": 1, "desc": "SCK idle level" },
+        { "name": "CPHA",  "lsb": 3,  "width": 1, "desc": "0 = sample on leading edge, 1 = sample on trailing edge" },
+        { "name": "LSBF",  "lsb": 4,  "width": 1, "desc": "1 = LSB first" },
+        { "name": "FSIZE", "lsb": 8,  "width": 2, "desc": "Frame size",
+          "enum": [ {"name":"BITS8","value":0}, {"name":"BITS16","value":1}, {"name":"BITS32","value":2} ] },
+        { "name": "LOOP",  "lsb": 16, "width": 1, "desc": "Master internal loopback MOSI->MISO" },
+        { "name": "RXDIS", "lsb": 17, "width": 1, "desc": "Discard received frames (transmit-only)" }
+      ] },
+    { "name": "STATUS", "offset": "0x04", "access": "RO", "reset": "0x2",
+      "desc": "Status",
+      "fields": [
+        { "name": "BUSY",  "lsb": 0,  "width": 1, "desc": "Master FSM active or slave selected" },
+        { "name": "TXE",   "lsb": 1,  "width": 1, "reset": "0x1", "desc": "TX FIFO empty" },
+        { "name": "TXF",   "lsb": 2,  "width": 1, "desc": "TX FIFO full" },
+        { "name": "RXNE",  "lsb": 3,  "width": 1, "desc": "RX FIFO not empty" },
+        { "name": "RXF",   "lsb": 4,  "width": 1, "desc": "RX FIFO full" },
+        { "name": "TXLVL", "lsb": 8,  "width": 4, "desc": "TX FIFO level" },
+        { "name": "RXLVL", "lsb": 16, "width": 4, "desc": "RX FIFO level" }
+      ] },
+    { "name": "CLKDIV", "offset": "0x08", "access": "RW", "reset": "0x1",
+      "desc": "Master SCK divider: f_SCK = f_PCLK / (2*(DIV+1))",
+      "fields": [ { "name": "DIV", "lsb": 0, "width": 16 } ] },
+    { "name": "CS", "offset": "0x0C", "access": "RW", "reset": "0x1",
+      "desc": "Chip-select control (master)",
+      "fields": [
+        { "name": "SEL",    "lsb": 0, "width": 4, "reset": "0x1", "desc": "Mask of cs_n lines to drive" },
+        { "name": "MANUAL", "lsb": 8, "width": 1, "reset": "0x0", "desc": "1 = CS follows ASSERT, 0 = CS automatic around FIFO bursts" },
+        { "name": "ASSERT", "lsb": 9, "width": 1, "reset": "0x0", "desc": "Manual CS level (1 = asserted/low)" }
+      ] },
+    { "name": "TXDATA", "offset": "0x10", "access": "WO", "reset": "0x0", "swmod": true, "rwtest": false,
+      "desc": "Write pushes one frame into TX FIFO (ignored when full)",
+      "fields": [ { "name": "DATA", "lsb": 0, "width": 32 } ] },
+    { "name": "RXDATA", "offset": "0x14", "access": "RO", "reset": "0x0", "swacc": true, "rwtest": false,
+      "desc": "Read pops one frame from RX FIFO (0 when empty)",
+      "fields": [ { "name": "DATA", "lsb": 0, "width": 32 } ] },
+    { "name": "INT_EN", "offset": "0x18", "access": "RW", "reset": "0x0",
+      "desc": "Interrupt enable",
+      "fields": [
+        { "name": "TXWM",  "lsb": 0, "width": 1 },
+        { "name": "RXWM",  "lsb": 1, "width": 1 },
+        { "name": "RXOVF", "lsb": 2, "width": 1 },
+        { "name": "TXUNF", "lsb": 3, "width": 1 },
+        { "name": "DONE",  "lsb": 4, "width": 1 }
+      ] },
+    { "name": "INT_STAT", "offset": "0x1C", "reset": "0x1",
+      "desc": "Interrupt status; irq = |(INT_STAT & INT_EN)",
+      "fields": [
+        { "name": "TXWM",  "lsb": 0, "width": 1, "access": "RO", "reset": "0x1", "desc": "TX level <= FIFO_CTRL.TXWM (level)" },
+        { "name": "RXWM",  "lsb": 1, "width": 1, "access": "RO",  "desc": "RX level >  FIFO_CTRL.RXWM (level)" },
+        { "name": "RXOVF", "lsb": 2, "width": 1, "access": "W1C", "desc": "Frame received while RX FIFO full (dropped)" },
+        { "name": "TXUNF", "lsb": 3, "width": 1, "access": "W1C", "desc": "Slave frame started with TX FIFO empty (zeros sent)" },
+        { "name": "DONE",  "lsb": 4, "width": 1, "access": "W1C", "desc": "Master burst finished / slave deselected" }
+      ] },
+    { "name": "FIFO_CTRL", "offset": "0x20", "reset": "0x0",
+      "desc": "FIFO watermarks and flush",
+      "fields": [
+        { "name": "TXWM",    "lsb": 0,  "width": 4, "access": "RW" },
+        { "name": "RXWM",    "lsb": 16, "width": 4, "access": "RW" },
+        { "name": "TXFLUSH", "lsb": 30, "width": 1, "access": "W1P" },
+        { "name": "RXFLUSH", "lsb": 31, "width": 1, "access": "W1P" }
+      ] },
+    { "name": "ID", "offset": "0xFFC", "access": "RO", "reset": "0x53500100",
+      "desc": "IP identification ('SP', v1.0)",
+      "fields": [ { "name": "ID", "lsb": 0, "width": 32, "value": "0x53500100" } ] }
+  ]
+}

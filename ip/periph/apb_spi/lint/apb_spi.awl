@@ -1,0 +1,7 @@
+####################################################################################################
+# apb_spi SpyGlass lint waivers (reviewed 2026-11-26, periph-B lane)
+####################################################################################################
+waive -rules {STARC05-2.11.3.1} -regexp -msg {Combinational and sequential parts of an FSM .* described in same always block} -comment {Single-always FSM coding style used deliberately throughout the B-lane cores: each state register's next-state logic is local to its case arm; synthesis results are equivalent to the two-process form.}
+waive -rules {STARC05-2.2.3.3} -regexp -msg {Flipflop '.*' is assigned over the same signal in an always construct} -comment {Default-then-override style: event pulses are cleared at the top of the clocked block and set by the arm that fires (last non-blocking assignment wins). Scratch variables (rx_next, err, err_code, ok_*, lost, tec_n, rdlc) are blocking temporaries written before use within the same branch and do not infer storage.}
+waive -rules {W415a} -regexp -msg {Signal .* is being assigned multiple times.*} -comment {Same default-then-override style as STARC05-2.2.3.3 (counters reload on tick, pulses default low).}
+waive -rules {W240} -regexp -msg {Input 'pprot\[2:0\]' declared but not read.*} -comment {APB4 PPROT is accepted for interface completeness; the peripheral has no secure/privileged registers.}

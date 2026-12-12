@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: LicenseRef-WiSilicon-Proprietary
+     Copyright (c) 2026 WiSilicon. All rights reserved. Magpie_M1B — see LICENSE for terms. -->
+<html lang="en"><head><meta charset="utf-8"><title>Magpie SoC examples</title><style>body{font:16px system-ui;max-width:65rem;margin:3rem auto;padding:0 1rem;line-height:1.5}code,pre{background:#f1f3f5;padding:.2em}table{border-collapse:collapse}td,th{padding:.35rem .7rem;border:1px solid #bbb;text-align:left}</style></head><body>
+<h1>Magpie SoC examples</h1><p>Each directory runs one self-checking firmware program on the reference SoC. The pass signature is 0x600D600D at SRAM address 0x2001FFF0; failures report a 0xBAD0xxxx signature or a testbench error.</p>
+<h2>Requirements</h2><p>A complete delivered repository with the examples, SoC RTL and verification sources, BSP, HAL, and peripheral simulation models. Set MAGPIE_HOME to its root or allow automatic detection. Put GNU Make, Python 3 (3.12 tested), RISC-V GNU bare-metal tools (GCC 16.1.0 tested), and Synopsys VCS (X-2025.06-SP1 tested) on PATH. The RISC-V tools must support rv32imc_zicsr_zba_zbb_zbs_zicond. Set PYTHON if python3 on PATH is unsuitable, and configure your VCS license. No site environment scripts are required.</p>
+<h2>Run</h2><pre>cd examples/uart/transmit
+make
+make SOC_MEM=t28
+make wave
+make clean</pre><p>Normal completion prints <code>TEST uart/transmit PASSED</code>; a failure prints <code>TEST uart/transmit FAILED (reason)</code> and returns a nonzero status. The TEST line is always the last line on standard output; on a failure GNU make adds its own <code>make: *** ... Error 1</code> notice on standard error, so filter on stdout (for example <code>make 2>/dev/null | tail -n 1</code>) when a script needs exactly one line. Optional features disabled in the supplied SoC report <code>SKIPPED (not configured)</code>. The wave target writes VPD to the selected test's build directory. Logs and generated files are in <code>build/beh</code> or <code>build/t28</code>. The suite command <code>make -C examples all</code> runs tests serially, prints a table with elapsed seconds and returns nonzero on failure; pass <code>SOC_MEM=t28</code> for the synchronous memory view.</p><p><code>SIM=vcs</code> is implemented. Other simulator values return an unsupported-simulator failure; add a compile-and-run backend to common/run.py to support another simulator. Simulation launches wait for the shared load threshold (70% by default), configurable with MAGPIE_LOAD_FRAC and MAGPIE_NPROC.</p>
+<h2>Tests</h2><table><tr><th>Directory</th><th>Purpose</th></tr><tr><td><code>can/loopback</code></td><td>CAN loopback and interrupt.</td></tr>
+<tr><td><code>cpu/clint_irq</code></td><td>CLINT software and timer interrupts.</td></tr>
+<tr><td><code>cpu/csr_trap</code></td><td>CSR access and illegal-instruction trap handling.</td></tr>
+<tr><td><code>cpu/hello_arith</code></td><td>Arithmetic and basic firmware startup.</td></tr>
+<tr><td><code>cpu/misaligned</code></td><td>Misaligned load and store exceptions and trap resumption.</td></tr>
+<tr><td><code>cpu/performance</code></td><td>Cycle and retired-instruction counters advance.</td></tr>
+<tr><td><code>cpu/plic_irq</code></td><td>PLIC level-triggered external interrupt claim and completion.</td></tr>
+<tr><td><code>cpu/pmp</code></td><td>PMP is disabled in the delivered reference SoC configuration.</td></tr>
+<tr><td><code>cpu/rv32a</code></td><td>RV32A is disabled in the delivered reference SoC configuration.</td></tr>
+<tr><td><code>gpio/interrupt</code></td><td>GPIO output, input loopback and interrupt.</td></tr>
+<tr><td><code>i2c/transfer</code></td><td>I2C write, read and missing-device response.</td></tr>
+<tr><td><code>memory/bus_error</code></td><td>Unmapped reads and writes, status and external interrupt.</td></tr>
+<tr><td><code>memory/sram_rom</code></td><td>ROM startup and initialized data; SRAM byte, halfword and word access.</td></tr>
+<tr><td><code>spi/transfer</code></td><td>SPI controller transfer against the simulated peripheral.</td></tr>
+<tr><td><code>sysctl/reset</code></td><td>System identity and reset status.</td></tr>
+<tr><td><code>timer/interrupt</code></td><td>Periodic and one-shot timer interrupts.</td></tr>
+<tr><td><code>uart/transmit</code></td><td>Transmit and check a serial message.</td></tr>
+<tr><td><code>wdt/reset</code></td><td>Watchdog feed, reset and reset cause.</td></tr>
+</table><h2>Add a test</h2><p>Create a category/test directory with a Makefile defining TEST_SOURCE and including ../../common/test.mk, a description, and expected.txt containing <code>RESULT PASS</code>. For custom BSP firmware, set TEST_SOURCE to custom and provide main.c; return 0 on success or call bsp_sim_fail(code). For an existing directed test, set TEST_SOURCE to its soc/fw Makefile name. The name must also match any testbench-specific checks. Add external models to the simulator backend when needed. Exercise both memory views and an intentional failing check before distributing the test.</p></body></html>

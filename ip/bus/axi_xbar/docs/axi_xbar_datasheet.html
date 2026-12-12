@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>axi_xbar Datasheet</title>
+<meta name="magpie:doc" content="datasheet">
+<meta name="magpie:ip" content="bus.axi_xbar">
+<meta name="magpie:version" content="0.1.0">
+<style>
+:root{--bg:#ffffff;--fg:#1b2026;--muted:#5b6672;--line:#d6dbe0;--panel:#f5f7f8;--accent:#0f6e6a;
+--ok:#2d7a3a;--okbg:#e3f2e5;--warn:#a45a00;--warnbg:#fbefdc;--bad:#b0322b;--badbg:#f8e4e2}
+@media (prefers-color-scheme:dark){:root{--bg:#14181c;--fg:#e4e8ec;--muted:#9aa5b0;--line:#2e3740;--panel:#1b2127;
+--accent:#4cc2b9;--ok:#6fcf7e;--okbg:#173320;--warn:#f0a94a;--warnbg:#3a2a12;--bad:#f07a72;--badbg:#3d1c1a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14.5px/1.65 "Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 16px 64px}
+header{border-bottom:2px solid var(--accent);padding-bottom:14px;margin-bottom:6px}
+.brand{font:600 12px/1 Consolas,monospace;letter-spacing:.08em;color:var(--accent);text-transform:uppercase}
+h1{font-size:28px;margin:6px 0 2px}
+.sub{color:var(--muted)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:var(--muted);margin-top:8px}
+h2{font-size:18px;margin:34px 0 10px;padding-top:6px;border-top:1px solid var(--line)}
+h2 .n{color:var(--accent);font-family:Consolas,monospace;margin-right:8px}
+h3{font-size:15px;margin:20px 0 6px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{border-bottom:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--panel);color:var(--muted);font-size:12px;letter-spacing:.03em}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:5px;margin:8px 0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+code{font-family:Consolas,"IBM Plex Mono",monospace;font-size:.9em}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:10px 12px;overflow-x:auto;font:12.5px/1.55 Consolas,monospace}
+.chip{display:inline-block;font-size:11.5px;font-weight:700;padding:0 8px;border-radius:10px;line-height:20px}
+.ok{background:var(--okbg);color:var(--ok)}.warn{background:var(--warnbg);color:var(--warn)}.bad{background:var(--badbg);color:var(--bad)}
+.feat{columns:2 320px;padding-left:18px}
+.fig{border:1px solid var(--line);border-radius:5px;padding:10px;overflow-x:auto;background:var(--panel)}
+.fig svg{display:block;width:100%;height:auto;min-width:640px}
+.fig svg .box{fill:var(--bg);stroke:var(--fg);stroke-width:1.3}
+.fig svg .hi{fill:var(--okbg);stroke:var(--accent);stroke-width:1.5}
+.fig svg text{fill:var(--fg);font:13px system-ui,sans-serif}
+.fig svg .s{fill:var(--muted);font-size:11px}
+.fig svg .ln{stroke:var(--fg);stroke-width:1.5;fill:none}
+.cap{font-size:12px;color:var(--muted);margin-top:4px}
+.note{background:var(--warnbg);border-radius:4px;padding:10px 14px}
+@media print{h2{break-after:avoid}.tw,.fig{break-inside:avoid}}
+</style>
+</head>
+<body><main>
+
+<header>
+  <div class="brand">Magpie_M1A · Datasheet</div>
+  <h1>axi_xbar</h1>
+  <div class="sub">AXI4 NM×NS 互連（crossbar），每 master 位址解碼、連線遮罩、內建 DECERR slave</div>
+  <div class="meta">
+    <span>design_id <code>bus.axi_xbar</code></span>
+    <span>version 0.2.0</span>
+    <span>RTL commit <code>3864958</code></span>
+    <span>date 2026-11-26</span>
+    <span>status <span class="chip warn">draft</span></span>
+  </div>
+</header>
+
+<section id="overview">
+<h2><span class="n">1</span>概述與特色</h2>
+<p>axi_xbar 把 NM 個 AXI4 master 接到 NS 個 AXI4 slave。在 Magpie_M1A SoC 中，它把 CPU 的指令埠 <code>M_AXI_I</code> 與資料埠 <code>M_AXI_D</code> 接到 Boot ROM、SRAM、CLINT、PLIC 與 APB 橋（axi2apb）。純組合資料路徑，0 拍延遲；面向 SoC 整合者。</p>
+<ul class="feat">
+  <li>完整 AXI4：INCR / WRAP / FIXED burst、AxLEN ≤ 255、narrow transfer；AxLOCK / AxCACHE / AxPROT 直通</li>
+  <li>每個 master 獨立位址解碼：<code>(AxADDR &amp; S_MASK[i]) == S_BASE[i]</code>，重疊時 index 小者優先</li>
+  <li>連線遮罩 <code>CONN</code>：被遮掉的路徑回 DECERR 並在合成時移除（I 端只到 ROM + SRAM）</li>
+  <li>內建 DECERR slave：未對應位址寫回一個 B、讀回 ARLEN+1 拍 RDATA=0</li>
+  <li>slave 端 ID = {master index, master ID}，B/R 依 ID 高位元回送</li>
+  <li>每 master 每方向最多 <code>MAXO</code> 筆未完成，同一時間只對一個目標：無重排表、無跨 slave 亂序</li>
+  <li>每 slave 埠一個 write slot：W 可與 AW 同拍或先行，寫資料永不交錯</li>
+  <li>round-robin 仲裁，VALID 拉起後授權鎖住到握手（符合 AXI 穩定規則）</li>
+</ul>
+</section>
+
+<section id="block-diagram">
+<h2><span class="n">2</span>方塊圖</h2>
+<div class="fig">
+<svg viewBox="0 0 760 260" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="axi_xbar block diagram">
+  <rect class="box" x="10" y="50" width="120" height="50" rx="4"/><text x="70" y="72" text-anchor="middle">master 0</text><text class="s" x="70" y="90" text-anchor="middle">M_AXI_I</text>
+  <rect class="box" x="10" y="160" width="120" height="50" rx="4"/><text x="70" y="182" text-anchor="middle">master 1</text><text class="s" x="70" y="200" text-anchor="middle">M_AXI_D</text>
+  <rect class="hi" x="170" y="30" width="190" height="200" rx="4"/>
+  <text x="265" y="52" text-anchor="middle">master 端（每 master 一組）</text>
+  <text class="s" x="265" y="74" text-anchor="middle">位址解碼 S_BASE / S_MASK / CONN</text>
+  <text class="s" x="265" y="92" text-anchor="middle">wr_cnt / rd_cnt ≤ MAXO，目標鎖定</text>
+  <text class="s" x="265" y="110" text-anchor="middle">B / R 回送多工</text>
+  <rect class="box" x="200" y="140" width="130" height="50" rx="4"/><text x="265" y="162" text-anchor="middle">DECERR slave</text><text class="s" x="265" y="180" text-anchor="middle">axi_xbar_decerr</text>
+  <rect class="hi" x="400" y="30" width="190" height="200" rx="4"/>
+  <text x="495" y="52" text-anchor="middle">slave 端（每 slave 一組）</text>
+  <text class="s" x="495" y="74" text-anchor="middle">AR round-robin（鎖定）</text>
+  <text class="s" x="495" y="92" text-anchor="middle">AW+W write slot（鎖定）</text>
+  <text class="s" x="495" y="110" text-anchor="middle">ID 前置 master index</text>
+  <text class="s" x="495" y="128" text-anchor="middle">BREADY / RREADY 依 ID</text>
+  <path class="ln" d="M130 75 H170 M130 185 H170 M360 130 H400"/>
+  <rect class="box" x="630" y="14" width="120" height="30" rx="4"/><text x="690" y="34" text-anchor="middle">s0 Boot ROM</text>
+  <rect class="box" x="630" y="60" width="120" height="30" rx="4"/><text x="690" y="80" text-anchor="middle">s1 SRAM</text>
+  <rect class="box" x="630" y="106" width="120" height="30" rx="4"/><text x="690" y="126" text-anchor="middle">s2 CLINT</text>
+  <rect class="box" x="630" y="152" width="120" height="30" rx="4"/><text x="690" y="172" text-anchor="middle">s3 PLIC</text>
+  <rect class="box" x="630" y="198" width="120" height="30" rx="4"/><text x="690" y="218" text-anchor="middle">s4 axi2apb</text>
+  <path class="ln" d="M590 29 H630 M590 75 H630 M590 121 H630 M590 167 H630 M590 213 H630"/>
+  <text class="s" x="170" y="252">單一時脈域 clk；rst_n 非同步低態有效</text>
+</svg>
+</div>
+<div class="cap">圖 1. axi_xbar 架構（Magpie_M1A 設定：2 master × 5 slave）。</div>
+</section>
+
+<section id="interfaces">
+<h2><span class="n">3</span>介面與腳位</h2>
+<p>所有通道為扁平向量：master <em>m</em> 的欄位位於 <code>[m*W +: W]</code>，slave <em>s</em> 同理。SIDW = IDW + MIW，MIW = clog2(NM)（NM = 1 時為 1）。</p>
+<div class="tw"><table>
+<tr><th>訊號</th><th>方向</th><th class="num">寬度</th><th>時脈域</th><th>說明</th></tr>
+<tr><td><code>clk</code></td><td>in</td><td class="num">1</td><td>—</td><td>系統時脈</td></tr>
+<tr><td><code>rst_n</code></td><td>in</td><td class="num">1</td><td>clk（非同步確立）</td><td>低態有效重置</td></tr>
+<tr><td><code>s_axi_aw{id,addr,len,size,burst,lock,cache,prot,valid}</code></td><td>in</td><td class="num">NM×(IDW,AW,8,3,2,1,4,3,1)</td><td>clk</td><td>master 寫位址通道</td></tr>
+<tr><td><code>s_axi_awready</code></td><td>out</td><td class="num">NM</td><td>clk</td><td></td></tr>
+<tr><td><code>s_axi_w{data,strb,last,valid}</code> / <code>s_axi_wready</code></td><td>in / out</td><td class="num">NM×(DW,DW/8,1,1) / NM</td><td>clk</td><td>master 寫資料通道</td></tr>
+<tr><td><code>s_axi_b{id,resp,valid}</code> / <code>s_axi_bready</code></td><td>out / in</td><td class="num">NM×(IDW,2,1) / NM</td><td>clk</td><td>master 寫回應通道</td></tr>
+<tr><td><code>s_axi_ar{id,addr,len,size,burst,lock,cache,prot,valid}</code> / <code>s_axi_arready</code></td><td>in / out</td><td class="num">同 AW</td><td>clk</td><td>master 讀位址通道</td></tr>
+<tr><td><code>s_axi_r{id,data,resp,last,valid}</code> / <code>s_axi_rready</code></td><td>out / in</td><td class="num">NM×(IDW,DW,2,1,1) / NM</td><td>clk</td><td>master 讀資料通道</td></tr>
+<tr><td><code>m_axi_*</code></td><td>反向</td><td class="num">NS×…，ID 寬 SIDW</td><td>clk</td><td>接 slave 的五個通道，欄位同上</td></tr>
+<tr><td><code>s_axi_awchk</code>, <code>s_axi_archk</code> / <code>s_axi_wchk</code></td><td>in</td><td class="num">NM×AXCK / NM×WCK</td><td>clk</td><td>R11 請求檢查位元（PARITY &gt; 0；AXCK = AW/8+IDC+3 = 8，WCK = DW/8+1 = 5）</td></tr>
+<tr><td><code>s_axi_bchk</code> / <code>s_axi_rchk</code></td><td>out</td><td class="num">NM×BCK / NM×RCK</td><td>clk</td><td>R11 回應檢查位元（BCK = IDC+1 = 2，RCK = DW/8+IDC+1 = 6）；PARITY = 0 時為 0</td></tr>
+<tr><td><code>m_axi_awchk</code>, <code>m_axi_archk</code>, <code>m_axi_wchk</code> / <code>m_axi_bchk</code>, <code>m_axi_rchk</code></td><td>out / in</td><td class="num">NS×SXCK, NS×WCK / NS×SBCK, NS×SRCK</td><td>clk</td><td>slave 側檢查位元，ID 群組含 master 編號（以 XOR 調整，不重算）</td></tr>
+<tr><td><code>s_axi_hchk_in</code> / <code>s_axi_hchk_out</code>, <code>m_axi_hchk_out</code> / <code>m_axi_hchk_in</code></td><td>in/out</td><td class="num">NM×5 / NS×5</td><td>clk</td><td>PARITY = 2：VALID/READY 反相副本，位元順序 {r, b, ar, w, aw}</td></tr>
+<tr><td><code>par_inj_i</code></td><td>in</td><td class="num">2</td><td>clk</td><td>自我測試注入：[0] master 埠請求檢查、[1] slave 埠回應檢查（接 SYSCTL SAFETY_INJ）</td></tr>
+<tr><td><code>par_err_o</code></td><td>out</td><td class="num">1</td><td>clk</td><td>介面保護錯誤脈衝（暫存器輸出，錯誤後 1 拍），SoC 接 safety_evt[2]</td></tr>
+</table></div>
+<p>協定：AXI4（AMBA AXI4）。支援 burst、narrow、W 先於 AW；不支援 QoS、REGION、USER；不產生 EXOKAY（AxLOCK 直通由 slave 決定）。DECERR 由內建 slave 回應。</p>
+</section>
+
+<section id="parameters">
+<h2><span class="n">4</span>參數</h2>
+<div class="tw"><table>
+<tr><th>參數</th><th>預設</th><th>合法範圍</th><th>說明 / 對面積的影響</th></tr>
+<tr><td><code>NM</code></td><td>2</td><td>≥ 1</td><td>master 數；每增加一個 master 增加一組解碼、計數器與 DECERR slave，各 slave 埠的多工器加寬</td></tr>
+<tr><td><code>NS</code></td><td>5</td><td>≥ 1</td><td>slave 數；每增加一個 slave 增加一組仲裁與多工</td></tr>
+<tr><td><code>IDW</code></td><td>4</td><td>≥ 1</td><td>master 端 ID 寬；slave 端 ID 寬 = IDW + MIW</td></tr>
+<tr><td><code>AW</code></td><td>32</td><td>32</td><td>位址寬（解碼比較器寬度）</td></tr>
+<tr><td><code>DW</code></td><td>32</td><td>32、64…（8 的倍數）</td><td>資料寬；多工器面積與 DW 成正比。已驗證 32</td></tr>
+<tr><td><code>MAXO</code></td><td>4</td><td>≥ 1</td><td>每 master 每方向未完成交易上限；只影響計數器寬度 clog2(MAXO+1)</td></tr>
+<tr><td><code>S_BASE</code></td><td>見第 5 節</td><td>NS×AW 位元</td><td>slave <em>i</em> 基底在 <code>[i*AW +: AW]</code>，需對齊視窗大小</td></tr>
+<tr><td><code>S_MASK</code></td><td>見第 5 節</td><td>NS×AW 位元</td><td>位址遮罩，連續高位 1</td></tr>
+<tr><td><code>CONN</code></td><td>全 1</td><td>NM×NS 位元</td><td>bit <code>[m*NS+s]</code>=1 表示 master m 可到 slave s；清 0 的路徑回 DECERR 並被合成移除。Magpie_M1A：<code>{5'b11111, 5'b00011}</code></td></tr>
+<tr><td><code>PARITY</code></td><td>0</td><td>0、1、2</td><td>R11 介面保護：0 關閉（與 0.1.0 逐拍相同，檢查邏輯不生成）；1 位址／控制／資料／回應 parity；2 再加 VALID/READY 反相副本與握手監控（VALID 未握手即撤回、無請求的回應）。面積見第 9 節</td></tr>
+</table></div>
+<p><code>MIW</code>、<code>SIDW</code>、<code>SW</code>、<code>CW</code>、<code>SBW</code> 為衍生參數，不可覆寫。</p>
+</section>
+
+<section id="registers">
+<h2><span class="n">5</span>暫存器摘要</h2>
+<p>N/A — axi_xbar 沒有軟體可見暫存器，所有設定由參數決定。下表為 Magpie_M1A SoC v1 的位址配置（參數預設值）。</p>
+<div class="tw"><table>
+<tr><th>slave</th><th>區段</th><th class="num">S_BASE</th><th class="num">S_MASK</th><th class="num">大小</th><th>I 端 (m0)</th><th>D 端 (m1)</th></tr>
+<tr><td>s0</td><td>Boot ROM</td><td class="num"><code>0x0000_0000</code></td><td class="num"><code>0xFFFF_C000</code></td><td class="num">16 KB</td><td>可</td><td>可</td></tr>
+<tr><td>s1</td><td>SRAM</td><td class="num"><code>0x2000_0000</code></td><td class="num"><code>0xFFFE_0000</code></td><td class="num">128 KB</td><td>可</td><td>可</td></tr>
+<tr><td>s2</td><td>CLINT</td><td class="num"><code>0x0200_0000</code></td><td class="num"><code>0xFFFF_0000</code></td><td class="num">64 KB</td><td>DECERR</td><td>可</td></tr>
+<tr><td>s3</td><td>PLIC</td><td class="num"><code>0x0C00_0000</code></td><td class="num"><code>0xFC00_0000</code></td><td class="num">64 MB</td><td>DECERR</td><td>可</td></tr>
+<tr><td>s4</td><td>APB（axi2apb，slot 0–7 周邊與 SYSCTL）</td><td class="num"><code>0x1000_0000</code></td><td class="num"><code>0xFFFF_0000</code></td><td class="num">64 KB</td><td>DECERR</td><td>可</td></tr>
+<tr><td>—</td><td>其他位址</td><td colspan="3">—</td><td>DECERR</td><td>DECERR</td></tr>
+</table></div>
+</section>
+
+<section id="operation">
+<h2><span class="n">6</span>功能說明與操作流程</h2>
+<h3>位址階段</h3>
+<p>每個 master 用自己的 <code>CONN</code> 列解碼 AxADDR，得到目標 slave 或 DECERR。若該方向有未完成交易且目標不同、或已達 <code>MAXO</code>，請求在 master 端暫停（READY 保持低）。符合時對目標 slave 埠提出請求；slave 埠以 round-robin 選出勝者，勝者一拉起 VALID 就鎖住到握手。</p>
+<h3>寫資料</h3>
+<p>slave 埠的 write slot 由 AW 勝者取得，W 只從該 master 轉送；AW 握手與 WLAST 握手都完成（順序不限）才釋放，下一個 AW 才能仲裁。master 端的 W 跟隨「未完成寫的目標」或「正在提出的 AW 目標」。W 比 AW 早到時，在 AW 提出前保持暫停。</p>
+<h3>回應</h3>
+<p>slave 回傳的 BID/RID 高 MIW 位元是 master index，互連據此把 B/R 送回並把 READY 回接；master 端計數器在 AW/AR 握手時加一、在 B 握手或 RLAST 握手時減一，同拍時互相抵消。</p>
+<h3>軟體觀點</h3>
+<p>互連對軟體透明。存取未對應或被 CONN 遮掉的位址會得到 DECERR，M1A 會進入 load/store/instruction access fault 例外。以下片段在 D 端可編譯執行：</p>
+<pre>#include &lt;stdint.h&gt;
+#define SRAM_BASE   0x20000000u
+#define APB_UART    0x10000000u
+#define UNMAPPED    0x40000000u   /* no slave: DECERR -&gt; load access fault (mcause 5) */
+
+static inline uint32_t mmio_rd(uint32_t a) { return *(volatile uint32_t *)a; }
+static inline void mmio_wr(uint32_t a, uint32_t v) { *(volatile uint32_t *)a = v; }
+
+uint32_t xbar_smoke(void) {
+    mmio_wr(SRAM_BASE, 0x12345678u);           /* D-side -&gt; s1 SRAM          */
+    return mmio_rd(SRAM_BASE) ^ mmio_rd(APB_UART); /* D-side -&gt; s4 APB slot 0 */
+}</pre>
+</section>
+
+<section id="timing">
+<h2><span class="n">7</span>時序</h2>
+<div class="tw"><table>
+<tr><th>路徑</th><th class="num">延遲</th><th>說明</th></tr>
+<tr><td>master AxVALID → slave AxVALID</td><td class="num">0 拍（組合）</td><td>解碼 + 仲裁 + 多工</td></tr>
+<tr><td>slave AxREADY → master AxREADY</td><td class="num">0 拍（組合）</td><td>授權回接</td></tr>
+<tr><td>W、B、R 資料與 READY</td><td class="num">0 拍（組合）</td><td>依 write slot 擁有者或 ID 多工</td></tr>
+<tr><td>換目標</td><td class="num">≥ 未完成交易排空</td><td>同方向未完成數歸零後才送往新目標</td></tr>
+<tr><td>DECERR 讀</td><td class="num">AR 握手後次拍起每拍 1 beat</td><td>ARLEN+1 拍，RRESP=2'b11</td></tr>
+<tr><td>DECERR 寫</td><td class="num">AW 與 WLAST 完成後次拍 B</td><td>BRESP=2'b11</td></tr>
+</table></div>
+<p>試合成在 1.40 ns（約 714 MHz）、I/O delay 各 30% 週期的條件下時序收斂（見第 9 節），組合穿透路徑長度 0.51 ns。</p>
+</section>
+
+<section id="clock-reset-irq">
+<h2><span class="n">8</span>時脈、重置與中斷</h2>
+<ul>
+  <li>時脈：單一時脈域 <code>clk</code>，所有 master 與 slave 介面同步於 clk，無 CDC。</li>
+  <li>重置：<code>rst_n</code> 非同步確立、低態有效；重置後計數器為 0、仲裁指標為 0、write slot 與鎖定清除，DECERR slave 閒置。重置期間所有 VALID 輸出為 0（由輸入 VALID 為 0 保證）。請以同步釋放的 rst_n 驅動。</li>
+  <li>中斷：N/A — 不產生中斷；匯流排錯誤以 DECERR / SLVERR 回應給 master。</li>
+</ul>
+</section>
+
+<section id="ppa">
+<h2><span class="n">9</span>PPA（含條件）</h2>
+<div class="tw"><table>
+<tr><th>項目</th><th class="num">數值</th><th>條件</th><th>來源</th><th>狀態</th></tr>
+<tr><td><strong>設計目標</strong></td><td class="num"><strong>500 MHz（2.0 ns）</strong></td><td>SoC 設計目標，全 SVT、SS 0.81 V / 125 °C（Hans 2026-11-26 決定）。本 IP 試合成在更嚴的 1.40 ns 已收斂（見下列），2.0 ns 有餘裕</td><td>—</td><td><span class="chip ok">達標（trial）</span></td></tr>
+<tr><td>面積（axi_xbar，NM=2 NS=5 全連線）</td><td class="num">1,500 µm² ≈ 3.97 kGE</td><td>28 nm STDCELL_SVT SVT, ssg0p81v125c, DC X-2025.06-SP3 compile_ultra -no_autoungroup；kGE 以 STDCELL_NAND2_CELL（2 輸入 NAND x1）= 0.378 µm² 換算</td><td><code>ip/bus/axi_xbar/syn/work/axi_xbar/area.rpt</code></td><td><span class="chip warn">trial</span></td></tr>
+<tr><td>面積（系統：xbar + axi2apb，Harvard CONN，NSLV=8）</td><td class="num">2,125 µm² ≈ 5.62 kGE</td><td>同上，top = bus_sys_lint_top</td><td><code>ip/bus/axi_xbar/syn/work/bus_sys/area.rpt</code></td><td><span class="chip warn">trial</span></td></tr>
+<tr><td>面積（axi_xbar，PARITY = 2）</td><td class="num">2,296 µm² ≈ 6.07 kGE（+2.10）</td><td>同上</td><td><code>ip/bus/axi_xbar/syn/work/axi_xbar_p2/area.rpt</code></td><td><span class="chip warn">trial</span></td></tr>
+<tr><td>面積（系統，PARITY = 2，APB_PARITY = 1）</td><td class="num">3,310 µm² ≈ 8.76 kGE（+3.14）</td><td>同上，top = bus_sys_lint_top；WNS +0.000 ns</td><td><code>ip/bus/axi_xbar/syn/work/bus_sys_p2/area.rpt</code></td><td><span class="chip warn">trial</span></td></tr>
+<tr><td>時序 / 目標</td><td class="num">1.40 ns，WNS +0.001 ns</td><td>clock uncertainty 0.05 ns、transition 0.05 ns，所有輸入/輸出 delay 0.42 ns，輸出負載 5 fF，驅動 STDCELL_DRIVE_CELL（x2 buffer）</td><td><code>ip/bus/axi_xbar/syn/work/axi_xbar/qor.rpt</code></td><td><span class="chip warn">trial</span></td></tr>
+<tr><td>功耗</td><td class="num">動態 407 µW、漏電 23 µW</td><td>DC 預設 toggle 率，無 SAIF，1.40 ns；僅供數量級參考</td><td><code>ip/bus/axi_xbar/syn/work/axi_xbar/power.rpt</code></td><td><span class="chip warn">trial</span></td></tr>
+</table></div>
+<p class="note">trial = DC 試合成，無 DFT／實體資訊；sign-off = APR 後 PT 多角落。WNS 接近 0 是因為 I/O delay 共佔 60% 週期，剩下時間全給組合穿透路徑；實際 SoC 中兩端多為暫存器輸出，餘裕較大。</p>
+</section>
+
+<section id="verification">
+<h2><span class="n">10</span>驗證狀態</h2>
+<div class="tw"><table>
+<tr><th>項目</th><th>結果</th><th>工具</th><th>證據</th></tr>
+<tr><td>Unit testbench（xbar）</td><td>PASS 12/12 seed，每 seed 每 master 3,000 筆交易（共 72,000 筆），scoreboard 0 失敗</td><td>VCS X-2025.06-SP1</td><td><code>ip/bus/axi_xbar/dv/work/xbar_s*.log</code></td></tr>
+<tr><td>系統 testbench（xbar + axi2apb，Harvard CONN，NSLV=8）</td><td>PASS 36/36（12 seed × PCLKEN 分頻 1/2/3），共 216,000 筆</td><td>VCS X-2025.06-SP1</td><td><code>ip/bus/axi_xbar/dv/work/sys_s*_d*.log</code></td></tr>
+<tr><td>Code coverage（xbar）</td><td>line 100 / cond 97.88 / toggle 95.54 / branch 100 %</td><td>VCS urg</td><td><code>ip/bus/axi_xbar/dv/work/urgReport_xbar/</code></td></tr>
+<tr><td>功能覆蓋</td><td>100 %（方向×burst×長度、size、回應、master×slave、未完成數 0–4、競爭）</td><td>SV covergroup</td><td>同上 <code>groups.txt</code></td></tr>
+<tr><td>協定檢查 / SVA</td><td>0 fail（每個 master 埠與 slave 埠綁 AXI4 檢查器，另有視窗與 write slot 白箱斷言）</td><td><code>sva/axi4_checker.sv</code></td><td><code>urgReport_xbar/asserts.txt</code></td></tr>
+<tr><td>Lint</td><td>0 error / 0 warning（waiver 1：計數器被誤判為 FSM 的風格規則）</td><td>SpyGlass X-2025.06-SP1，rtl_handoff lint/lint_rtl</td><td><code>ip/bus/axi_xbar/lint/work/sg_axi_xbar/</code>、<code>lint/waivers.awl</code></td></tr>
+<tr><td>R11 介面保護（系統，PARITY = 2）</td><td>PASS 16/16（8 seed × PCLKEN 分頻 1/2）：誤報 0；31 項單一位元故障全部偵測，延遲 1 拍（HSR: HSR-BUS-01、03、04、05、06、07、08）</td><td>VCS X-2025.06-SP1</td><td><code>ip/bus/axi_xbar/dv/work/par_s*_d*.log</code></td></tr>
+<tr><td>與 0.1.0 逐拍比對（HSR: HSR-BUS-09）</td><td>0 差異：xbar、系統 PARITY = 0 與 PARITY = 2 的所有功能輸出都與 R11 前的 RTL 相同</td><td>VCS（舊版 RTL 由 git 取出並改名）</td><td><code>dv/Makefile</code> REF_REV、各 log 的 <code>ref-mismatch=0</code></td></tr>
+<tr><td>Lint（R11）</td><td>PARITY = 0 與 2 皆 0 error / 0 warning（PARITY = 0 時未使用的保護埠以 waiver 說明）</td><td>SpyGlass X-2025.06-SP1</td><td><code>lint/work/sg_*_p?.log</code></td></tr>
+<tr><td>獨立 RTL 審查</td><td>未發現協定或功能錯誤，3 項整合風險（見第 11 節）</td><td>第二意見靜態審查</td><td><code>flow/jobs/bus-01/report.html</code></td></tr>
+<tr><td>參考 IP 對接（內部）</td><td>N/A — 互連沒有對應的內部參考模型</td><td>testbench/</td><td>僅內部，交付版不含</td></tr>
+</table></div>
+<p>未覆蓋項目皆為設計上不可達：slave 埠的「W 先於 AW」（互連只在 AW 同拍或之後送 W）、<code>(bm &lt; NM)</code> 對 NM=2 恆真、鎖定中 master 撤回 VALID（違反 AXI）、Harvard CONN 下 CLINT/PLIC/APB 不可能有兩個 master 競爭。</p>
+</section>
+
+<section id="limitations">
+<h2><span class="n">11</span>限制與已知問題</h2>
+<ul>
+  <li>沒有 register slice；各埠之間是組合路徑（例如 slave AWREADY → master AWREADY、BID → BREADY）。整合時檢查時序與 combinational loop，接到同為組合 READY/VALID 的端點時應加 register slice。</li>
+  <li>write slot 在 AW 出現時即被佔用，直到 AW 與 WLAST 都完成；若某 master 送出 AW 後無限期拖延 W，其他 master 無法寫同一個 slave。仲裁公平性以 master 與 slave 都會前進為前提。</li>
+  <li>同一 master 換目標需等未完成數歸零，多 outstanding 的 master 跨 slave 吞吐會下降（M1A 每埠單一 outstanding，不受影響）。</li>
+  <li>不產生 EXOKAY；4 KB 邊界與 AXI 合法性由 master 保證。</li>
+  <li>R11 parity 偵測不到「選錯 master」的仲裁或解碼錯誤（被選中的 payload 與其檢查位元一致），在 FMEDA 中列為殘餘；若需要可再加仲裁／解碼邏輯的複製比對（約 +1 kGE，待 FMEDA 決定）。</li>
+<li>端到端保護需要 master 產生、slave 檢查：沒有 parity 的端點請用 <code>axi_par_gen</code> / <code>axi_par_term</code>，其內部邏輯不在檢查範圍內。</li>
+  <li>除上述設計限制外，無已知功能問題（截至 commit <code>3864958</code>）。</li>
+</ul>
+</section>
+
+<section id="integration">
+<h2><span class="n">12</span>整合注意事項與交付內容</h2>
+<ul>
+  <li>Filelist：<code>ip/bus/axi_xbar/rtl/axi_xbar_decerr.v</code>、<code>ip/bus/axi_xbar/rtl/axi_xbar.v</code>；頂層模組 <code>axi_xbar</code>。</li>
+  <li>Magpie_M1A 設定：<code>NM=2, NS=5, IDW=4, MAXO=4, CONN={5'b11111, 5'b00011}</code>，m0 = M_AXI_I，m1 = M_AXI_D；slave 端 ID 寬 5，axi2apb 的 IDW 設 5。</li>
+  <li>M1A 的 AXI4-Lite 埠接法：AxLEN=0、AxSIZE=3'b010、AxBURST=INCR、ID=0、WLAST=1、AxLOCK=0、AxCACHE=0；I 端沒有寫通道，AWVALID/WVALID 綁 0、BREADY 綁 1。</li>
+  <li>SDC：單一時脈 clk；rst_n 設 false path（同步釋放）；埠間組合路徑需在 SoC 層一起約束。CDC：無。</li>
+  <li>交付檔案：RTL、datasheet（本文件）、IP 手冊 <code>docs/axi_xbar.html</code>、AXI4 協定檢查器 <code>sva/axi4_checker.sv</code>、unit TB 與 BFM（<code>dv/</code>）、lint 與 DC 腳本、<code>ip.json</code>。無暫存器，故無 C header。</li>
+  <li>R11（PARITY &gt; 0）：filelist 加 <code>rtl/axi_par_lib.v</code>（以及需要時的 <code>rtl/axi_par_gen.v</code>、<code>rtl/axi_par_term.v</code>）；CPU 的兩個 AXI 埠各接一個 <code>axi_par_gen</code>，ROM/SRAM/CLINT/PLIC 各接一個 <code>axi_par_term</code>，axi2apb 自己終結；<code>par_err_o</code> 與各轉接器的 <code>err_o</code> OR 後接 safety_evt[2]；<code>par_inj_i</code> 接 SYSCTL 0x034 SAFETY_INJ。</li>
+</ul>
+</section>
+
+<section id="revision">
+<h2><span class="n">13</span>修訂紀錄</h2>
+<div class="tw"><table>
+<tr><th>版本</th><th>日期</th><th>內容</th></tr>
+<tr><td>0.1.0</td><td>2026-11-26</td><td>初版：AXI4 2×5 互連、CONN 連線遮罩、DECERR slave；回歸、覆蓋率、lint、DC 試合成結果</td></tr>
+<tr><td>0.2.0</td><td>2026-11-28</td><td>R11 介面保護：PARITY 參數（預設 0 不變）、parity 檢查與轉送、握手監控、自我測試注入、axi_par_gen / axi_par_term 轉接器；故障注入與舊版逐拍比對驗證</td></tr>
+</table></div>
+</section>
+
+</main></body>
+</html>

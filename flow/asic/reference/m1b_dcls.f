@@ -1,0 +1,21 @@
+// DCLS synthesis filelist: main cpu_m1b_top + cpu_m1b_lockstep (shadow) in flow/asic/reference/m1b_dcls_syn.v
++incdir+rtl
+rtl/def.vh
+rtl/rfu.v
+rtl/alu.v
+rtl/bmu.v
+rtl/idu.v
+rtl/cdec.v
+rtl/lsu.v
+rtl/csr.v
+rtl/pmp.v
+rtl/trigger.v
+rtl/mul.v
+rtl/div.v
+rtl/ras.v
+rtl/bp_fa.v
+rtl/fetch.v
+rtl/core.v
+rtl/cpu_m1b_top.v
+rtl/cpu_m1b_lockstep.v
+flow/asic/reference/m1b_dcls_syn.v
