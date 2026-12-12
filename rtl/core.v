@@ -42,7 +42,17 @@ module core #(
     // 1 = lockstep shadow core: the fetch-address prediction comes from bp_ext_* (the main
     // core's bp_pred_*, delayed) and no BTB is built. Every prediction is still verified at
     // execution, so a wrong one costs only a redirect. The RAS stays in each core.
-    parameter         BP_EXTERNAL  = 0
+    parameter         BP_EXTERNAL  = 0,
+    parameter integer RF_LATCH = 0,
+    parameter integer IBUF_LATCH = 0,
+    parameter integer Y_CARRY_SELECT = 0,
+    parameter integer PIPELINED_BTB = 0,
+    parameter integer MUL_FAST_WB = 0,
+    parameter integer IBUF_SPARSE = 0,
+    parameter integer DBG_PARALLEL = 0,
+    parameter integer INSTRET_FAST = 0,
+    parameter integer TRIGGER_EARLY = 0,
+    parameter integer STALL_PARALLEL = 0
 ) (
     input             clk,
     input             resetn,
@@ -107,10 +117,12 @@ module core #(
     input             bp_ext_slot_i,
     input             bp_ext_len32_i
 );
+    // synopsys translate_off
     initial begin
         if (ISSUE_WIDTH != 1 && !(ISSUE_WIDTH == 2 && FETCH64 == 1))
             $fatal(1,"ISSUE_WIDTH must be 1 or 2 (2 requires FETCH64)");
     end
+    // synopsys translate_on
 
     // =========================================================================
     // X-stage signals used by F (declared early)
@@ -128,7 +140,6 @@ module core #(
     reg         x_is16;
     reg         x_ptaken;
     reg  [31:0] x_ptarget;
-    reg         x_pras;
     reg         x_ferr, x_ferr_hi;       // fetch bus error on this instruction (second half only)
     reg         x_pfault, x_pfault_hi;   // fetch PMP fault on this instruction (second half only)
     wire [32*8-1:0] pmp_addr_flat;
@@ -252,27 +263,39 @@ module core #(
         reg [31:1] next_pc, tail_target;
         reg tail, no_predict;
         wire restart = x_redirect || fd_refetch || fd_ras_redir;
+        // With PIPELINED_BTB the registered PC belongs to the last accepted
+        // request. Resolve its prediction before its data can be consumed.
+        reg pending;
+        wire [31:1] successor;
+        wire advance_bp = PIPELINED_BTB != 0 && pending;
         wire [31:1] pc = x_redirect ? x_redirect_pc[31:1] :
-                         fd_refetch ? fd_pc[31:1] : fd_ras_redir ? ras_top[31:1] : next_pc;
-        wire is_tail = !restart && tail;
-        wire inhibit = restart ? (!x_redirect && fd_refetch) : no_predict;
+                         fd_refetch ? fd_pc[31:1] : fd_ras_redir ? ras_top[31:1] :
+                         advance_bp ? successor : next_pc;
+        wire [31:1] lookup_pc = PIPELINED_BTB != 0 ? next_pc : pc;
+        wire inhibit = restart ? (!x_redirect && fd_refetch) :
+                       advance_bp ? 1'b0 : no_predict;
+        wire suppress = PIPELINED_BTB != 0 ? (!pending || no_predict || tail || restart)
+                                           : (inhibit || (!restart && tail));
         wire [1:0] taken, slot, len32;
         wire [31:1] target [0:1];
         for (genvar b=0; b<2; b=b+1) begin : banks
             bp_fa #(.ENTRIES(BTB_ENTRIES/2)) predictor (
-                .clk(clk), .resetn(resetn), .rd_word({1'b0,pc[31:3]}),
+                .clk(clk), .resetn(resetn), .rd_word({1'b0,lookup_pc[31:3]}),
                 .rd_taken(taken[b]), .rd_slot(slot[b]), .rd_len32(len32[b]),
                 .rd_target(target[b]), .upd_valid(bpu_valid && bpu_pc[2] == b),
                 .upd_pc({1'b0,bpu_pc[31:3],bpu_pc[1]}), .upd_len32(bpu_len32),
                 .upd_taken(bpu_taken), .upd_target(bpu_target));
         end
-        wire low = taken[0] && !pc[2] && slot[0] >= pc[1];
-        wire high = taken[1] && (!pc[2] || slot[1] >= pc[1]);
-        assign fa_taken = !inhibit && !is_tail && (low || high);
+        wire low = taken[0] && !lookup_pc[2] && slot[0] >= lookup_pc[1];
+        wire high = taken[1] && (!lookup_pc[2] || slot[1] >= lookup_pc[1]);
+        assign fa_taken = !suppress && (low || high);
         assign fa_slot = slot[!low];
         assign fa_target = target[!low];
         assign fa_len32 = len32[!low];
         wire span = fa_taken && !low && fa_slot && fa_len32;
+        wire is_tail = !restart && (advance_bp ? span : tail);
+        assign successor = (PIPELINED_BTB != 0 ? tail : is_tail) ? tail_target :
+                           fa_taken && !span ? fa_target : {lookup_pc[31:3] + 29'd1,2'b00};
         wire ready;
         wire [1:0] valid, bad, compressed, pred;
         assign fy_valid = valid[1];
@@ -282,7 +305,8 @@ module core #(
         assign fd_bad_span = bad[0];
         assign fd_is16 = compressed[0];
         assign fd_pred_taken = pred[0];
-        m1b_fetch64 #(.REDIRECT_PUSH(1)) u_fetch (
+        m1b_fetch64 #(.REDIRECT_PUSH(1), .IBUF_LATCH(IBUF_LATCH), .LATE_PRED(PIPELINED_BTB),
+                       .SPARSE_META(IBUF_SPARSE)) u_fetch (
             .clk(clk), .resetn(resetn), .flush(restart), .cmd_valid(fetch_en),
             .cmd_ready(ready), .cmd_pc(pc), .cmd_tail(is_tail), .cmd_pred_taken(fa_taken),
             .cmd_pred_slot({!low,fa_slot}), .cmd_pred_len32(fa_len32),
@@ -296,12 +320,22 @@ module core #(
         always @(posedge clk) begin
             if (!resetn) begin
                 next_pc <= (USE_RESET_PC_PIN != 0) ? reset_pc[31:1] : RESET_PC[31:1];
+                pending <= 0;
                 no_predict <= 0;
                 tail <= 0;
                 tail_target <= 0;
+            end else if (PIPELINED_BTB != 0) begin
+                pending <= ready && fetch_en;
+                // Freeze a computed successor if the next grant is delayed.
+                // A restart overrides both a pending prediction and its tail.
+                if (restart || pending || (ready && fetch_en)) begin
+                    next_pc <= pc;
+                    tail <= is_tail;
+                    no_predict <= inhibit;
+                end
+                if (span) tail_target <= fa_target;
             end else if (ready && fetch_en) begin
-                next_pc <= is_tail ? tail_target : fa_taken && !span ? fa_target :
-                           {pc[31:3] + 29'd1,2'b00};
+                next_pc <= successor;
                 if (span) tail_target <= fa_target;
                 tail <= span;
                 no_predict <= 0;
@@ -423,7 +457,7 @@ module core #(
     always @(posedge clk) begin
         if (!resetn) begin
             x_valid <= 1'b0; x_pc <= 32'h0; x_instr <= 32'h0; x_raw <= 32'h0; x_is16 <= 1'b0;
-            x_ptaken <= 1'b0; x_ptarget <= 32'h0; x_pras <= 1'b0; x_ferr <= 1'b0; x_ferr_hi <= 1'b0;
+            x_ptaken <= 1'b0; x_ptarget <= 32'h0; x_ferr <= 1'b0; x_ferr_hi <= 1'b0;
             x_pfault <= 1'b0; x_pfault_hi <= 1'b0;
         end else if (x_trap || w_berr || x_dbg_enter) begin
             x_valid <= 1'b0;
@@ -436,7 +470,6 @@ module core #(
                 x_is16    <= fd_is16;
                 x_ptaken  <= fd_pred_taken | fd_ras_ret;
                 x_ptarget <= fd_ras_ret ? ras_top : fd_pred_target;
-                x_pras    <= fd_ras_ret;
                 x_ferr    <= fd_err;
                 x_ferr_hi <= fd_err_hi;
                 x_pfault  <= fd_pfault;
@@ -556,7 +589,7 @@ module core #(
     wire [31:0] yr1, yr2;
     wire wy_fwd = wy_valid && wy_rd != 0;
     wire wy_write = c1_valid && wy_rd != 0;
-    rfu u_rf (
+    rfu #(.RF_LATCH(RF_LATCH), .DBG_PARALLEL(DBG_PARALLEL)) u_rf (
         .ys1_idx(ys1), .ys2_idx(ys2), .ys1_data(yr1), .ys2_data(yr2),
         .y_we(wy_write), .yd_idx(wy_rd), .yd_data(wy_value),
         .clk(clk), .resetn(resetn),
@@ -599,7 +632,7 @@ module core #(
 
     wire [31:0] y_alu;
     wire y_eq, y_lt, y_ltu;
-    alu second_alu (.op_a(ya), .op_b(y_use_imm ? y_imm : yb), .alu_op(y_op),
+    alu #(.CARRY_SELECT(Y_CARRY_SELECT)) second_alu (.op_a(ya), .op_b(y_use_imm ? y_imm : yb), .alu_op(y_op),
         .result(y_alu), .cmp_eq(y_eq), .cmp_lt_s(y_lt), .cmp_lt_u(y_ltu));
     wire y_branch = y_valid && y_instr[6:0] == `OPC_BRANCH;
     wire y_jal = y_valid && y_instr[6:0] == `OPC_JAL;
@@ -649,7 +682,7 @@ module core #(
     reg         x_wfi_sleep;
     wire        x_csr_wr_now;            // CSR write performed this cycle
     wire [31:0] trap_cause, trap_mtval;
-    csr #(.RV32A(RV32A), .PMP_ENTRIES(PMP_ENTRIES), .PMP_GRANULARITY(PMP_GRANULARITY),
+    csr #(.INSTRET_FAST(INSTRET_FAST), .RV32A(RV32A), .PMP_ENTRIES(PMP_ENTRIES), .PMP_GRANULARITY(PMP_GRANULARITY),
                .MIMPID(MIMPID), .NMI_EN(NMI_EN), .NMI_CAUSE(NMI_CAUSE)) u_csr (
         .clk(clk), .resetn(resetn), .wfi_sleep_i(x_wfi_sleep), .nmi_i(nmi_i),   // gated by NMI_EN in csr.v
         .csr_raddr(id_csr_addr), .csr_rdata(csr_rdata),
@@ -662,7 +695,7 @@ module core #(
         .debug_csr_rdata(acc_csr_rdata),
         .debug_halt_enter(x_dbg_enter), .debug_halt_pc(x_pc), .debug_halt_cause(dbg_cause),
         .dpc_o(dpc_o), .dcsr_step_o(dcsr_step), .dcsr_stepie_o(dcsr_stepie), .dcsr_ebreakm_o(dcsr_ebreakm),
-        .trigger_csr_rdata(trig_csr_rdata), .trigger_debug_csr_rdata(trig_dbg_rdata),
+        .trigger_csr_rdata(trig_csr_rdata), .trigger_debug_csr_rdata(DBG_PARALLEL != 0 ? 32'b0 : trig_dbg_rdata),
         .trigger_csr_we(trig_csr_we), .trigger_csr_waddr(trig_csr_waddr), .trigger_csr_wdata(trig_csr_wdata),
         .trigger_debug_csr_we(trig_dbg_we), .trigger_debug_csr_waddr(trig_dbg_waddr), .trigger_debug_csr_wdata(trig_dbg_wdata),
         .irq_external_pulse(irq_external_pulse), .mtip(mtip), .msip(msip), .meip(meip),
@@ -692,9 +725,11 @@ module core #(
     wire [ 3:0] st_be;
     lsu u_lsu_x (.addr_lo(alu_res[1:0]), .wdata_raw(load_store ? ld_result : rs2_v), .funct3(id_ls_f3), .is_store(1'b1),
                  .mem_rdata(32'h0), .mem_wdata(st_wdata), .mem_wstrb(st_be), .ld_result());
+    wire [1:0] align_bits = TRIGGER_EARLY != 0 ?
+                            rs1_v[1:0] + id_imm[1:0] : alu_res[1:0];
     wire x_misaligned = x_is_mem &&
-                        (((id_ls_f3[1:0] == 2'b10) && (alu_res[1:0] != 2'b00)) ||
-                         ((id_ls_f3[1:0] == 2'b01) && alu_res[0]));
+                        (((id_ls_f3[1:0] == 2'b10) && (align_bits != 2'b00)) ||
+                         ((id_ls_f3[1:0] == 2'b01) && align_bits[0]));
     reg  x_mem_issued;               // request accepted while X could not leave yet
 
     // =========================================================================
@@ -780,7 +815,14 @@ module core #(
     wire        acc_csr      = (dm_acc_regno[15:12] == 4'h0);
     assign      acc_active   = dbg_en && dm_acc_en && dbg_mode;
     assign      acc_csr_we   = acc_active && acc_csr && dm_acc_write;
-    assign dm_acc_rdata   = acc_gpr ? acc_gpr_rdata : acc_csr ? acc_csr_rdata : 32'h0;
+    // Trigger's read_csr already returns zero for all other CSR numbers.
+    // Preserve the upper address check even for inactive debug requests.
+    generate if (DBG_PARALLEL != 0) begin : g_debug_parallel
+        assign dm_acc_rdata = ({32{acc_gpr}} & acc_gpr_rdata) |
+                              ({32{acc_csr}} & (acc_csr_rdata | trig_dbg_rdata));
+    end else begin : g_debug_serial
+        assign dm_acc_rdata = acc_gpr ? acc_gpr_rdata : acc_csr ? acc_csr_rdata : 32'h0;
+    end endgenerate
     assign dm_acc_err     = dbg_en && dm_acc_en && (!dbg_mode || !(acc_gpr || acc_csr));
     assign dm_hart_halted = dbg_mode;
 
@@ -802,7 +844,7 @@ module core #(
                               step_arm || step_done || dbg_mode || halt_pend || halt_req_in);
     wire dbg_resume = dbg_mode && resume_in;
     assign dbg_cause = dbg_trig ? 3'd2 : dbg_ebrk ? 3'd1 : (halt_pend || halt_req_in) ? 3'd3 : 3'd4;
-    trigger u_trigger (
+    trigger #(.TRIGGER_EARLY(TRIGGER_EARLY)) u_trigger (
         .clk(clk), .resetn(resetn),
         .csr_raddr(id_csr_addr), .csr_rdata(trig_csr_rdata),
         .csr_we(trig_csr_we), .csr_waddr(trig_csr_waddr), .csr_wdata(trig_csr_wdata),
@@ -811,7 +853,9 @@ module core #(
         .ex_valid(dbg_en && x_valid && !dbg_mode), .ex_pc(x_pc), .ex_is_16bit(x_is16),
         .ex_trigger_hit(trig_x_hit), .ex_trigger_idx(trig_x_idx),
         .mem_valid(dbg_en && x_valid && x_is_mem && !x_misaligned && !x_hz && !dbg_mode), .mem_cancel(1'b0),
-        .mem_is_load(id_is_load || x_lr || x_amo), .mem_is_store(x_st_like), .mem_addr(alu_res), .mem_size(x_acc_size),
+        .mem_is_load(id_is_load || x_lr || x_amo), .mem_is_store(x_st_like), .mem_size(x_acc_size),
+        // All memory opcodes use ADD with the decoded immediate, including AMOs.
+        .mem_addr(TRIGGER_EARLY != 0 ? rs1_v : alu_res), .mem_offset(id_imm),
         .mem_trigger_hit(trig_m_hit), .mem_trigger_idx(trig_m_idx),
         .mem_trigger_is_load(trig_m_ld_unused), .mem_trigger_is_store(trig_m_st_unused),
         .fire_valid(x_dbg_enter && dbg_trig), .fire_idx(trig_x_hit ? trig_x_idx : trig_m_idx));
@@ -882,7 +926,13 @@ module core #(
     wire x_fence_wait = x_is_fencei && w_valid;
     wire x_stall      = x_hz || x_mem_wait || x_div_wait || x_wfi_wait || x_fence_wait || x_a_wait;
     wire w_free       = !w_valid || w_done;
-    assign x_adv = x_valid && !x_trap && !x_stall && w_free && !w_berr && !x_dbg_req;
+    // For an advancing instruction W must already be free and error-free.
+    // A debug request also blocks advance independently of exception priority.
+    // Evaluate the remaining trap terms in parallel with the trigger hit.
+    wire block_advance = x_stall || !w_free || w_berr ||
+                         (!x_mem_issued && (x_irq || x_exc)) || x_dbg_req;
+    assign x_adv = STALL_PARALLEL != 0 ? x_valid && !block_advance :
+                   x_valid && !x_trap && !x_stall && w_free && !w_berr && !x_dbg_req;
     // BUS_ERR_EN: no new memory request while the access in W may still report an error (it is
     // allowed in the cycle the response arrives without one), so a faulting access is never
     // followed by a younger access that already reached memory
@@ -928,8 +978,9 @@ module core #(
 
     // MUL: operands captured when the MUL leaves X, product valid in W
     wire [31:0] mul_result;
+    wire [63:0] mul_raw;
     mul u_mul (.clk(clk), .resetn(resetn), .issue(x_adv && x_is_mul), .md_op(id_md_op),
-               .op_a(rs1_v), .op_b(rs2_v), .result(mul_result));
+               .op_a(rs1_v), .op_b(rs2_v), .result(mul_result), .raw_product(mul_raw));
 
     always @(posedge clk) begin
         if (!resetn) begin
@@ -988,7 +1039,24 @@ module core #(
 
     lsu u_lsu_w (.addr_lo(w_alo), .wdata_raw(32'h0), .funct3(w_f3), .is_store(1'b0),
                  .mem_rdata(d_rdata), .mem_wdata(), .mem_wstrb(), .ld_result(ld_result));
-    wire [31:0] w_wdata = (w_kind == 2'd1) ? ld_result : (w_kind == 2'd2) ? mul_result : w_result;
+    wire [31:0] w_wdata;
+    generate if (MUL_FAST_WB != 0) begin : g_fast_wb
+        // Match w_kind's update enable and load priority. Hold the select
+        // through stalls, and leave w_kind intact for hazards and bypass.
+        reg [1:0] mul_sel;
+        always @(posedge clk) begin
+            if (!resetn) mul_sel <= 2'b00;
+            else if (x_adv)
+                mul_sel <= (!x_is_mul || id_is_load || x_lr) ? 2'b00 :
+                           (id_md_op == `MD_MUL) ? 2'b01 : 2'b10;
+        end
+        assign w_wdata = ({32{mul_sel[0]}} & mul_raw[31:0]) |
+                         ({32{mul_sel[1]}} & mul_raw[63:32]) |
+                         ({32{w_kind == 2'd1}} & ld_result) |
+                         ({32{w_kind == 2'd0}} & w_result);
+    end else begin : g_normal_wb
+        assign w_wdata = (w_kind == 2'd1) ? ld_result : (w_kind == 2'd2) ? mul_result : w_result;
+    end endgenerate
     assign w_berr = w_valid && w_mem && d_rvalid && d_err_in;
     assign rf_we = w_done && !w_berr && w_we && (w_rd != 5'd0);
     assign rf_wa = w_rd;
@@ -1019,12 +1087,15 @@ module core #(
 
     assign t_valid  = x_trap || w_berr;
     assign t_pc     = w_berr ? w_pc : x_pc;
+    // synopsys translate_off
     wire [31:0] trap_insn = w_berr ? w_raw : x_instr;   // for trace benches
+    // synopsys translate_on
     assign t_cause  = trap_cause;
     assign t_stop   = x_trap && !x_irq && !x_ifault && (x_illegal || x_is_ebreak);   // x_exc implied; not when an IRQ wins
     // the SoC gates the CPU clock while core_wfi is high, so the wake-up must not need a clock edge
     // here: irq_wake_pending (combinational from the interrupt inputs, as in M1A) drops it at once
-    assign dbg_state = {x_valid && !x_adv, x_trap && x_irq, w_valid};
+    wire x_blocked = x_valid && (STALL_PARALLEL != 0 ? block_advance : !x_adv);
+    assign dbg_state = {x_blocked, x_trap && x_irq, w_valid};
     // nmi_i / dm_halt_req end the clock gating directly: their pending state is latched in this
     // (gated) clock domain, so a pulse during gated WFI would otherwise never be seen (an NMI pulse
     // was lost and the hart slept forever: coverage-closure repro with soc_icg)

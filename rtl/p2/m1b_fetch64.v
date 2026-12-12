@@ -5,7 +5,8 @@
 // The producer may cancel an ungranted command on flush. Granted reads drain.
 // With REDIRECT_PUSH the redirect target can be accepted on the flush edge.
 // A faulting younger instruction waits until it becomes the oldest.
-module m1b_fetch64 #(parameter REDIRECT_PUSH = 0) (
+module m1b_fetch64 #(parameter REDIRECT_PUSH = 0, parameter integer IBUF_LATCH = 0,
+                     parameter integer LATE_PRED = 0, parameter integer SPARSE_META = 0) (
     input clk, resetn, flush,
     input cmd_valid,
     output cmd_ready,
@@ -48,7 +49,11 @@ module m1b_fetch64 #(parameter REDIRECT_PUSH = 0) (
     wire tail, predicted, len32;
     wire [1:0] slot;
     wire [31:0] target;
-    assign {pc,tail,predicted,slot,len32,target} = meta[head];
+    // A non-taken prediction has no meaningful slot, length or target.
+    // Mask the unwritten payload so it cannot leak stale data or X values.
+    wire [34:0] payload;
+    assign {pc,tail,predicted,payload} = meta[head];
+    assign {slot,len32,target} = SPARSE_META != 0 && !predicted ? 35'd0 : payload;
 
     // Invalid words are replaced by a 16-bit placeholder on fill. A saved
     // residue therefore always starts in a good word. Offset 6 is a residue
@@ -75,6 +80,99 @@ module m1b_fetch64 #(parameter REDIRECT_PUSH = 0) (
         .out_pred_target0(out_pred_target0), .out_pred_target1(out_pred_target1)
     );
 
+    // Redirect-push always allocates entry zero. Neither payload is read
+    // architecturally until its corresponding credit has become available.
+    wire [1:0] push_idx = flush ? 2'd0 : alloc;
+    // Optional one-cycle prediction latency. The oldest possible response
+    // fills data on the same edge as metadata, before available is raised.
+    reg meta_pending;
+    reg [1:0] saved_idx;
+    reg [31:0] saved_cmd;
+    always @(posedge clk) begin
+        meta_pending <= resetn && push;
+        if (push) begin
+            saved_idx <= push_idx;
+            saved_cmd <= {cmd_pc,cmd_tail};
+        end
+    end
+    wire meta_write = LATE_PRED != 0 ? meta_pending && !flush : push;
+    wire [1:0] meta_idx = LATE_PRED != 0 ? saved_idx : push_idx;
+    wire [31:0] meta_cmd = LATE_PRED != 0 ? saved_cmd : {cmd_pc,cmd_tail};
+    wire [67:0] meta_in = {meta_cmd,cmd_pred_taken,cmd_pred_slot,
+                           cmd_pred_len32,cmd_pred_target};
+    wire [63:0] data_in = {rerr[1] ? 32'd0 : rdata[63:32],
+                           rerr[0] ? 32'd0 : rdata[31:0]};
+    // Write PC and tail immediately. Only the row number crosses the
+    // prediction stage. A row cannot be consumed before the first response.
+    wire pred_write = meta_write && cmd_pred_taken;
+    generate if (IBUF_LATCH == 0) begin : g_ff
+        always @(posedge clk) begin
+            if (SPARSE_META != 0) begin
+                if (resetn && push) meta[push_idx][67:36] <= {cmd_pc,cmd_tail};
+                if (resetn && meta_write) meta[meta_idx][35] <= cmd_pred_taken;
+                if (resetn && pred_write) meta[meta_idx][34:0] <= meta_in[34:0];
+            end else if (resetn && meta_write) meta[meta_idx] <= meta_in;
+            if (resetn && write_data) data[fill] <= data_in;
+        end
+    end else begin : g_latch
+`ifdef SYNTHESIS
+`ifndef M1B_ICG_CELL
+        M1B_LATCH_REQUIRES_TECHNOLOGY_ICG missing_icg();
+`endif
+`endif
+        reg [67:0] meta_q;
+        reg [63:0] data_q;
+        always @(posedge clk) begin
+            if (SPARSE_META != 0) begin
+                if (push) meta_q[67:36] <= {cmd_pc,cmd_tail};
+                if (pred_write) meta_q[34:0] <= meta_in[34:0];
+            end else if (meta_write) meta_q <= meta_in;
+            if (write_data) data_q <= data_in;
+        end
+        for (genvar j = 0; j < 4; j = j+1) begin : row
+            wire mg, dg;
+            wire meta_we = resetn && (SPARSE_META != 0 ? push && push_idx == j :
+                                                        meta_write && meta_idx == j);
+            wire data_we = resetn && write_data && fill == j;
+`ifdef M1B_ICG_CELL
+            `M1B_ICG_CELL cg_mg (.CP(clk), .E(meta_we), .TE(1'b0), .Q(mg));
+`else
+            // Event simulation only. Hold the gate enable stable while clk is high.
+            reg en_mg;
+            always @(*) if (!clk) en_mg <= meta_we;
+            assign mg = clk && en_mg;
+`endif
+`ifdef M1B_ICG_CELL
+            `M1B_ICG_CELL cg_dg (.CP(clk), .E(data_we), .TE(1'b0), .Q(dg));
+`else
+            // Event simulation only. Hold the gate enable stable while clk is high.
+            reg en_dg;
+            always @(*) if (!clk) en_dg <= data_we;
+            assign dg = clk && en_dg;
+`endif
+            if (SPARSE_META != 0) begin : g_sparse
+                wire pg;
+                wire pred_we = resetn && pred_write && meta_idx == j;
+`ifdef M1B_ICG_CELL
+                `M1B_ICG_CELL cg_pg (.CP(clk), .E(pred_we), .TE(1'b0), .Q(pg));
+`else
+                reg en_pg;
+                always @(*) if (!clk) en_pg <= pred_we;
+                assign pg = clk && en_pg;
+`endif
+                // Keep the per-row taken bit in a FF. Consecutive grants can
+                // write PC and prediction into different rows on one edge.
+                always @(posedge clk)
+                    if (resetn && meta_write && meta_idx == j) meta[j][35] <= cmd_pred_taken;
+                always @(*) if (mg) meta[j][67:36] <= meta_q[67:36];
+                always @(*) if (pg) meta[j][34:0] <= meta_q[34:0];
+            end else begin : g_full
+                always @(*) if (mg) meta[j] <= meta_q;
+            end
+            always @(*) if (dg) data[j] <= data_q;
+        end
+    end endgenerate
+
     always @(posedge clk) begin
         if (!resetn) begin
             alloc <= 0; fill <= 0; head <= 0;
@@ -84,8 +182,6 @@ module m1b_fetch64 #(parameter REDIRECT_PUSH = 0) (
             available <= 0;
             // Count a response on this edge once, even on repeated redirects.
             if (push) begin
-                meta[0] <= {cmd_pc,cmd_tail,cmd_pred_taken,cmd_pred_slot,
-                            cmd_pred_len32,cmd_pred_target};
                 alloc <= 1;
             end
             outstanding <= outstanding - {2'b0,response} + {2'b0,push};
@@ -95,13 +191,10 @@ module m1b_fetch64 #(parameter REDIRECT_PUSH = 0) (
             available <= available + {2'b0,write_data} - {2'b0,consume};
             if (response && stale != 0) stale <= stale - 1'b1;
             if (push) begin
-                meta[alloc] <= {cmd_pc,cmd_tail,cmd_pred_taken,cmd_pred_slot,
-                                cmd_pred_len32,cmd_pred_target};
                 alloc <= alloc + 1'b1;
             end
             if (write_data) begin
                 faults[fill] <= rerr;
-                data[fill] <= {rerr[1] ? 32'b0 : rdata[63:32], rerr[0] ? 32'b0 : rdata[31:0]};
                 fill <= fill + 1'b1;
             end
             if (consume) head <= head + 1'b1;

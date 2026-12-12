@@ -16,7 +16,7 @@
 
 `include "def.vh"
 
-module trigger (
+module trigger #(parameter integer TRIGGER_EARLY = 0) (
     input             clk,
     input             resetn,
 
@@ -50,7 +50,9 @@ module trigger (
     output            mem_trigger_is_store,
 
     input             fire_valid,
-    input      [ 1:0] fire_idx
+    input      [ 1:0] fire_idx,
+    // In early mode mem_addr supplies the base. Otherwise it is the final address.
+    input      [31:0] mem_offset
 );
     localparam [31:0] TINFO_MCONTROL6 = 32'h0000_0040;
     localparam [31:0] TYPE_MCONTROL6  = 32'h6000_0000;
@@ -60,17 +62,6 @@ module trigger (
     reg [31:0] tdata2_r [0:3];
     reg [3:0]  suppress_r;
 
-    integer i;
-
-    function is_trigger_csr;
-        input [11:0] addr;
-        begin
-            is_trigger_csr = (addr == `CSR_TSELECT) ||
-                             (addr == `CSR_TDATA1)  ||
-                             (addr == `CSR_TDATA2)  ||
-                             (addr == `CSR_TINFO);
-        end
-    endfunction
 
     function [31:0] legal_tdata1;
         input [31:0] wdata;
@@ -111,13 +102,13 @@ module trigger (
         end
     endfunction
 
+    // Pass the register value explicitly. A constant slot index alone
+    // leaves continuous calls insensitive to configuration writes in Icarus.
     function slot_enabled;
-        input [1:0] idx;
+        input [31:0] cfg;
         begin
-            slot_enabled = (tdata1_r[idx][31:28] == 4'h6) &&
-                           (tdata1_r[idx][15:12] == 4'h1) &&
-                           (tdata1_r[idx][10:7] == 4'h0) &&
-                           tdata1_r[idx][6];
+            slot_enabled = (cfg[31:28] == 4'h6) && (cfg[15:12] == 4'h1) &&
+                           (cfg[10:7] == 4'h0) && cfg[6];
         end
     endfunction
 
@@ -152,27 +143,44 @@ module trigger (
 
     wire [2:0] ex_size = ex_is_16bit ? 3'd2 : 3'd3;
 
-    wire ex_hit0 = ex_valid && slot_enabled(2'd0) && tdata1_r[0][2] &&
+    wire ex_hit0 = ex_valid && slot_enabled(tdata1_r[0]) && tdata1_r[0][2] &&
                    !suppress_r[0] && size_match(tdata1_r[0][18:16], ex_size) &&
                    (ex_pc == tdata2_r[0]);
-    wire ex_hit1 = ex_valid && slot_enabled(2'd1) && tdata1_r[1][2] &&
+    wire ex_hit1 = ex_valid && slot_enabled(tdata1_r[1]) && tdata1_r[1][2] &&
                    !suppress_r[1] && size_match(tdata1_r[1][18:16], ex_size) &&
                    (ex_pc == tdata2_r[1]);
     assign ex_trigger_hit = ex_hit0 | ex_hit1;
     assign ex_trigger_idx = ex_hit0 ? 2'd0 : 2'd1;
 
-    wire mem_hit2_ld = mem_valid && mem_is_load && slot_enabled(2'd2) && tdata1_r[2][0] &&
+    // Compare (base + offset) mod 2^32 against target without waiting
+    // for carry propagation. A matching sum requires carry_in = a^b^t.
+    // Equal input bits force carry_out to their value. Unequal bits
+    // propagate carry_in, which must then equal ~t. Check all bits at once.
+    function automatic addr_match;
+        input [31:0] base, offset, target;
+        reg [30:0] carry;
+        begin
+            carry = (base[30:0] & offset[30:0]) |
+                    ((base[30:0] | offset[30:0]) & ~target[30:0]);
+            addr_match = TRIGGER_EARLY != 0 ?
+                ((base ^ offset ^ target) == {carry, 1'b0}) : (base == target);
+        end
+    endfunction
+    wire match2 = addr_match(mem_addr, mem_offset, tdata2_r[2]);
+    wire match3 = addr_match(mem_addr, mem_offset, tdata2_r[3]);
+
+    wire mem_hit2_ld = mem_valid && mem_is_load && slot_enabled(tdata1_r[2]) && tdata1_r[2][0] &&
                        !suppress_r[2] && size_match(tdata1_r[2][18:16], mem_size) &&
-                       (mem_addr == tdata2_r[2]);
-    wire mem_hit2_st = mem_valid && mem_is_store && slot_enabled(2'd2) && tdata1_r[2][1] &&
+                       match2;
+    wire mem_hit2_st = mem_valid && mem_is_store && slot_enabled(tdata1_r[2]) && tdata1_r[2][1] &&
                        !suppress_r[2] && size_match(tdata1_r[2][18:16], mem_size) &&
-                       (mem_addr == tdata2_r[2]);
-    wire mem_hit3_ld = mem_valid && mem_is_load && slot_enabled(2'd3) && tdata1_r[3][0] &&
+                       match2;
+    wire mem_hit3_ld = mem_valid && mem_is_load && slot_enabled(tdata1_r[3]) && tdata1_r[3][0] &&
                        !suppress_r[3] && size_match(tdata1_r[3][18:16], mem_size) &&
-                       (mem_addr == tdata2_r[3]);
-    wire mem_hit3_st = mem_valid && mem_is_store && slot_enabled(2'd3) && tdata1_r[3][1] &&
+                       match3;
+    wire mem_hit3_st = mem_valid && mem_is_store && slot_enabled(tdata1_r[3]) && tdata1_r[3][1] &&
                        !suppress_r[3] && size_match(tdata1_r[3][18:16], mem_size) &&
-                       (mem_addr == tdata2_r[3]);
+                       match3;
 
     assign mem_trigger_hit      = mem_hit2_ld | mem_hit2_st | mem_hit3_ld | mem_hit3_st;
     assign mem_trigger_idx      = (mem_hit2_ld | mem_hit2_st) ? 2'd2 : 2'd3;
@@ -192,65 +200,53 @@ module trigger (
         // only), and the write-then-read bypass put dm_acc_regno -> dm_acc_rdata on a 0.115 ns I2O budget.
     end
 
+    // Arbitrate per CSR. Two writes to different addresses both take
+    // effect using the pre-edge selector. Invalid selectors are ignored.
+    wire sel_wr = csr_we && csr_waddr == `CSR_TSELECT && csr_wdata[31:2] == 0;
+    wire dbg_sel_wr = debug_csr_we && debug_csr_waddr == `CSR_TSELECT &&
+                      debug_csr_wdata[31:2] == 0;
+    wire wr1 = csr_we && csr_waddr == `CSR_TDATA1;
+    wire wr2 = csr_we && csr_waddr == `CSR_TDATA2;
+    wire dbg_wr1 = debug_csr_we && debug_csr_waddr == `CSR_TDATA1;
+    wire dbg_wr2 = debug_csr_we && debug_csr_waddr == `CSR_TDATA2;
+    wire [31:0] data1 = dbg_wr1 ? debug_csr_wdata : csr_wdata;
+    wire [31:0] data2 = dbg_wr2 ? debug_csr_wdata : csr_wdata;
+    wire [31:0] legal_data1 = legal_tdata1(data1, tselect_r, 1'b0);
+    wire clear_write = wr2 || dbg_wr2 || (wr1 && csr_wdata[31:28] != 4'h6) ||
+                       (dbg_wr1 && debug_csr_wdata[31:28] != 4'h6);
+    wire [3:0] moved = {mem_valid && !mem_cancel && !match3,
+                        mem_valid && !mem_cancel && !match2,
+                        ex_valid && ex_pc != tdata2_r[1],
+                        ex_valid && ex_pc != tdata2_r[0]};
+
     always @(posedge clk) begin
-        if (!resetn) begin
-            tselect_r  <= 2'd0;
-            suppress_r <= 4'h0;
-            for (i = 0; i < 4; i = i + 1) begin
-                tdata1_r[i] <= 32'h0;
-                tdata2_r[i] <= 32'h0;
-            end
-        end else begin
-            for (i = 0; i < 4; i = i + 1) begin
-                if (!slot_enabled(i[1:0]))
+        if (!resetn) tselect_r <= 2'd0;
+        else if (dbg_sel_wr) tselect_r <= debug_csr_wdata[1:0];
+        else if (sel_wr) tselect_r <= csr_wdata[1:0];
+    end
+
+    generate for (genvar i = 0; i < 4; i = i + 1) begin : g_slot
+        wire selected = tselect_r == i;
+        wire fired = fire_valid && fire_idx == i;
+        wire update1 = selected && (wr1 || dbg_wr1);
+        // A hit wins over a simultaneous clear, including bit 22 of a
+        // newly written TDATA1. Preserve all other bits of that write.
+        always @(posedge clk) begin
+            if (!resetn) begin
+                tdata1_r[i] <= 32'b0;
+                tdata2_r[i] <= 32'b0;
+                suppress_r[i] <= 1'b0;
+            end else begin
+                if (update1 || fired)
+                    tdata1_r[i] <= (update1 ? legal_data1 : tdata1_r[i]) |
+                                   (fired ? 32'h0040_0000 : 32'b0);
+                if (selected && (wr2 || dbg_wr2))
+                    tdata2_r[i] <= data2;
+                if (fired)
+                    suppress_r[i] <= 1'b1;
+                else if (!slot_enabled(tdata1_r[i]) || moved[i] || (selected && clear_write))
                     suppress_r[i] <= 1'b0;
             end
-
-            if (ex_valid) begin
-                if (ex_pc != tdata2_r[0]) suppress_r[0] <= 1'b0;
-                if (ex_pc != tdata2_r[1]) suppress_r[1] <= 1'b0;
-            end
-            if (mem_valid && !mem_cancel) begin
-                if (mem_addr != tdata2_r[2]) suppress_r[2] <= 1'b0;
-                if (mem_addr != tdata2_r[3]) suppress_r[3] <= 1'b0;
-            end
-
-            if (csr_we && is_trigger_csr(csr_waddr)) begin
-                case (csr_waddr)
-                    `CSR_TSELECT: if (csr_wdata[31:2] == 30'h0) tselect_r <= csr_wdata[1:0];
-                    `CSR_TDATA1: begin
-                        tdata1_r[tselect_r] <= legal_tdata1(csr_wdata, tselect_r, 1'b0);
-                        if (csr_wdata[31:28] != 4'h6)
-                            suppress_r[tselect_r] <= 1'b0;
-                    end
-                    `CSR_TDATA2: begin
-                        tdata2_r[tselect_r] <= csr_wdata;
-                        suppress_r[tselect_r] <= 1'b0;
-                    end
-                    default: ;
-                endcase
-            end
-
-            if (debug_csr_we && is_trigger_csr(debug_csr_waddr)) begin
-                case (debug_csr_waddr)
-                    `CSR_TSELECT: if (debug_csr_wdata[31:2] == 30'h0) tselect_r <= debug_csr_wdata[1:0];
-                    `CSR_TDATA1: begin
-                        tdata1_r[tselect_r] <= legal_tdata1(debug_csr_wdata, tselect_r, 1'b0);
-                        if (debug_csr_wdata[31:28] != 4'h6)
-                            suppress_r[tselect_r] <= 1'b0;
-                    end
-                    `CSR_TDATA2: begin
-                        tdata2_r[tselect_r] <= debug_csr_wdata;
-                        suppress_r[tselect_r] <= 1'b0;
-                    end
-                    default: ;
-                endcase
-            end
-
-            if (fire_valid) begin
-                suppress_r[fire_idx] <= 1'b1;
-                tdata1_r[fire_idx][22] <= 1'b1;
-            end
         end
-    end
+    end endgenerate
 endmodule

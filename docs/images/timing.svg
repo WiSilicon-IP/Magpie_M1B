@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="424" viewBox="0 0 1060 424" font-family="Georgia, Times New Roman, serif" role="img"><title>MAGPIE M1B   /   Issue and retirement timing</title>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#746952"/></marker></defs>
+<rect width="1060" height="424" rx="10" fill="#FFFDF8"/>
+<text x="30" y="37" fill="#312D26" font-size="20" text-anchor="start" font-weight="700">MAGPIE M1B   /   Issue and retirement timing</text>
+<text x="30" y="68" fill="#514B40" font-size="16" text-anchor="start" font-weight="400">Illustrative cycles with a ready fetch queue, no stalls and sequential instruction fetch.</text>
+<text x="389" y="109" fill="#514B40" font-size="16" text-anchor="middle" font-weight="700">Cycle 1</text>
+<rect x="325" y="122" width="128" height="222" rx="6" fill="#F4F0E7"/>
+<text x="532" y="109" fill="#514B40" font-size="16" text-anchor="middle" font-weight="700">Cycle 2</text>
+<rect x="468" y="122" width="128" height="222" rx="6" fill="#F4F0E7"/>
+<text x="675" y="109" fill="#514B40" font-size="16" text-anchor="middle" font-weight="700">Cycle 3</text>
+<rect x="611" y="122" width="128" height="222" rx="6" fill="#F4F0E7"/>
+<text x="818" y="109" fill="#514B40" font-size="16" text-anchor="middle" font-weight="700">Cycle 4</text>
+<rect x="754" y="122" width="128" height="222" rx="6" fill="#F4F0E7"/>
+<text x="961" y="109" fill="#514B40" font-size="16" text-anchor="middle" font-weight="700">Cycle 5</text>
+<rect x="897" y="122" width="128" height="222" rx="6" fill="#F4F0E7"/>
+<text x="30" y="156" fill="#786D58" font-size="16" text-anchor="start" font-weight="700">S0</text>
+<text x="84" y="156" fill="#312D26" font-size="18" text-anchor="start" font-weight="400">ADD   x5, x1, x2</text>
+<rect x="329" y="128" width="120" height="44" rx="7" fill="#E4F1EE" stroke="#146F64" stroke-width="1.4"/>
+<text x="389.0" y="156.0" fill="#146F64" font-size="18" text-anchor="middle" font-weight="700">F</text>
+<rect x="472" y="128" width="120" height="44" rx="7" fill="#FAEDD4" stroke="#955416" stroke-width="1.4"/>
+<text x="532.0" y="156.0" fill="#955416" font-size="18" text-anchor="middle" font-weight="700">X</text>
+<rect x="615" y="128" width="120" height="44" rx="7" fill="#E4EDF8" stroke="#295584" stroke-width="1.4"/>
+<text x="675.0" y="156.0" fill="#295584" font-size="18" text-anchor="middle" font-weight="700">W</text>
+<text x="30" y="211" fill="#786D58" font-size="16" text-anchor="start" font-weight="700">S1</text>
+<text x="84" y="211" fill="#312D26" font-size="18" text-anchor="start" font-weight="400">XOR   x6, x3, x4</text>
+<rect x="329" y="183" width="120" height="44" rx="7" fill="#E4F1EE" stroke="#146F64" stroke-width="1.4"/>
+<text x="389.0" y="211.0" fill="#146F64" font-size="18" text-anchor="middle" font-weight="700">F</text>
+<rect x="472" y="183" width="120" height="44" rx="7" fill="#FAEDD4" stroke="#955416" stroke-width="1.4"/>
+<text x="532.0" y="211.0" fill="#955416" font-size="18" text-anchor="middle" font-weight="700">X</text>
+<rect x="615" y="183" width="120" height="44" rx="7" fill="#E4EDF8" stroke="#295584" stroke-width="1.4"/>
+<text x="675.0" y="211.0" fill="#295584" font-size="18" text-anchor="middle" font-weight="700">W</text>
+<text x="30" y="266" fill="#786D58" font-size="16" text-anchor="start" font-weight="700">S0</text>
+<text x="84" y="266" fill="#312D26" font-size="18" text-anchor="start" font-weight="400">SUB   x7, x5, x6</text>
+<rect x="472" y="238" width="120" height="44" rx="7" fill="#E4F1EE" stroke="#146F64" stroke-width="1.4"/>
+<text x="532.0" y="266.0" fill="#146F64" font-size="18" text-anchor="middle" font-weight="700">F</text>
+<rect x="615" y="238" width="120" height="44" rx="7" fill="#FAEDD4" stroke="#955416" stroke-width="1.4"/>
+<text x="675.0" y="266.0" fill="#955416" font-size="18" text-anchor="middle" font-weight="700">X</text>
+<rect x="758" y="238" width="120" height="44" rx="7" fill="#E4EDF8" stroke="#295584" stroke-width="1.4"/>
+<text x="818.0" y="266.0" fill="#295584" font-size="18" text-anchor="middle" font-weight="700">W</text>
+<text x="30" y="321" fill="#786D58" font-size="16" text-anchor="start" font-weight="700">S0</text>
+<text x="84" y="321" fill="#312D26" font-size="18" text-anchor="start" font-weight="400">AND   x8, x7, x9</text>
+<rect x="615" y="293" width="120" height="44" rx="7" fill="#E4F1EE" stroke="#146F64" stroke-width="1.4"/>
+<text x="675.0" y="321.0" fill="#146F64" font-size="18" text-anchor="middle" font-weight="700">F</text>
+<rect x="758" y="293" width="120" height="44" rx="7" fill="#FAEDD4" stroke="#955416" stroke-width="1.4"/>
+<text x="818.0" y="321.0" fill="#955416" font-size="18" text-anchor="middle" font-weight="700">X</text>
+<rect x="901" y="293" width="120" height="44" rx="7" fill="#E4EDF8" stroke="#295584" stroke-width="1.4"/>
+<text x="961.0" y="321.0" fill="#295584" font-size="18" text-anchor="middle" font-weight="700">W</text>
+<text x="30" y="375" fill="#295584" font-size="17" text-anchor="start" font-weight="700">Cycle 3</text>
+<text x="126" y="375" fill="#514B40" font-size="17" text-anchor="start" font-weight="400">ADD and XOR retire together. SUB uses both forwarded results.</text>
+<text x="30" y="403" fill="#955416" font-size="17" text-anchor="start" font-weight="700">Cycle 4</text>
+<text x="126" y="403" fill="#514B40" font-size="17" text-anchor="start" font-weight="400">AND executes separately because it reads x7 from SUB. S0 and S1 identify issue slots.</text>
+</svg>

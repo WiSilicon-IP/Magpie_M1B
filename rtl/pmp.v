@@ -20,9 +20,8 @@ module pmp #(
     input                 req_exec_i,
     input                 req_write_i,
     input                 req_read_i,
-    output reg            fault_o
+    output wire           fault_o
 );
-    localparam [1:0] PMP_A_OFF   = 2'b00;
     localparam [1:0] PMP_A_TOR   = 2'b01;
     localparam [1:0] PMP_A_NA4   = 2'b10;
     localparam [1:0] PMP_A_NAPOT = 2'b11;
@@ -61,48 +60,32 @@ module pmp #(
         end
     endfunction
 
-    integer r;
-    reg matched;
-    reg [7:0] cfg;
-    reg [31:0] this_addr;
-    reg [31:0] prev_addr;
-    reg [33:0] req_addr34;
-    reg [33:0] tor_start;
-    reg [33:0] tor_end;
-    reg region_match;
-    reg perm_ok;
-
-    always @* begin
-        fault_o = 1'b0;
-        matched = 1'b0;
-        perm_ok = 1'b0;
-        req_addr34 = {2'b00, req_addr_i};
-        for (r = 0; r < 8; r = r + 1) begin
-            if (!matched && (r < PMP_ENTRIES)) begin
-                cfg = pmp_cfg_i[r*8 +: 8];
-                this_addr = addr_at(pmp_addr_i, r);
-                prev_addr = (r == 0) ? 32'h0 : addr_at(pmp_addr_i, r - 1);
-                tor_start = {prev_addr & ~((32'h1 << PMP_GRANULARITY) - 1), 2'b00};
-                tor_end = {this_addr, 2'b00};
-                region_match = 1'b0;
-                case (cfg[4:3])
-                    PMP_A_OFF:   region_match = 1'b0;
-                    PMP_A_TOR:   region_match = (req_addr34 >= tor_start) && (req_addr34 < tor_end);
-                    PMP_A_NA4:   region_match = (req_addr34[33:2] == this_addr);
-                    PMP_A_NAPOT: region_match = napot_match(req_addr34, this_addr);
-                    default:     region_match = 1'b0;
-                endcase
-
-                if (region_match) begin
-                    matched = 1'b1;
-                    perm_ok = (req_exec_i  && cfg[2]) ||
-                              (req_write_i && cfg[1]) ||
-                              (req_read_i  && cfg[0]);
-                    fault_o = cfg[7] && !perm_ok;
-                end
-            end
+    // Match independently, then qualify only the first entry. An unlocked
+    // match still masks higher-numbered locked regions in machine mode.
+    wire [33:0] req_addr34 = {2'b00, req_addr_i};
+    wire [7:0] deny;
+    wire [7:0] hit;
+    generate
+        for (genvar r = 0; r < 8; r = r + 1) begin : g_entry
+            wire [7:0] cfg = pmp_cfg_i[r*8 +: 8];
+            wire [31:0] addr = addr_at(pmp_addr_i, r);
+            wire [31:0] prev_addr;
+            if (r == 0) assign prev_addr = 32'b0;
+            else assign prev_addr = addr_at(pmp_addr_i, r-1);
+            wire [33:0] tor_start = {prev_addr & ~((32'h1 << PMP_GRANULARITY) - 32'd1), 2'b00};
+            wire perm_ok = (req_exec_i && cfg[2]) || (req_write_i && cfg[1]) ||
+                           (req_read_i && cfg[0]);
+            wire first;
+            if (r == 0) assign first = 1'b1;
+            else assign first = ~|hit[r-1:0];
+            assign hit[r] = (r < PMP_ENTRIES) && ((cfg[4:3] == PMP_A_TOR && req_addr34 >= tor_start &&
+                             req_addr34 < {addr, 2'b00}) ||
+                            (cfg[4:3] == PMP_A_NA4 && req_addr34[33:2] == addr) ||
+                            (cfg[4:3] == PMP_A_NAPOT && napot_match(req_addr34, addr)));
+            assign deny[r] = first && hit[r] && cfg[7] && !perm_ok;
         end
-    end
+    endgenerate
+    assign fault_o = |deny;
 endmodule
 
 `endif

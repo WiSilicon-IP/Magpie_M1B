@@ -16,10 +16,44 @@ set_app_var hdlin_infer_multibit default_all
 file mkdir reports db work logs
 define_design_lib WORK -path work
 
-analyze -format sverilog -vcs "-f rtl/filelist.f"
-elaborate $top_name
+# Optional native CPU configuration. Keep the original FF defaults.
+array set cfg {RF_LATCH 0 IBUF_LATCH 0 Y_CARRY_SELECT 0 PIPELINED_BTB 0 MUL_FAST_WB 0 IBUF_SPARSE 0 DBG_PARALLEL 0 INSTRET_FAST 0 TRIGGER_EARLY 0 STALL_PARALLEL 0 FETCH64 0 ISSUE_WIDTH 1 BP_EXPORT_REG 0}
+set overrides {}
+foreach key [array names cfg] {
+    if {![info exists ::env($key)]} {continue}
+    set value $::env($key)
+    if {($key eq "ISSUE_WIDTH" && $value ni {1 2}) ||
+        ($key ne "ISSUE_WIDTH" && $value ni {0 1})} {
+        error "Invalid $key configuration"
+    }
+    set cfg($key) $value
+    lappend overrides "$key=>$value"
+}
+if {$cfg(Y_CARRY_SELECT) && $cfg(ISSUE_WIDTH) != 2} {
+    error "Y_CARRY_SELECT requires ISSUE_WIDTH=2"
+}
+if {($cfg(IBUF_SPARSE) || $cfg(PIPELINED_BTB) || $cfg(IBUF_LATCH) || $cfg(ISSUE_WIDTH) == 2) && !$cfg(FETCH64)} {
+    error "IBUF_SPARSE, PIPELINED_BTB, IBUF_LATCH and dual issue require FETCH64=1"
+}
+set vcs_args "-f rtl/filelist.f"
+if {$cfg(RF_LATCH) || $cfg(IBUF_LATCH)} {
+    if {![info exists ::env(M1B_ICG_CELL)] ||
+        ![regexp {^[A-Za-z_][A-Za-z0-9_]*$} $::env(M1B_ICG_CELL)]} {
+        error "Select M1B_ICG_CELL from the target library"
+    }
+    append vcs_args " +define+M1B_ICG_CELL=$::env(M1B_ICG_CELL)"
+}
+analyze -format sverilog -vcs $vcs_args
+if {[llength $overrides]} {
+    elaborate $top_name -parameters [join $overrides ,]
+    if {![sizeof_collection [get_designs -quiet $top_name]]} {
+        rename_design [get_object_name [index_collection [get_designs ${top_name}_*] 0]] $top_name
+    }
+} else {
+    elaborate $top_name
+}
 current_design $top_name
-link
+if {![link]} {error "Unresolved references in $top_name"}
 check_design > reports/check_design.rpt
 
 create_clock -name clk -period $target_period_ns [get_ports clk]

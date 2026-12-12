@@ -54,20 +54,26 @@ def main():
     core = set(sources('rtl/core.f'))
     top = set(sources('rtl/filelist.f'))
     soc = set(sources('soc/rtl/magpie_soc.f'))
+    wide = dict(RF_LATCH=0, IBUF_LATCH=0, Y_CARRY_SELECT=0, PIPELINED_BTB=0,
+                MUL_FAST_WB=0, IBUF_SPARSE=0, DBG_PARALLEL=0, INSTRET_FAST=0,
+                TRIGGER_EARLY=0, STALL_PARALLEL=0)
     check('fetch64', 'lint', 'm1b_fetch64',
-          {ROOT / 'rtl/p2/align2.v', ROOT / 'rtl/p2/m1b_fetch64.v'})
+          {ROOT / 'rtl/p2/align2.v', ROOT / 'rtl/p2/m1b_fetch64.v'},
+          IBUF_LATCH=0, LATE_PRED=0, SPARSE_META=0)
     check('core', 'lint', 'core', core)
-    check('core', 'lint64', 'core', core, FETCH64=1)
+    check('core', 'lint64', 'core', core, FETCH64=1, **wide)
     check('top', 'lint', 'cpu_m1b_top', top)
-    check('top', 'lint64', 'cpu_m1b_top', top, FETCH64=1, BUS_ERR_EN=1)
+    check('top', 'lint64', 'cpu_m1b_top', top, FETCH64=1, BUS_ERR_EN=1,
+          BP_EXPORT_REG=0, **wide)
     check('top', 'lint_dcls', 'cpu_m1b_dcls_top', top, LOCKSTEP=1)
     check('top', 'lint_axil', 'cpu_m1b_axil_top',
           top | {ROOT / 'rtl/axil_bridge.v', ROOT / 'rtl/cpu_m1b_axil_top.v'})
     check('soc', 'lint', 'magpie_m1b_soc_top', soc)
     check('soc', 'lint64', 'magpie_m1b_soc_top', soc, FETCH64=1, BUS_ERR_EN=1,
           MEM_READ_LATENCY=1, MEM_FASTPATH=1, FASTPATH_FETCH_REG=0)
-    check('core', 'lint_dual', 'core', core, ISSUE_WIDTH=2, FETCH64=1)
-    check('top', 'lint_dual', 'cpu_m1b_top', top, ISSUE_WIDTH=2, FETCH64=1, BUS_ERR_EN=1)
+    check('core', 'lint_dual', 'core', core, ISSUE_WIDTH=2, FETCH64=1, **wide)
+    check('top', 'lint_dual', 'cpu_m1b_top', top, ISSUE_WIDTH=2, FETCH64=1, BUS_ERR_EN=1,
+          BP_EXPORT_REG=0, **wide)
     check('soc', 'lint_dual', 'magpie_m1b_soc_top', soc, ISSUE_WIDTH=2, FETCH64=1,
           BUS_ERR_EN=1, MEM_READ_LATENCY=1, MEM_FASTPATH=1, FASTPATH_FETCH_REG=0)
     check('soc', 'lint_fast', 'magpie_m1b_soc_top', soc, MEM_READ_LATENCY=1,

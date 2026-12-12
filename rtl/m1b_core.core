@@ -26,6 +26,16 @@ filesets:
     file_type: systemVerilogSource
 
 parameters:
+  RF_LATCH: {datatype: int, paramtype: vlogparam, default: 0}
+  IBUF_LATCH: {datatype: int, paramtype: vlogparam, default: 0}
+  Y_CARRY_SELECT: {datatype: int, paramtype: vlogparam, default: 0}
+  PIPELINED_BTB: {datatype: int, paramtype: vlogparam, default: 0}
+  MUL_FAST_WB: {datatype: int, paramtype: vlogparam, default: 0}
+  IBUF_SPARSE: {datatype: int, paramtype: vlogparam, default: 0}
+  DBG_PARALLEL: {datatype: int, paramtype: vlogparam, default: 0}
+  INSTRET_FAST: {datatype: int, paramtype: vlogparam, default: 0}
+  TRIGGER_EARLY: {datatype: int, paramtype: vlogparam, default: 0}
+  STALL_PARALLEL: {datatype: int, paramtype: vlogparam, default: 0}
   BTB_ENTRIES: {datatype: int, paramtype: vlogparam}
   ISSUE_WIDTH: {datatype: int, paramtype: vlogparam}
   FETCH64: {datatype: int, paramtype: vlogparam}
@@ -38,7 +48,7 @@ targets:
   lint64:
     filesets: [rtl]
     toplevel: core
-    parameters: [FETCH64=1]
+    parameters: [FETCH64=1, RF_LATCH, IBUF_LATCH, Y_CARRY_SELECT, PIPELINED_BTB, MUL_FAST_WB, IBUF_SPARSE, DBG_PARALLEL, INSTRET_FAST, TRIGGER_EARLY, STALL_PARALLEL]
     flow: lint
     flow_options:
       tool: verilator
@@ -46,7 +56,7 @@ targets:
   lint_dual:
     filesets: [rtl]
     toplevel: core
-    parameters: [ISSUE_WIDTH=2, FETCH64=1]
+    parameters: [ISSUE_WIDTH=2, FETCH64=1, RF_LATCH, IBUF_LATCH, Y_CARRY_SELECT, PIPELINED_BTB, MUL_FAST_WB, IBUF_SPARSE, DBG_PARALLEL, INSTRET_FAST, TRIGGER_EARLY, STALL_PARALLEL]
     flow: lint
     flow_options:
       tool: verilator

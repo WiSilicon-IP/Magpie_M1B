@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="456" viewBox="0 0 1060 456" font-family="Georgia, Times New Roman, serif" role="img"><title>MAGPIE M1B   /   Dual-issue core</title>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#746952"/></marker></defs>
+<rect width="1060" height="456" rx="10" fill="#FFFDF8"/>
+<text x="30" y="37" fill="#312D26" font-size="20" text-anchor="start" font-weight="700">MAGPIE M1B   /   Dual-issue core</text>
+<text x="160" y="87" fill="#146F64" font-size="20" text-anchor="middle" font-weight="700">F   ·   Fetch and pair</text>
+<text x="546" y="87" fill="#955416" font-size="20" text-anchor="middle" font-weight="700">X   ·   Execute</text>
+<text x="900" y="87" fill="#295584" font-size="20" text-anchor="middle" font-weight="700">W   ·   Write back</text>
+<rect x="30" y="110" width="260" height="90" rx="7" fill="#E4F1EE" stroke="#146F64" stroke-width="1.4"/>
+<text x="160.0" y="149.0" fill="#146F64" font-size="18" text-anchor="middle" font-weight="700">64-bit instruction fetch</text>
+<text x="160.0" y="173.0" fill="#514B40" font-size="16" text-anchor="middle" font-weight="400">BTB + RAS   /   4 blocks</text>
+<rect x="30" y="233" width="260" height="90" rx="7" fill="#E4F1EE" stroke="#146F64" stroke-width="1.4"/>
+<text x="160.0" y="260.0" fill="#146F64" font-size="18" text-anchor="middle" font-weight="700">Align and pair</text>
+<text x="160.0" y="284.0" fill="#514B40" font-size="16" text-anchor="middle" font-weight="400">RV32C expansion</text>
+<text x="160.0" y="308.0" fill="#514B40" font-size="16" text-anchor="middle" font-weight="400">Dependency checks</text>
+<rect x="370" y="110" width="340" height="90" rx="7" fill="#FAEDD4" stroke="#955416" stroke-width="1.4"/>
+<text x="540.0" y="137.0" fill="#955416" font-size="18" text-anchor="middle" font-weight="700">Slot 0   ·   older</text>
+<text x="540.0" y="161.0" fill="#514B40" font-size="16" text-anchor="middle" font-weight="400">ALU / BMU / MUL / DIV</text>
+<text x="540.0" y="185.0" fill="#514B40" font-size="16" text-anchor="middle" font-weight="400">Branch / LSU / CSR</text>
+<rect x="370" y="233" width="340" height="90" rx="7" fill="#FAEDD4" stroke="#955416" stroke-width="1.4"/>
+<text x="540.0" y="260.0" fill="#955416" font-size="18" text-anchor="middle" font-weight="700">Slot 1   ·   younger</text>
+<text x="540.0" y="284.0" fill="#514B40" font-size="16" text-anchor="middle" font-weight="400">Simple ALU or control transfer</text>
+<text x="540.0" y="308.0" fill="#514B40" font-size="16" text-anchor="middle" font-weight="400">No load, store or multiply</text>
+<rect x="785" y="110" width="245" height="90" rx="7" fill="#E4EDF8" stroke="#295584" stroke-width="1.4"/>
+<text x="907.5" y="137.0" fill="#295584" font-size="18" text-anchor="middle" font-weight="700">Primary result</text>
+<text x="907.5" y="161.0" fill="#514B40" font-size="16" text-anchor="middle" font-weight="400">Load response / MUL</text>
+<text x="907.5" y="185.0" fill="#514B40" font-size="16" text-anchor="middle" font-weight="400">Commit 0</text>
+<rect x="785" y="233" width="245" height="90" rx="7" fill="#E4EDF8" stroke="#295584" stroke-width="1.4"/>
+<text x="907.5" y="272.0" fill="#295584" font-size="18" text-anchor="middle" font-weight="700">Secondary result</text>
+<text x="907.5" y="296.0" fill="#514B40" font-size="16" text-anchor="middle" font-weight="400">Commit 1 if valid</text>
+<rect x="370" y="360" width="340" height="68" rx="7" fill="#F1EAF7" stroke="#724A82" stroke-width="1.4"/>
+<text x="540.0" y="388.0" fill="#724A82" font-size="18" text-anchor="middle" font-weight="700">Register file   ·   4R / 2W</text>
+<text x="540.0" y="412.0" fill="#514B40" font-size="16" text-anchor="middle" font-weight="400">31 writable registers + x0</text>
+<path d="M160 200V233" fill="none" stroke="#746952" stroke-width="1.7" marker-end="url(#a)"/>
+<path d="M290 278H330V155H370" fill="none" stroke="#746952" stroke-width="1.7" marker-end="url(#a)"/>
+<path d="M330 278H370" fill="none" stroke="#746952" stroke-width="1.7" marker-end="url(#a)"/>
+<path d="M710 155H785" fill="none" stroke="#746952" stroke-width="1.7" marker-end="url(#a)"/>
+<path d="M710 278H785" fill="none" stroke="#746952" stroke-width="1.7" marker-end="url(#a)"/>
+<path d="M907 323V394H710" fill="none" stroke="#746952" stroke-width="1.7" marker-end="url(#a)"/>
+<path d="M785 188H750V353H907" fill="none" stroke="#746952" stroke-width="1.7"/>
+<path d="M455 360V343H350V183H370" fill="none" stroke="#746952" stroke-width="1.7" marker-end="url(#a)"/>
+<path d="M350 302H370" fill="none" stroke="#746952" stroke-width="1.7" marker-end="url(#a)"/>
+<path d="M370 130H312V60H15V151H30" fill="none" stroke="#746952" stroke-width="1.7" marker-end="url(#a)"/>
+<text x="347" y="65" fill="#645A48" font-size="15" text-anchor="start" font-weight="400">Shared branch redirect</text>
+<text x="30" y="382" fill="#514B40" font-size="17" text-anchor="start" font-weight="700">In-order issue and retirement</text>
+<text x="30" y="409" fill="#514B40" font-size="16" text-anchor="start" font-weight="400">Up to two instructions per cycle</text>
+</svg>

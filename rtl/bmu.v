@@ -30,26 +30,32 @@ module bmu (
     wire [4:0] sh = op_b[4:0];
 
     // ---- count leading / trailing zeros, popcount ----
-    // (W216 lint fix: 6-bit loop vars instead of integer part-selects)
+    // Keep the loop index integer and the unrolled count six bits wide.
     function [5:0] f_clz;
         input [31:0] x;
-        reg [5:0] k;
+        integer k; reg [5:0] pos;
         begin
             f_clz = 6'd32;
-            for (k = 6'd0; k < 6'd32; k = k + 6'd1)
-                if (x[5'd31 - k[4:0]] && f_clz == 6'd32)
-                    f_clz = k;
+            pos = 6'd0;
+            for (k = 0; k < 32; k = k + 1) begin
+                if (x[31 - k] && f_clz == 6'd32)
+                    f_clz = pos;
+                pos = pos + 6'd1;
+            end
         end
     endfunction
 
     function [5:0] f_ctz;
         input [31:0] x;
-        reg [5:0] k;
+        integer k; reg [5:0] pos;
         begin
             f_ctz = 6'd32;
-            for (k = 6'd0; k < 6'd32; k = k + 6'd1)
-                if (x[k[4:0]] && f_ctz == 6'd32)
-                    f_ctz = k;
+            pos = 6'd0;
+            for (k = 0; k < 32; k = k + 1) begin
+                if (x[k] && f_ctz == 6'd32)
+                    f_ctz = pos;
+                pos = pos + 6'd1;
+            end
         end
     endfunction
 

@@ -1,0 +1,56 @@
+profiles,rule,file,line,message,reason
+default,FlopEConst,rtl/core.v,1070,Enable pin EN on Flop cpu_m1b_top.u_core.wy_pc[0] (master RTL_FDE) is always disabled (tied low)(connected to cpu_m1b_top.u_core.VCC),Single issue disables the second slot
+default,FlopEConst,rtl/core.v,447,Enable pin EN on Flop cpu_m1b_top.u_core.y_imm[0] (master RTL_FDE) is always disabled (tied low)(connected to cpu_m1b_top.u_core.VCC),Single issue disables the second slot
+p56 p78 safety,W240,rtl/core.v,115,Input 'bp_ext_taken_i' declared but not read.[Hierarchy: ':cpu_m1b_top:u_core@core'],External prediction reserved for shadow core
+p56 p78 safety,W240,rtl/core.v,116,Input 'bp_ext_target_i[31:0]' declared but not read.[Hierarchy: ':cpu_m1b_top:u_core@core'],External prediction reserved for shadow core
+p56 p78 safety,W240,rtl/core.v,117,Input 'bp_ext_slot_i' declared but not read.[Hierarchy: ':cpu_m1b_top:u_core@core'],External prediction reserved for shadow core
+p56 p78 safety,W240,rtl/core.v,118,Input 'bp_ext_len32_i' declared but not read.[Hierarchy: ':cpu_m1b_top:u_core@core'],External prediction reserved for shadow core
+default,W240,rtl/core.v,65,Input 'i_err[0]' declared but not read.[Hierarchy: ':cpu_m1b_top:u_core@core'],Bus fault disabled
+p56 p78,W240,rtl/core.v,65,Input 'i_err[1:0]' declared but not read.[Hierarchy: ':cpu_m1b_top:u_core@core'],Bus fault disabled
+default p56 p78,W240,rtl/core.v,75,Input 'd_err' declared but not read.[Hierarchy: ':cpu_m1b_top:u_core@core'],Bus fault disabled
+default p56 p78,W240,rtl/csr.v,52,Input 'nmi_i' declared but not read.[Hierarchy: ':cpu_m1b_top:u_core@core:u_csr@csr'],NMI disabled
+default p56 p78 safety,W287b,rtl/core.v,1041,Instance output port 'mem_wdata' is not connected,Load extraction only
+default p56 p78 safety,W287b,rtl/core.v,1041,Instance output port 'mem_wstrb' is not connected,Load extraction only
+default p56 p78 safety,W287b,rtl/core.v,397,Instance output port 'bmu_op' is not connected,Secondary decoder uses only ALU and eligibility fields
+default p56 p78 safety,W287b,rtl/core.v,397,Instance output port 'rd_idx' is not connected,Secondary decoder uses only ALU and eligibility fields
+default p56 p78 safety,W287b,rtl/core.v,397,Instance output port 'rd_we' is not connected,Secondary decoder uses only ALU and eligibility fields
+default p56 p78 safety,W287b,rtl/core.v,397,Instance output port 'rs1_idx' is not connected,Secondary decoder uses only ALU and eligibility fields
+default p56 p78 safety,W287b,rtl/core.v,397,Instance output port 'rs2_idx' is not connected,Secondary decoder uses only ALU and eligibility fields
+default p56 p78 safety,W287b,rtl/core.v,397,Instance output port 'wb_sel' is not connected,Secondary decoder uses only ALU and eligibility fields
+default p56 p78 safety,W287b,rtl/core.v,398,Instance output port 'br_type' is not connected,Secondary decoder uses only ALU and eligibility fields
+default p56 p78 safety,W287b,rtl/core.v,398,Instance output port 'branch_invert' is not connected,Secondary decoder uses only ALU and eligibility fields
+default p56 p78 safety,W287b,rtl/core.v,398,Instance output port 'is_branch' is not connected,Secondary decoder uses only ALU and eligibility fields
+default p56 p78 safety,W287b,rtl/core.v,398,Instance output port 'is_jal' is not connected,Secondary decoder uses only ALU and eligibility fields
+default p56 p78 safety,W287b,rtl/core.v,398,Instance output port 'is_jalr' is not connected,Secondary decoder uses only ALU and eligibility fields
+default p56 p78 safety,W287b,rtl/core.v,399,Instance output port 'amo_is_lr' is not connected,Secondary decoder uses only ALU and eligibility fields
+default p56 p78 safety,W287b,rtl/core.v,399,Instance output port 'amo_is_sc' is not connected,Secondary decoder uses only ALU and eligibility fields
+default p56 p78 safety,W287b,rtl/core.v,399,Instance output port 'is_amo' is not connected,Secondary decoder uses only ALU and eligibility fields
+default p56 p78 safety,W287b,rtl/core.v,399,Instance output port 'is_load' is not connected,Secondary decoder uses only ALU and eligibility fields
+default p56 p78 safety,W287b,rtl/core.v,399,Instance output port 'is_store' is not connected,Secondary decoder uses only ALU and eligibility fields
+default p56 p78 safety,W287b,rtl/core.v,399,Instance output port 'ls_funct3' is not connected,Secondary decoder uses only ALU and eligibility fields
+default p56 p78 safety,W287b,rtl/core.v,400,Instance output port 'amo_op' is not connected,Secondary decoder uses only ALU and eligibility fields
+default p56 p78 safety,W287b,rtl/core.v,400,Instance output port 'csr_addr' is not connected,Secondary decoder uses only ALU and eligibility fields
+default p56 p78 safety,W287b,rtl/core.v,400,Instance output port 'csr_op' is not connected,Secondary decoder uses only ALU and eligibility fields
+default p56 p78 safety,W287b,rtl/core.v,400,Instance output port 'csr_uses_imm' is not connected,Secondary decoder uses only ALU and eligibility fields
+default p56 p78 safety,W287b,rtl/core.v,400,Instance output port 'csr_zimm' is not connected,Secondary decoder uses only ALU and eligibility fields
+default p56 p78 safety,W287b,rtl/core.v,400,Instance output port 'is_csr' is not connected,Secondary decoder uses only ALU and eligibility fields
+default p56 p78 safety,W287b,rtl/core.v,401,Instance output port 'is_dret' is not connected,Secondary decoder uses only ALU and eligibility fields
+default p56 p78 safety,W287b,rtl/core.v,401,Instance output port 'is_mret' is not connected,Secondary decoder uses only ALU and eligibility fields
+default p56 p78 safety,W287b,rtl/core.v,401,Instance output port 'md_is_div' is not connected,Secondary decoder uses only ALU and eligibility fields
+default p56 p78 safety,W287b,rtl/core.v,401,Instance output port 'md_op' is not connected,Secondary decoder uses only ALU and eligibility fields
+default p56 p78 safety,W287b,rtl/core.v,727,Instance output port 'ld_result' is not connected,Store formatting only
+default p56 p78 safety,W287b,rtl/cpu_m1b_top.v,129,Instance output port 'c1_rd' is not connected,Secondary writeback trace omitted at wrapper
+default p56 p78 safety,W287b,rtl/cpu_m1b_top.v,129,Instance output port 'c1_wdata' is not connected,Secondary writeback trace omitted at wrapper
+default p56 p78 safety,W528,rtl/core.v,1107,Variable '_unused' set but not read.[Hierarchy: ':cpu_m1b_top:u_core@core'],Explicit lint sink for optional signals
+default,W528,rtl/core.v,251,Variable '_unused_ext' set but not read.[Hierarchy: ':cpu_m1b_top:u_core@core'],Explicit lint sink for optional signals
+default p56 p78 safety,W528,rtl/core.v,860,Variable 'trig_m_ld_unused' set but not read.[Hierarchy: ':cpu_m1b_top:u_core@core'],Unused trigger observation output
+default p56 p78 safety,W528,rtl/core.v,860,Variable 'trig_m_st_unused' set but not read.[Hierarchy: ':cpu_m1b_top:u_core@core'],Unused trigger observation output
+default p56,W528,rtl/core.v,932,Variable 'block_advance' set but not read.[Hierarchy: ':cpu_m1b_top:u_core@core'],Parallel stall logic disabled
+default,W528,rtl/core.v,983,Variable 'mul_raw[63:0]' set but not read.[Hierarchy: ':cpu_m1b_top:u_core@core'],Unselected multiplier writeback path
+p56 p78 safety,W528,rtl/core.v,983,Variable 'mul_result[31:0]' set but not read.[Hierarchy: ':cpu_m1b_top:u_core@core'],Unselected multiplier writeback path
+default p56 p78 safety,W528,rtl/cpu_m1b_top.v,160,Variable '_unused' set but not read.[Hierarchy: ':cpu_m1b_top'],Explicit lint sink for optional signals
+default,W528,rtl/csr.v,153,Variable 'instret_up[62:0]' set but not read.[Hierarchy: ':cpu_m1b_top:u_core@core:u_csr@csr'],Fast retirement counter disabled
+default,W528,rtl/csr.v,154,Variable 'instret_down[62:0]' set but not read.[Hierarchy: ':cpu_m1b_top:u_core@core:u_csr@csr'],Fast retirement counter disabled
+default,W528,rtl/fetch.v,204,Variable 'issued_q' set but not read.[Hierarchy: ':cpu_m1b_top:u_core@core:\g_word.u_fetch @fetch'],Fixed latency fallback omitted in handshake mode
+default,W528,rtl/fetch.v,283,Variable 'q_hi_v[0:3]' set but not read.[Hierarchy: ':cpu_m1b_top:u_core@core:\g_word.u_fetch @fetch'],Simulation assertion metadata
+default p56,W528,rtl/trigger.v,163,Variable 'carry[30:0]' set but not read.[Hierarchy: ':cpu_m1b_top:u_core@core:u_trigger@trigger'],Early trigger disabled

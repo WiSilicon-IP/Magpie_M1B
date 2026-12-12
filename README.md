@@ -1,83 +1,192 @@
-# Magpie M1B
+# Magpie M1B RISC-V CPU
 
-M1B 是從 Magpie M1A P1 衍生的獨立 RV32IMC 專案。採 F/X/W 三級管線。CPU 與 SoC 預設為 32-bit 取指、單發射。64-bit 前端可選單發射或依序雙發射。
+Magpie M1B is a three-stage, in-order **32-bit RISC-V CPU** derived from
+[Magpie M1A](https://github.com/WiSilicon-IP/Magpie_M1A). It starts in a
+single-issue configuration by default. A 64-bit instruction port enables the
+optional dual-issue pipeline while the data port stays 32 bits wide.
 
-- [P2 設計與驗收計畫](docs/p2.md)
-- [來源版本與選取清單](docs/upstream.json)
-- [M1A 配對模型及限制](docs/pairing-review.md)
-- [SoC IP-XACT](release/ipxact/index.html)
+[Architecture](#architecture) · [CPU pipeline](#cpu-pipeline) · [Timing diagram](#timing-diagram) ·
+[Performance](#performance) · [Verification](#verification) · [Getting started](#getting-started)
 
-## 基準驗證
+> **Development snapshot · SG4**
+> The optimized CPU reached **4.177 CoreMark/MHz** in a short RTL simulation.
+> The 28 nm LVT implementation reached an estimated **602.05 MHz** before layout.
+> These results come from separate experiments. Advanced CDC and RDC checks remain open.
 
-由專案根目錄執行。開源流程需要 FuseSoC、Verilator、Python 3.12、PyYAML、C++17 與 GNU Make。形式驗證使用 OSS CAD Suite。
+## Architecture
 
-```bash
-python3 tools/check_fusesoc.py
-python3 tools/gen_config.py --check
-bash dv/cpu/unit/align2/run.sh
-bash dv/cpu/unit/fetch64/run.sh
-bash dv/formal/cpu/run.sh control reach
+The [reference SoC](soc/rtl/magpie_m1b_soc_top.v) connects the CPU instruction port,
+data port and JTAG system bus access to a 32-bit AXI4 crossbar. The default memory
+configuration includes 16 KiB of boot ROM and 128 KiB of SRAM. The APB4 bridge
+connects the peripherals. With `MEM_FASTPATH=1`, local ROM and SRAM requests can
+bypass the AXI bridge.
+
+![Default single-issue M1B SoC with optional shadow core, JTAG, AXI4 crossbar, memories, interrupts and APB4 peripherals](docs/images/soc.svg)
+
+For wide fetch on the SoC, set `FETCH64=1`, `BUS_ERR_EN=1` and `LOCKSTEP=0`.
+The [wide fetch adapter](docs/p2a.md) can use the wide memory path or split
+requests. Select the narrow configuration for dual-core lockstep.
+
+## CPU pipeline
+
+![Dual-issue M1B pipeline from the instruction queue through two execution slots to ordered writeback and the register file](docs/images/blockdiagram.svg)
+
+| Stage | Operation |
+|---|---|
+| **F · Fetch** | Predict with the BTB and return stack, align 16- and 32-bit instructions, and check whether two instructions can issue together. |
+| **X · Execute** | Slot 0 handles the older instruction. Slot 1 accepts a simple integer operation or an eligible branch or jump. Both slots share redirect logic. |
+| **W · Write back** | Retire up to two instructions in program order. If both write the same register, the younger value wins. |
+
+An independent load followed by an integer add can pair. Reversing their order
+puts the load in slot 1, so it waits. A same-pair read-after-write dependency
+also splits the pair. See the [pairing rules](docs/p2b.md) and [RTL](rtl/core.v).
+
+### Timing diagram
+
+![Five-cycle example showing two independent instructions retiring together in cycle 3 and a dependent pair split across cycles 4 and 5](docs/images/timing.svg)
+
+The example assumes the first two instructions share a fetch block. The two
+results forward to SUB in cycle 3. AND reads the result of SUB, so it issues one
+cycle later. The diagram illustrates pipeline behavior with a ready instruction
+queue. Memory waits and redirects can extend the schedule.
+
+## Performance
+
+### Configuration
+
+**Balanced** uses the smaller general-purpose build. **Speed-tuned** uses a larger
+image optimized for benchmark throughput. The columns compare software builds
+on the same hardware in each row. Higher CoreMark/MHz is better.
+
+| CPU configuration | Fetch | Issue | Balanced | Speed-tuned |
+|---|---:|---:|---:|---:|
+| Baseline | 32 bits | 1 | 3.078 | 3.355 |
+| Wide fetch | 64 bits | 1 | 3.096 | 3.364 |
+| **Optimized dual issue · SG4** | **64 bits** | **2** | **3.844** | **4.177** |
+
+The optimized core completed the two builds in **1,040,668** and **957,599**
+cycles, about **1.25×** the throughput of the original single-issue baseline.
+The first two rows use the [earlier configuration sweep](docs/p2b.md).
+All rows assume a single-cycle synchronous memory with bus error reporting
+disabled. These four-iteration CPU simulations fall below the ten-second
+minimum for an official score. The estimate is 4,000,000 divided by elapsed cycles.
+
+[Cycle counts and build IDs](docs/results/coremark.csv) · [SoC and bus-error tests](docs/verification.md)
+
+### Core area and timing
+
+<details>
+<summary>Optimized native CPU parameters used for the 28 nm comparison</summary>
+
+```verilog
+.FETCH64(1), .ISSUE_WIDTH(2), .BP_EXPORT_REG(1),
+.RF_LATCH(1), .IBUF_LATCH(1),
+.Y_CARRY_SELECT(1), .PIPELINED_BTB(1),
+.MUL_FAST_WB(1), .IBUF_SPARSE(1),
+.DBG_PARALLEL(1), .INSTRET_FAST(1),
+.TRIGGER_EARLY(1), .STALL_PARALLEL(1)
 ```
 
-VCS 流程另需 Spike、RISC-V GCC 及 riscv-arch-test 版本 `a3b7f0c2cf89652b8a0cba3146890c512ff8ba44`。用 `ARCH_TEST` 指定測試套件目錄。CoreMark 使用自行提供的 RV32IMC 四次迭代映像，預設讀取 `build/roms/{o2,ibex}/rom.hex`，可用 `COREMARK_ROMS` 改根目錄。ROM 映像不進版控。
+Use these overrides on `cpu_m1b_top`. The latch implementation also requires
+a technology-specific clock gate. See the [latch integration notes](docs/latch.md).
 
-```bash
-source flow/lib/env.sh
-make -C dv/cpu/regress all
-bash dv/soc/run_soc_tests.sh
-bash dv/perf/run_cm.sh
-```
+</details>
 
-## P2a　64-bit 取指實驗
+TSMC 28 nm HPC+ estimates for the optimized dual-issue CPU with latch-based
+register file and instruction buffer. Area comes from Design Compiler before
+ECOs. Frequency and hold margins come from PrimeTime after ECOs across six corners
+per cell family. The measurements exclude SoC memories and peripherals.
 
-由專案根目錄執行。兩組 SoC 測試使用不同輸出目錄。比較腳本需要上述兩個四次迭代 ROM。
-
-```bash
-source flow/lib/env.sh
-bash dv/cpu/unit/ifetch/run.sh
-FETCH64=1 make -C dv/cpu/regress WORK="$PWD/build/p2/reg64" all
-SOC_WORK="$PWD/build/p2/native" SOC_VCS_EXTRA="+define+M1B_FETCH64" bash dv/soc/run_soc_tests.sh
-SOC_WORK="$PWD/build/p2/split" SOC_VCS_EXTRA="+define+M1B_FETCH64 +define+M1B_SPLIT" bash dv/soc/run_soc_tests.sh
-bash dv/perf/compare_fetch.sh
-```
-
-選用 `FETCH64=1` 時，核心 I 端資料寬度為 64 位，錯誤位元依低、高字分別為 `i_err[0]`、`i_err[1]`。請使用內建預測器、4 個佇列額度與至少 4 筆的二次方 BTB。SoC 需 `BUS_ERR_EN=1`、`LOCKSTEP=0`。AXI4-Lite 與 DCLS 獨立封裝仍維持 32-bit。速度與適用範圍見 [P2a 驗證紀錄](docs/p2a.md)。
-
-## P2b-0　依序雙發射
-
-核心、原生 CPU 頂層與 SoC 可設 `FETCH64=1`、`ISSUE_WIDTH=2`。SoC 另需 `BUS_ERR_EN=1`、`LOCKSTEP=0`。共用分支判定和重新導向，第二條可執行簡單 ALU 或控制轉移。具體限制與計時條件見 [雙發射驗證紀錄](docs/p2b.md)。
-
-| CPU 配置 | 平衡型 CoreMark/MHz | 速度優先 CoreMark/MHz |
+| CPU metric | LVT · speed target | SVT · power target |
 |---|---:|---:|
-| 32-bit 單發射 | 3.078 | 3.355 |
-| 64-bit 單發射 | 3.096 | 3.364 |
-| 64-bit 雙發射 | 3.838 | 4.180 |
+| Worst-corner period | 1.661 ns | 5.991 ns |
+| Estimated maximum clock | **602.05 MHz** | **166.92 MHz** |
+| Minimum hold slack | +10.43 ps | +20.29 ps |
+| Cell area | 24,828.4 µm² | 22,840.1 µm² |
+| NAND2 equivalents | 65.7 kGE | 60.4 kGE |
 
-28 nm 合成的雙發射面積為 29,888.7 µm²，較相同取指寬度的單發射增加 22.1%。2 ns 目標下最差裕量為 −0.337 ns，尚未達成全路徑時序。詳見[合成比較](docs/p2b.md#28-nm-合成比較)。
+The LVT limiting path runs from the debug register selector to debug read data.
+Both builds remain pre-layout. Endpoint warnings and capacitance, fanout and
+transition violations remain open. [Corner results](docs/results/timing.csv) ·
+[Constraints and ECO details](docs/spyglass.md)
 
-以上是四次迭代、同步單週期記憶體、關閉匯流排錯誤回報的核心模擬估算。啟用與 SoC 相同的精確匯流排錯誤回報後，雙發射兩組得分為 3.817 和 4.156。從根目錄執行下列命令可驗證雙提交並比較三種模式。
+### Power
+
+SVT at TT, 0.8 V and 25 °C, using gate-level VCS activity and PrimeTime.
+Active and wait-for-interrupt tests use 100 MHz. The stopped test removes the clock.
+
+| CPU state | P7 + P8 | SG4 | Change |
+|---|---:|---:|---:|
+| CoreMark active | 551.68 µW | **546.61 µW** | −0.92% |
+| Wait for interrupt | 102.36 µW | 104.30 µW | +1.89% |
+| Clock stopped | 11.02 µW | 10.99 µW | −0.34% |
+
+[Power and leakage data](docs/results/power.csv) · [Sampling method](docs/trigger-stall.md)
+
+## Supported instruction sets
+
+RV32IMC with Zba, Zbb, Zbs, Zicond, Zicsr and Zifencei. RV32A is optional.
+The [CPU integration guide](rtl/README.md) covers the native interfaces and parameters.
+
+## Top-level modules
+
+| Integration | Module | FuseSoC core |
+|---|---|---|
+| Native instruction and data ports | `cpu_m1b_top` | `wisilicon:m1b:top` |
+| AXI4-Lite wrapper | `cpu_m1b_axil_top` | `wisilicon:m1b:top` |
+| Dual-core lockstep wrapper | `cpu_m1b_dcls_top` | `wisilicon:m1b:top` |
+| Reference SoC with AXI4 and APB4 | `magpie_m1b_soc_top` | `wisilicon:m1b:soc` |
+
+## Verification
+
+| Check | SG4 result |
+|---|---|
+| VCS against Spike | 99/99 passed |
+| Register file × instruction buffer | All four FF/latch combinations passed dual retirement, fetch and both CoreMark builds |
+| Cold and warm reset | Passed on LVT and SVT gate netlists |
+| Yosys equivalence | DIV, BMU and compressed decoder passed |
+| SpyGlass RTL lint | Four profiles passed after reviewed waivers |
+| Advanced CDC / RDC | Incomplete due to missing feature licenses |
+
+The optimized profile has 44 reviewed warnings and 43 intentional latch findings.
+[Raw and audited counts](docs/results/lint.csv) · [Warning inventory](flow/lint/spyglass/reviewed.csv) ·
+[Verification report](docs/spyglass.md)
+
+## Getting started
+
+Install Python 3.12, PyYAML, FuseSoC, Verilator, a C++17 compiler and GNU Make.
+Run these checks from the repository root.
 
 ```bash
-source flow/lib/env.sh
-bash dv/cpu/unit/dual/run.sh
-ISSUE_WIDTH=2 bash dv/cpu/unit/ifetch/run.sh
-ISSUE_WIDTH=2 make -C dv/cpu/regress WORK="$PWD/build/p2b/reg" all
-ISSUE_WIDTH=2 bash dv/perf/compare_fetch.sh
-BUS_ERR_EN=1 ISSUE_WIDTH=2 bash dv/perf/compare_fetch.sh
-SOC_WORK="$PWD/build/p2b/native" SOC_VCS_EXTRA="+define+M1B_FETCH64 +define+M1B_DUAL" bash dv/soc/run_soc_tests.sh
-SOC_WORK="$PWD/build/p2b/split" SOC_VCS_EXTRA="+define+M1B_FETCH64 +define+M1B_DUAL +define+M1B_SPLIT" bash dv/soc/run_soc_tests.sh
-bash dv/formal/cpu/run.sh dual dual_reach
+python3.12 tools/check_fusesoc.py
+python3.12 tools/gen_config.py --check
+fusesoc --cores-root=. run --target=lint_dual wisilicon:m1b:top
 ```
 
-## 整合介面
+See [test commands and dependencies](docs/verification.md) for VCS, Spike,
+formal checks and CoreMark. Supply your own benchmark images, licensed tools
+and foundry libraries. Compile M1A and M1B separately because they share some
+internal module names.
 
-| FuseSoC core | target | 模組 |
-|---|---|---|
-| wisilicon:m1b:core | lint、lint64、lint_dual | core |
-| wisilicon:m1b:top | lint、lint64、lint_dual | cpu_m1b_top |
-| wisilicon:m1b:top | lint_axil | cpu_m1b_axil_top |
-| wisilicon:m1b:top | lint_dcls | cpu_m1b_dcls_top |
-| wisilicon:m1b:soc | lint、lint_fast、lint64、lint_dual | magpie_m1b_soc_top |
-| wisilicon:m1b:fetch64 | lint | m1b_fetch64（獨立原型） |
+## Documentation
 
-原生介面、AXI4-Lite、DCLS、SoC 的頂層名稱已分開。保留 M1A 的內部模組名稱、暫存器位址、MIMPID 與軟體 ABI 作為基準。兩版需分開編譯。共用 IP、工具相依與授權來源記錄於 [upstream.json](docs/upstream.json)、[LICENSE](LICENSE) 和 [第三方聲明](THIRD_PARTY_NOTICES.html)。本專案未繼承 M1A 的簽核結論。
+- [Design plan](docs/p2.md) · [Pairing study](docs/pairing-review.md) · [Source revision](docs/upstream.json)
+- [Latch arrays](docs/latch.md) · [Latch timing](docs/latch-eco.md)
+- [ALU and BTB](docs/alu-btb.md) · [Multiplier and instruction buffer](docs/mul-ibuf.md)
+- [Debug and counters](docs/debug-counter.md) · [Triggers and stalls](docs/trigger-stall.md)
+- [ASIC implementation notes](flow/asic/reference/ECO.md) · [SoC IP-XACT](release/ipxact/index.html)
+
+## Repository layout
+
+| Directory | Contents |
+|---|---|
+| `rtl/` | CPU RTL, wrappers and FuseSoC definitions |
+| `soc/`, `ip/` | SoC integration, buses, memories and peripherals |
+| `dv/`, `flow/` | Verification, lint and ASIC reference flows |
+| `sw/`, `tools/` | Firmware, examples and configuration tools |
+| `docs/`, `release/` | Design notes, measurement summaries and IP-XACT |
+
+## License
+
+WiSilicon proprietary IP. See the [license](LICENSE) and
+[third-party notices](THIRD_PARTY_NOTICES.html).

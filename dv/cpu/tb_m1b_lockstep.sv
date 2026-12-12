@@ -15,7 +15,9 @@
 //   +SEED=S        generator seed;  +WATCHDOG=N cycles;  +WFI_WAKE (as M1A)
 // =============================================================================
 `timescale 1ns / 1ns
-module tb_m1b_lockstep;
+module tb_m1b_lockstep #(parameter integer RF_LATCH = 0, IBUF_LATCH = 0, Y_CARRY_SELECT = 0, PIPELINED_BTB = 0,
+    MUL_FAST_WB = 0, IBUF_SPARSE = 0, DBG_PARALLEL = 0, INSTRET_FAST = 0,
+    TRIGGER_EARLY = 0, STALL_PARALLEL = 0);
 `ifdef M1B_FETCH64
     localparam WIDE = 1;
 `else
@@ -66,7 +68,11 @@ module tb_m1b_lockstep;
         if (wfi_wait == 5) wfi_mtip <= 1'b1;
     end
 
-    core #(.ISSUE_WIDTH(ISSUE), .FETCH64(WIDE)) dut (
+    core #(.MUL_FAST_WB(MUL_FAST_WB), .IBUF_SPARSE(IBUF_SPARSE),
+           .DBG_PARALLEL(DBG_PARALLEL), .INSTRET_FAST(INSTRET_FAST),
+           .TRIGGER_EARLY(TRIGGER_EARLY), .STALL_PARALLEL(STALL_PARALLEL),
+           .Y_CARRY_SELECT(Y_CARRY_SELECT), .PIPELINED_BTB(PIPELINED_BTB), .RF_LATCH(RF_LATCH), .IBUF_LATCH(IBUF_LATCH),
+           .ISSUE_WIDTH(ISSUE), .FETCH64(WIDE)) dut (
         .clk(clk), .resetn(resetn),
         .i_req(i_req), .i_addr(i_addr), .i_gnt(resetn), .i_rvalid(i_rvalid), .i_rdata(i_rdata), .i_err('0),
         .d_req(d_req), .d_we(d_we), .d_be(d_be), .d_addr(d_addr), .d_wdata(d_wdata),

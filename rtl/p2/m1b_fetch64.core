@@ -8,11 +8,16 @@ filesets:
       - align2.v
       - m1b_fetch64.v
     file_type: verilogSource
+parameters:
+  SPARSE_META: {datatype: int, paramtype: vlogparam, default: 0}
+  LATE_PRED: {datatype: int, paramtype: vlogparam, default: 0}
+  IBUF_LATCH: {datatype: int, paramtype: vlogparam, default: 0}
 targets:
   default:
     filesets: [rtl]
     toplevel: m1b_fetch64
   lint:
+    parameters: [IBUF_LATCH, LATE_PRED, SPARSE_META]
     filesets: [rtl]
     toplevel: m1b_fetch64
     flow: lint

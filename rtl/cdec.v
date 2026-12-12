@@ -41,8 +41,6 @@ module cdec (
     wire [4:0] rs2_5    = cinstr[6:2];        // 5-bit (Q2)
     wire [2:0] rd_rs1_3 = cinstr[9:7];        // 3-bit "rs1'/rd'" (Q1)
     wire [2:0] rs2_3    = cinstr[4:2];        // 3-bit "rs2'/rd'" (Q0/Q1)
-    wire [2:0] rs1_q0_3 = cinstr[9:7];        // 3-bit (Q0)
-    wire [2:0] rd_q0_3  = cinstr[4:2];        // 3-bit (Q0 c.lw target)
 
     // 3-bit → 5-bit (映射 x8-x15)
     wire [4:0] rd_rs1_p = {2'b01, rd_rs1_3};

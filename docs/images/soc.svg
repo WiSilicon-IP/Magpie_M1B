@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="880" viewBox="0 0 1000 880" version="1.1" font-family="Georgia, Times New Roman, Noto Serif CJK TC, serif" role="img" aria-labelledby="title">
+<title id="title">Magpie M1B reference SoC — CPU、雙核鎖步、AXI4 與 APB4</title>
+<defs>
+<marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9Z" fill="#8B8168"/></marker>
+<marker id="bus" markerWidth="10" markerHeight="10" refX="8" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9Z" fill="#3E8F49"/></marker>
+</defs>
+<rect width="1000" height="880" rx="10" fill="#FFFDF8"/>
+<rect x="16" y="16" width="968" height="848" rx="10" fill="#FAF6EA" stroke="#C2AE7E" stroke-width="1.5" stroke-dasharray="5 5"/>
+<text x="36" y="45" font-size="16" fill="#5B5342" font-weight="700" text-anchor="start">MAGPIE-M1B  SOC   —   magpie_m1b_soc_top  ·  RV32IMC  /  AXI4  /  APB4</text>
+<rect x="40" y="64" width="920" height="306" rx="10" fill="#FAF6EA" stroke="#C2AE7E" stroke-width="1.6"/>
+<text x="58" y="94" font-size="18" fill="#2E2A22" font-weight="700" text-anchor="start">CPU DOMAIN  —  預設單發射、依序執行（cpu_m1b_top）</text>
+<rect x="58" y="113" width="264" height="159" rx="8" fill="#E4F1EE" stroke="#1F8A7D" stroke-width="1.6"/>
+<text x="190" y="142" font-size="17" fill="#146F64" font-weight="700" text-anchor="middle">FETCH · 取指</text>
+<rect x="72" y="155" width="236" height="31" rx="4" fill="#FAF6EA" stroke="#C2AE7E" stroke-width="0.8"/>
+<text x="190" y="176" font-size="14" fill="#2E2A22" font-weight="400" text-anchor="middle">16-entry BTB  /  8-entry RAS</text>
+<rect x="72" y="192" width="236" height="31" rx="4" fill="#FAF6EA" stroke="#C2AE7E" stroke-width="0.8"/>
+<text x="190" y="213" font-size="14" fill="#2E2A22" font-weight="400" text-anchor="middle">4-word fetch queue</text>
+<rect x="72" y="229" width="236" height="31" rx="4" fill="#FAF6EA" stroke="#C2AE7E" stroke-width="0.8"/>
+<text x="190" y="250" font-size="14" fill="#2E2A22" font-weight="400" text-anchor="middle">對齊與 RV32C 展開</text>
+<rect x="368" y="113" width="264" height="159" rx="8" fill="#E7ECF6" stroke="#3A5BA8" stroke-width="1.6"/>
+<text x="500" y="142" font-size="17" fill="#324F94" font-weight="700" text-anchor="middle">EXECUTE · 執行</text>
+<rect x="382" y="155" width="236" height="31" rx="4" fill="#FAF6EA" stroke="#C2AE7E" stroke-width="0.8"/>
+<text x="500" y="176" font-size="14" fill="#2E2A22" font-weight="400" text-anchor="middle">Decode  /  GPR  /  Forwarding</text>
+<rect x="382" y="192" width="236" height="31" rx="4" fill="#FAF6EA" stroke="#C2AE7E" stroke-width="0.8"/>
+<text x="500" y="213" font-size="14" fill="#2E2A22" font-weight="400" text-anchor="middle">ALU  /  BMU  /  MUL  /  DIV</text>
+<rect x="382" y="229" width="236" height="31" rx="4" fill="#FAF6EA" stroke="#C2AE7E" stroke-width="0.8"/>
+<text x="500" y="250" font-size="14" fill="#2E2A22" font-weight="400" text-anchor="middle">Branch  /  LSU  /  CSR</text>
+<rect x="678" y="113" width="264" height="159" rx="8" fill="#F7EFDD" stroke="#B9791E" stroke-width="1.6"/>
+<text x="810" y="142" font-size="17" fill="#9C5E0E" font-weight="700" text-anchor="middle">WRITEBACK · 寫回</text>
+<rect x="692" y="155" width="236" height="31" rx="4" fill="#FAF6EA" stroke="#C2AE7E" stroke-width="0.8"/>
+<text x="810" y="176" font-size="14" fill="#2E2A22" font-weight="400" text-anchor="middle">Load response  /  MUL result</text>
+<rect x="692" y="192" width="236" height="31" rx="4" fill="#FAF6EA" stroke="#C2AE7E" stroke-width="0.8"/>
+<text x="810" y="213" font-size="14" fill="#2E2A22" font-weight="400" text-anchor="middle">Register write</text>
+<rect x="692" y="229" width="236" height="31" rx="4" fill="#FAF6EA" stroke="#C2AE7E" stroke-width="0.8"/>
+<text x="810" y="250" font-size="14" fill="#2E2A22" font-weight="400" text-anchor="middle">Commit trace</text>
+<path d="M322 193 H366" stroke="#8B8168" stroke-width="1.65" fill="none" marker-end="url(#arrow)"/>
+<path d="M632 193 H676" stroke="#8B8168" stroke-width="1.65" fill="none" marker-end="url(#arrow)"/>
+<path d="M190 272 V298" stroke="#8B8168" stroke-width="1.65" fill="none" marker-end="url(#arrow)"/>
+<path d="M500 272 V298" stroke="#8B8168" stroke-width="1.65" fill="none" marker-end="url(#arrow)"/>
+<path d="M810 298 V274" stroke="#8B8168" stroke-width="1.65" fill="none" marker-end="url(#arrow)"/>
+<rect x="58" y="300" width="884" height="51" rx="8" fill="#E7F3E9" stroke="#3E8F49" stroke-width="1.6"/>
+<text x="500.0" y="330.5" font-size="17" fill="#286D32" font-weight="700" text-anchor="middle">Native I / D ports  ·  指令與資料分離  ·  req / gnt / rvalid</text>
+<path d="M177 351 V406" stroke="#8B8168" stroke-width="1.65" fill="none" marker-end="url(#arrow)"/>
+<path d="M500 351 V406" stroke="#8B8168" stroke-width="1.65" fill="none" marker-end="url(#arrow)"/>
+<path d="M823 351 V406" stroke="#8B8168" stroke-width="1.65" fill="none" marker-end="url(#arrow)"/>
+<rect x="40" y="408" width="274" height="89" rx="8" fill="#E4F1EE" stroke="#1F8A7D" stroke-width="1.6"/>
+<text x="177.0" y="435.5" font-size="17" fill="#146F64" font-weight="700" text-anchor="middle">Instruction path · 指令</text>
+<text x="177.0" y="459.5" font-size="14" fill="#5B5342" font-weight="400" text-anchor="middle">AXI read  /  M0</text>
+<text x="177.0" y="480.5" font-size="14" fill="#5B5342" font-weight="400" text-anchor="middle">XIP I-cache（選配）</text>
+<rect x="363" y="408" width="274" height="89" rx="8" fill="#E7ECF6" stroke="#3A5BA8" stroke-width="1.6"/>
+<text x="500.0" y="435.5" font-size="17" fill="#324F94" font-weight="700" text-anchor="middle">Data path · 資料</text>
+<text x="500.0" y="459.5" font-size="14" fill="#5B5342" font-weight="400" text-anchor="middle">AXI read + write  /  M1</text>
+<text x="500.0" y="480.5" font-size="14" fill="#5B5342" font-weight="400" text-anchor="middle">Load / Store</text>
+<rect x="686" y="408" width="274" height="89" rx="8" fill="#F7EFDD" stroke="#B9791E" stroke-width="1.6"/>
+<text x="823.0" y="435.5" font-size="17" fill="#9C5E0E" font-weight="700" text-anchor="middle">DCLS · 雙核鎖步（選配）</text>
+<text x="823.0" y="459.5" font-size="14" fill="#5B5342" font-weight="400" text-anchor="middle">Shadow core  /  2-cycle offset</text>
+<text x="823.0" y="480.5" font-size="14" fill="#5B5342" font-weight="400" text-anchor="middle">比對輸出 → 雙軌警報</text>
+<path d="M177 497 V544" stroke="#3E8F49" stroke-width="1.65" fill="none" marker-end="url(#bus)"/>
+<path d="M500 497 V544" stroke="#3E8F49" stroke-width="1.65" fill="none" marker-end="url(#bus)"/>
+<rect x="40" y="546" width="644" height="70" rx="8" fill="#E7F3E9" stroke="#3E8F49" stroke-width="1.6"/>
+<text x="362.0" y="575.0" font-size="17" fill="#286D32" font-weight="700" text-anchor="middle">AXI4 CROSSBAR  ·  32-bit 資料匯流排</text>
+<text x="362.0" y="599.0" font-size="14" fill="#5B5342" font-weight="400" text-anchor="middle">M0 指令  /  M1 資料  /  M2 系統匯流排存取</text>
+<rect x="724" y="546" width="236" height="70" rx="8" fill="#ECE2C6" stroke="#C2AE7E" stroke-width="1.6"/>
+<text x="842.0" y="575.0" font-size="17" fill="#2E2A22" font-weight="700" text-anchor="middle">JTAG DEBUG</text>
+<text x="842.0" y="599.0" font-size="14" fill="#5B5342" font-weight="400" text-anchor="middle">DTM  /  Debug Module  /  SBA</text>
+<path d="M724 581 H686" stroke="#3E8F49" stroke-width="1.65" fill="none" marker-end="url(#bus)"/>
+<path d="M143 616 V643" stroke="#3E8F49" stroke-width="1.65" fill="none" marker-end="url(#bus)"/>
+<path d="M330 616 V643" stroke="#3E8F49" stroke-width="1.65" fill="none" marker-end="url(#bus)"/>
+<path d="M502 616 V643" stroke="#3E8F49" stroke-width="1.65" fill="none" marker-end="url(#bus)"/>
+<path d="M626 616 V643" stroke="#3E8F49" stroke-width="1.65" fill="none" marker-end="url(#bus)"/>
+<path d="M657 616 V630 H853 V643" stroke="#3E8F49" stroke-width="1.65" fill="none" marker-end="url(#bus)"/>
+<rect x="40" y="645" width="194" height="83" rx="8" fill="#F1E8F5" stroke="#8A4FA0" stroke-width="1.6"/>
+<text x="137.0" y="669.5" font-size="17" fill="#804695" font-weight="700" text-anchor="middle">ROM  /  SRAM</text>
+<text x="137.0" y="693.5" font-size="14" fill="#5B5342" font-weight="400" text-anchor="middle">16 KiB  /  128 KiB</text>
+<text x="137.0" y="714.5" font-size="14" fill="#5B5342" font-weight="400" text-anchor="middle">MEM_ECC（選配）</text>
+<rect x="252" y="645" width="156" height="83" rx="8" fill="#ECE2C6" stroke="#C2AE7E" stroke-width="1.6"/>
+<text x="330.0" y="669.5" font-size="17" fill="#2E2A22" font-weight="700" text-anchor="middle">CLINT</text>
+<text x="330.0" y="693.5" font-size="14" fill="#5B5342" font-weight="400" text-anchor="middle">Timer IRQ</text>
+<text x="330.0" y="714.5" font-size="14" fill="#5B5342" font-weight="400" text-anchor="middle">Software IRQ</text>
+<rect x="426" y="645" width="142" height="83" rx="8" fill="#ECE2C6" stroke="#C2AE7E" stroke-width="1.6"/>
+<text x="497.0" y="669.5" font-size="17" fill="#2E2A22" font-weight="700" text-anchor="middle">PLIC</text>
+<text x="497.0" y="693.5" font-size="14" fill="#5B5342" font-weight="400" text-anchor="middle">外部中斷</text>
+<text x="497.0" y="714.5" font-size="14" fill="#5B5342" font-weight="400" text-anchor="middle">15 sources</text>
+<rect x="586" y="645" width="137" height="83" rx="8" fill="#E7F3E9" stroke="#3E8F49" stroke-width="1.6"/>
+<text x="654.5" y="680.5" font-size="16" fill="#286D32" font-weight="700" text-anchor="middle">AXI4 → APB4</text>
+<text x="654.5" y="704.5" font-size="14" fill="#5B5342" font-weight="400" text-anchor="middle">周邊橋接</text>
+<rect x="741" y="645" width="219" height="83" rx="8" fill="#F1E8F5" stroke="#8A4FA0" stroke-width="1.6"/>
+<text x="850.5" y="669.5" font-size="17" fill="#804695" font-weight="700" text-anchor="middle">QSPI XIP（選配）</text>
+<text x="850.5" y="693.5" font-size="14" fill="#5B5342" font-weight="400" text-anchor="middle">16 MiB flash window</text>
+<text x="850.5" y="714.5" font-size="14" fill="#5B5342" font-weight="400" text-anchor="middle">FLASH_XIP = 1</text>
+<path d="M654 728 V760" stroke="#3E8F49" stroke-width="1.65" fill="none" marker-end="url(#bus)"/>
+<rect x="40" y="762" width="920" height="55" rx="8" fill="#E7F3E9" stroke="#3E8F49" stroke-width="1.6"/>
+<text x="500.0" y="794.5" font-size="16" fill="#286D32" font-weight="700" text-anchor="middle">APB4  ·  UART  /  I²C  /  SPI  /  GPIO  /  Timer  /  WDT  /  CAN  /  SYSCTL  /  XIP control（選配）</text>
+<text x="500" y="846" font-size="14" fill="#5B5342" font-weight="400" text-anchor="middle">圖示為匯流排路徑。啟用 MEM_FASTPATH 時，CPU 可直接存取本地 ROM 與 SRAM。</text>
+</svg>

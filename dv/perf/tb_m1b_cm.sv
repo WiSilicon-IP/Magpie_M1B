@@ -6,7 +6,9 @@
 //   UART putchar at 0x1000_0000 and other peripherals: 1-cycle response (only used outside the timed region).
 // Ibex resets to {boot_addr[31:8], 8'h80}: boot_addr = 0xFFFF_FF00 and the tb answers 0xFFFF_FF80 with
 // `jal x0, +0x80`, which wraps to 0x0, so the binary is unchanged.
-module tb_m1b_cm;
+module tb_m1b_cm #(parameter integer RF_LATCH = 0, IBUF_LATCH = 0, Y_CARRY_SELECT = 0, PIPELINED_BTB = 0,
+    MUL_FAST_WB = 0, IBUF_SPARSE = 0, DBG_PARALLEL = 0, INSTRET_FAST = 0,
+    TRIGGER_EARLY = 0, STALL_PARALLEL = 0);
 `ifdef M1B_FETCH64
     localparam WIDE = 1;
 `else
@@ -66,7 +68,11 @@ module tb_m1b_cm;
 `else
     localparam PRECISE = 0;
 `endif
-    core #(.ISSUE_WIDTH(ISSUE), .FETCH64(WIDE), .BUS_ERR_EN(PRECISE)) dut (
+    core #(.MUL_FAST_WB(MUL_FAST_WB), .IBUF_SPARSE(IBUF_SPARSE),
+           .DBG_PARALLEL(DBG_PARALLEL), .INSTRET_FAST(INSTRET_FAST),
+           .TRIGGER_EARLY(TRIGGER_EARLY), .STALL_PARALLEL(STALL_PARALLEL),
+           .Y_CARRY_SELECT(Y_CARRY_SELECT), .PIPELINED_BTB(PIPELINED_BTB), .RF_LATCH(RF_LATCH), .IBUF_LATCH(IBUF_LATCH),
+           .ISSUE_WIDTH(ISSUE), .FETCH64(WIDE), .BUS_ERR_EN(PRECISE)) dut (
         .clk(clk), .resetn(rst_n),
         .i_req(i_req), .i_addr(i_addr), .i_gnt(i_gnt), .i_rvalid(i_rvalid), .i_rdata(i_rdata), .i_err('0),
         .d_req(d_req), .d_we(d_we), .d_be(d_be), .d_addr(d_addr), .d_wdata(d_wdata),

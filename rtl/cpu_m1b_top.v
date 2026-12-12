@@ -26,7 +26,18 @@ module cpu_m1b_top #(
     parameter integer ISSUE_WIDTH = 1,
     parameter integer FETCH64 = 0,
     parameter integer BTB_ENTRIES    = 16,
-    parameter        BP_EXTERNAL     = 0      // 1: lockstep shadow (prediction from bp_ext_*)
+    parameter        BP_EXTERNAL     = 0,      // 1: lockstep shadow (prediction from bp_ext_*)
+    parameter integer BP_EXPORT_REG = 0, // Register prediction monitor outputs (FETCH64 only)
+    parameter integer RF_LATCH = 0,
+    parameter integer IBUF_LATCH = 0,
+    parameter integer Y_CARRY_SELECT = 0,
+    parameter integer PIPELINED_BTB = 0,
+    parameter integer MUL_FAST_WB = 0,
+    parameter integer IBUF_SPARSE = 0,
+    parameter integer DBG_PARALLEL = 0,
+    parameter integer INSTRET_FAST = 0,
+    parameter integer TRIGGER_EARLY = 0,
+    parameter integer STALL_PARALLEL = 0
 ) (
     input  wire        clk,
     input  wire        resetn,
@@ -88,9 +99,27 @@ module cpu_m1b_top #(
     wire        d_we_w;
     wire [ 3:0] d_be_w;
 
+    // The wide fetch core uses internal prediction. Only its observation
+    // port may be delayed. Narrow lockstep replay stays cycle aligned.
+    wire [34:0] prediction;
+    generate if ((FETCH64 != 0) && (BP_EXPORT_REG != 0)) begin : g_bp_monitor
+        reg [34:0] snapshot;
+        always @(posedge clk)
+            if (!resetn) snapshot <= 35'b0;
+            else         snapshot <= prediction;
+        assign {bp_pred_taken_o, bp_pred_target_o, bp_pred_slot_o, bp_pred_len32_o} = snapshot;
+    end else begin : g_bp_direct
+        assign {bp_pred_taken_o, bp_pred_target_o, bp_pred_slot_o, bp_pred_len32_o} = prediction;
+    end endgenerate
+
     core #(.ISSUE_WIDTH(ISSUE_WIDTH), .FETCH64(FETCH64), .RESET_PC(RESET_PC), .BTB_ENTRIES(BTB_ENTRIES), .BUS_ERR_EN(BUS_ERR_EN),
               .PMP_ENTRIES(PMP_ENTRIES), .PMP_GRANULARITY(PMP_GRANULARITY), .RV32A(RV32A),
               .DEBUG_EN(1), .NMI_EN(NMI_EN), .NMI_CAUSE(NMI_CAUSE), .USE_RESET_PC_PIN(1), .MIMPID(MIMPID),
+              .RF_LATCH(RF_LATCH), .IBUF_LATCH(IBUF_LATCH),
+              .Y_CARRY_SELECT(Y_CARRY_SELECT), .PIPELINED_BTB(PIPELINED_BTB),
+              .MUL_FAST_WB(MUL_FAST_WB), .IBUF_SPARSE(IBUF_SPARSE),
+              .DBG_PARALLEL(DBG_PARALLEL), .INSTRET_FAST(INSTRET_FAST),
+              .TRIGGER_EARLY(TRIGGER_EARLY), .STALL_PARALLEL(STALL_PARALLEL),
               .BP_EXTERNAL(BP_EXTERNAL)) u_core (
         .clk(clk), .resetn(resetn),
         .i_req(ibus_req), .i_addr(ibus_addr), .i_gnt(ibus_gnt), .i_rvalid(ibus_ready), .i_rdata(ibus_rdata), .i_err(ibus_err),
@@ -104,8 +133,8 @@ module cpu_m1b_top #(
         .dm_acc_en(dm_acc_en), .dm_acc_write(dm_acc_write), .dm_acc_regno(dm_acc_regno),
         .dm_acc_wdata(dm_acc_wdata), .dm_acc_rdata(dm_acc_rdata), .dm_acc_err(dm_acc_err),
         .nmi_i(nmi_i), .reset_pc(reset_pc), .dbg_state(dbg_state),
-        .bp_pred_taken_o(bp_pred_taken_o), .bp_pred_target_o(bp_pred_target_o),
-        .bp_pred_slot_o(bp_pred_slot_o), .bp_pred_len32_o(bp_pred_len32_o),
+        .bp_pred_taken_o(prediction[34]), .bp_pred_target_o(prediction[33:2]),
+        .bp_pred_slot_o(prediction[1]), .bp_pred_len32_o(prediction[0]),
         .bp_ext_taken_i(bp_ext_taken_i), .bp_ext_target_i(bp_ext_target_i),
         .bp_ext_slot_i(bp_ext_slot_i), .bp_ext_len32_i(bp_ext_len32_i)
     );

@@ -11,7 +11,7 @@
 // Keep branch comparators independent of the result mux and arithmetic mode.
 `include "def.vh"
 
-module alu (
+module alu #(parameter integer CARRY_SELECT = 0) (
     input  [31:0] op_a,
     input  [31:0] op_b,
     input  [ 3:0] alu_op,
@@ -25,7 +25,17 @@ module alu (
 
     // One adder for ADD/SUB. Keep comparisons valid for every alu_op.
     wire sub = alu_op == `ALU_SUB;
-    wire [31:0] arithmetic = op_a + (op_b ^ {32{sub}}) + {31'b0, sub};
+    wire [31:0] rhs = op_b ^ {32{sub}};
+    wire [31:0] arithmetic;
+    generate if (CARRY_SELECT != 0) begin : g_csel
+        // Compute both high halves while the low half resolves its carry.
+        wire [16:0] lo = {1'b0,op_a[15:0]} + {1'b0,rhs[15:0]} + {16'b0,sub};
+        wire [15:0] hi0 = op_a[31:16] + rhs[31:16];
+        wire [15:0] hi1 = op_a[31:16] + rhs[31:16] + 16'd1;
+        assign arithmetic = {lo[16] ? hi1 : hi0, lo[15:0]};
+    end else begin : g_add
+        assign arithmetic = op_a + rhs + {31'b0, sub};
+    end endgenerate
     wire lt_u = op_a < op_b;
     wire lt_s = (op_a[31] ^ op_b[31]) ? op_a[31] : lt_u;
     wire eq = op_a == op_b;

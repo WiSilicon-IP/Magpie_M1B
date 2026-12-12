@@ -68,9 +68,23 @@ module div (
     wire [32:0] sub_w       = shifted_rem - {1'b0, divisor};
     wire        took_step   = !sub_w[32];                        // no borrow → fits
 
+    reg [1:0] next_state;
+    always @* begin
+        case (state)
+            IDLE:    next_state = start ? WORK : IDLE;
+            WORK:    next_state = (iter == 6'd31) ? FIXUP : WORK;
+            FIXUP:   next_state = DONE;
+            default: next_state = IDLE;
+        endcase
+    end
+
+    always @(posedge clk) begin
+        if (!resetn || flush) state <= IDLE;
+        else state <= next_state;
+    end
+
     always @(posedge clk) begin
         if (!resetn) begin
-            state <= IDLE;
             done  <= 1'b0;
             // v1.4 reset-all (lockstep): datapath registers get a defined reset value
             result      <= 32'h0;
@@ -86,7 +100,6 @@ module div (
             div_by_zero <= 1'b0;
             overflow    <= 1'b0;
         end else if (flush) begin
-            state <= IDLE;     // ERRATA-0002: discard the wrong-path computation entirely
             done  <= 1'b0;
         end else begin
             done <= 1'b0;
@@ -118,7 +131,6 @@ module div (
                     quotient  <= 32'h0;
                     remainder <= 32'h0;
                     iter      <= 6'd0;
-                    state     <= WORK;
                 end
 
                 WORK: begin
@@ -131,8 +143,6 @@ module div (
                     end
                     dividend <= {dividend[30:0], 1'b0};
                     iter     <= iter + 6'd1;
-                    if (iter == 6'd31)
-                        state <= FIXUP;
                 end
 
                 FIXUP: begin
@@ -148,16 +158,14 @@ module div (
                     end else begin
                         result <= sign_quot ? -quotient : quotient;
                     end
-                    state <= DONE;
                 end
 
                 DONE: begin
                     done  <= 1'b1;
-                    state <= IDLE;
                 end
 
                 /* verilator coverage_off */ // waiver: CS-COV-1: FSM states fully enumerated, default arm is defensive and unreachable by construction
-                default: state <= IDLE;
+                default: ;
                 // verilator coverage_on
             endcase
         end

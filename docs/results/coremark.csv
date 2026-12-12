@@ -1,0 +1,7 @@
+revision,fetch_bits,issue_width,build,image,iterations,cycles,estimated_coremark_per_MHz
+P2b,32,1,Balanced,o2,4,1299499,3.078
+P2b,32,1,Speed-tuned,ibex,4,1192339,3.355
+P2b,64,1,Balanced,o2,4,1292015,3.096
+P2b,64,1,Speed-tuned,ibex,4,1189197,3.364
+SG4,64,2,Balanced,o2,4,1040668,3.844
+SG4,64,2,Speed-tuned,ibex,4,957599,4.177

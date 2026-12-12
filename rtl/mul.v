@@ -40,7 +40,8 @@ module mul (
     input      [ 2:0] md_op,
     input      [31:0] op_a,
     input      [31:0] op_b,
-    output     [31:0] result    // valid during the instruction's EX/MEM cycle
+    output     [31:0] result,   // formatted product for the original WB path
+    output     [63:0] raw_product // early one-hot WB chooses a half in parallel
 );
 
     reg signed [32:0] opa_r, opb_r;
@@ -73,6 +74,7 @@ module mul (
         // core_mem_stall freezes (ADR-0005) until its EX/WB capture
     end
 
+    assign raw_product = product_w[63:0];
     assign result = high_out ? product_w[63:32] : product_w[31:0];
 
 endmodule

@@ -138,14 +138,15 @@ module align2 #(parameter REDIRECT_PUSH = 0) (
                 partial <= 1'b1;
                 cursor  <= next_slot[1:0];
             end
-            if (take0)
-                residue_valid <= 1'b0;
+            // A new spanning halfword replaces the one consumed this cycle.
             if (save_residue) begin
                 residue_valid  <= 1'b1;
                 residue_half   <= block_data[63:48];
                 residue_base   <= block_pc;
                 residue_taken  <= predicted[3];
                 residue_target <= block_pred_target;
+            end else if (take0) begin
+                residue_valid <= 1'b0;
             end
         end
     end

@@ -1,0 +1,13 @@
+cell,corner,P78_ps,SG4_ps,P78_hold_ps,SG4_hold_ps,SG4_start,SG4_end,electrical_violations
+lvt,ffg0p99v0c,1511,1514,10.434,10.434,dbus_rdata[31],dbus_wdata[19],min_capacitance max_fanout
+lvt,ffg0p99vm40c,1509,1513,10.635,10.504,dbus_rdata[31],dbus_wdata[19],min_capacitance max_fanout
+lvt,ssg0p81v0c,1656,1648,42.485,42.485,dbus_rdata[31],u_core/u_csr/instret_cnt_reg_1_,min_capacitance max_transition max_fanout
+lvt,ssg0p81v125c,1622,1638,39.956,39.945,dbus_rdata[31],u_core/u_csr/instret_cnt_reg_1_,min_capacitance max_transition max_fanout
+lvt,ssg0p81vm40c,1672,1661,44.076,44.076,dm_acc_regno[2],dm_acc_rdata[7],min_capacitance max_fanout
+lvt,tt0p9v25c,1529,1539,22.14,22.14,dbus_rdata[31],u_core/u_csr/instret_cnt_reg_1_,min_capacitance max_fanout
+svt,ffg0p88v125c,2520,2517,20.289,20.289,resetn,ibus_addr[31],min_capacitance
+svt,ffg0p88vm40c,2534,2525,20.696,20.696,u_core/x_instr_reg_21_,ibus_addr[31],min_capacitance
+svt,ssg0p72v125c,4562,4598,63.915,63.915,u_core/u_mul/opa_r_reg_5_,u_core/u_rf/g_latch_main_q_reg_31_,min_capacitance max_transition
+svt,ssg0p72vm40c,6009,5991,89.767,89.767,u_core/u_mul/opa_r_reg_5_,u_core/u_rf/g_latch_main_q_reg_31_,min_capacitance max_transition
+svt,ssg0p81v125c,3587,3608,43.946,43.946,u_core/u_mul/opa_r_reg_5_,u_core/u_rf/g_latch_main_q_reg_31_,min_capacitance max_transition
+svt,ssg0p81vm40c,3996,4000,49.965,49.965,u_core/x_instr_reg_14_,ibus_addr[31],min_capacitance

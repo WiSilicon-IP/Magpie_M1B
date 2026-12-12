@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-WiSilicon-Proprietary
 // Precise retirement checks. Sample both slots together before each W edge.
-module tb_dual;
+module tb_dual #(parameter integer RF_LATCH = 0, IBUF_LATCH = 0, Y_CARRY_SELECT = 0, PIPELINED_BTB = 0,
+    MUL_FAST_WB = 0, IBUF_SPARSE = 0, DBG_PARALLEL = 0, INSTRET_FAST = 0,
+    TRIGGER_EARLY = 0, STALL_PARALLEL = 0);
     bit clk, resetn;
     always #1 clk = !clk;
     int test_id, wait_count;
@@ -12,7 +14,11 @@ module tb_dual;
     wire [31:0] addr, pc0, pc1, trap_pc, cause, value0, value1;
     wire [4:0] rd0, rd1;
     wire dv = wait_count == 1;
-    core #(.FETCH64(1), .ISSUE_WIDTH(2), .BUS_ERR_EN(1)) dut (
+    core #(.MUL_FAST_WB(MUL_FAST_WB), .IBUF_SPARSE(IBUF_SPARSE),
+           .DBG_PARALLEL(DBG_PARALLEL), .INSTRET_FAST(INSTRET_FAST),
+           .TRIGGER_EARLY(TRIGGER_EARLY), .STALL_PARALLEL(STALL_PARALLEL),
+           .Y_CARRY_SELECT(Y_CARRY_SELECT), .PIPELINED_BTB(PIPELINED_BTB), .RF_LATCH(RF_LATCH), .IBUF_LATCH(IBUF_LATCH),
+           .FETCH64(1), .ISSUE_WIDTH(2), .BUS_ERR_EN(1)) dut (
         .clk(clk), .resetn(resetn), .reset_pc(0),
         .i_req(req), .i_addr(addr), .i_gnt(1'b1), .i_rvalid(valid), .i_rdata(data), .i_err(fault),
         .d_req(dreq), .d_we(dwe), .d_gnt(1'b1), .d_rvalid(dv), .d_rdata(32'd9),

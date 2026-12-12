@@ -43,7 +43,8 @@ module csr #(
     // mstatus.MIE / mie: mepc = interrupted PC, mcause = NMI_CAUSE, entry through mtvec.
     // Further NMIs are held pending until the handler executes mret.
     parameter NMI_EN = 0,
-    parameter [31:0] NMI_CAUSE = 32'h8000_0010
+    parameter [31:0] NMI_CAUSE = 32'h8000_0010,
+    parameter integer INSTRET_FAST = 0
 ) (
     input             clk,
     input             resetn,
@@ -146,10 +147,22 @@ module csr #(
     // Counters
     reg [63:0] cycle_cnt;
     reg [63:0] instret_cnt;
+    // Precompute both directions independently of late issue/rollback.
+    // A pair always steps the upper 63 bits. A single toggles bit 0
+    // and steps the upper bits only on carry or borrow.
+    wire [62:0] instret_up = instret_cnt[63:1] + 63'd1;
+    wire [62:0] instret_down = instret_cnt[63:1] - 63'd1;
+    wire [63:0] instret_inc = INSTRET_FAST != 0 ?
+        {(retire_pair || instret_cnt[0]) ? instret_up : instret_cnt[63:1],
+         instret_cnt[0] ^ !retire_pair} :
+        instret_cnt + (retire_pair ? 64'd2 : 64'd1);
+    wire [63:0] instret_dec = INSTRET_FAST != 0 ?
+        {(undo_pair || !instret_cnt[0]) ? instret_down : instret_cnt[63:1],
+         instret_cnt[0] ^ !undo_pair} :
+        instret_cnt - (undo_pair ? 64'd2 : 64'd1);
     reg [2:0] mcountinhibit;
 
     reg [31:0] new_val;
-    integer pmp_i;
 
     // PMP configuration is WARL: reserved bits read zero and W without R
     // is mapped to no permissions, matching the reference implementation.
@@ -228,7 +241,6 @@ module csr #(
     // wires instead of a function: Verilator 5.040 hits an internal V3Gate assertion
     // on the function form (ERRATA-0026).
     wire [2:0] pmp_idx_raddr   = csr_raddr[2:0];
-    wire [2:0] pmp_idx_waddr   = csr_waddr[2:0];
     wire [2:0] pmp_idx_dbg_w   = debug_csr_waddr[2:0];
 
     // v1.2: packed pmpcfg words as continuous assigns. The former pmpcfg-read
@@ -367,8 +379,41 @@ module csr #(
     assign trigger_debug_csr_wdata = debug_csr_wdata;
 
     // -------------------------------------------------------------------------
-    // 4. Sync write logic (CSR* 指令、trap 進入/退出、counter increment)
-    // -------------------------------------------------------------------------
+    // Counter half writes override just that half of the stepped value.
+    wire [63:0] cycle_next = mcountinhibit[0] ? cycle_cnt : cycle_cnt + 64'd1;
+    wire [63:0] instret_next = mcountinhibit[2] ? instret_cnt :
+                               instr_retired ? instret_inc :
+                               instr_unretire ? instret_dec : instret_cnt;
+
+    // PMP permissions and TOR locks use pre-edge state. Decode independently
+    // per entry so simultaneous debugger and machine writes to different
+    // entries are preserved. A debugger write wins for the same entry.
+    generate for (genvar i = 0; i < 8; i = i + 1) begin : g_pmp_write
+        localparam [11:0] CFG_ADDR = (i < 4) ? `CSR_PMPCFG0 : `CSR_PMPCFG1;
+        localparam [11:0] ADDR = `CSR_PMPADDR0 + i;
+        localparam integer LO = (i % 4) * 8;
+        always @(posedge clk) begin
+            if (!resetn) begin
+                pmpcfg_r[i] <= 8'b0;
+                pmpaddr_r[i] <= 32'b0;
+            end else if (i < PMP_ENTRIES) begin
+                if (!pmpcfg_r[i][7]) begin
+                    if (debug_csr_we && debug_csr_waddr == CFG_ADDR)
+                        pmpcfg_r[i] <= pmpcfg_warl(debug_csr_wdata[LO +: 8]);
+                    else if (csr_we && csr_waddr == CFG_ADDR)
+                        pmpcfg_r[i] <= pmpcfg_warl(new_val[LO +: 8]);
+                end
+                if (!pmpaddr_locked(i[2:0])) begin
+                    if (debug_csr_we && debug_csr_waddr == ADDR)
+                        pmpaddr_r[i] <= debug_csr_wdata;
+                    else if (csr_we && csr_waddr == ADDR)
+                        pmpaddr_r[i] <= new_val;
+                end
+            end
+        end
+    end endgenerate
+
+    // 4. Synchronous register updates
     always @(posedge clk) begin
         if (!resetn) begin
             mie_meie     <= 1'b0;
@@ -392,143 +437,99 @@ module csr #(
             cycle_cnt    <= 64'b0;
             instret_cnt  <= 64'b0;
             mcountinhibit <= 3'b0;
-            for (pmp_i = 0; pmp_i < 8; pmp_i = pmp_i + 1) begin
-                pmpcfg_r[pmp_i]  <= 8'h00;
-                pmpaddr_r[pmp_i] <= 32'h0;
-            end
         end else begin
-            // 4.1 cycle 永遠 +1 (CSR write 不影響)
-            if (!mcountinhibit[0]) cycle_cnt <= cycle_cnt + 1'b1;
+            if (csr_we && csr_waddr == 12'hb00)
+                cycle_cnt <= {cycle_next[63:32], new_val};
+            else if (csr_we && csr_waddr == 12'hb80)
+                cycle_cnt <= {new_val, cycle_next[31:0]};
+            else
+                cycle_cnt <= cycle_next;
 
-            // 4.2 instret 在每條完成 +1
-            if (instr_retired && !mcountinhibit[2])
-                instret_cnt <= instret_cnt + (retire_pair ? 64'd2 : 64'd1);
-            else if (instr_unretire && !mcountinhibit[2])
-                instret_cnt <= instret_cnt - (undo_pair ? 64'd2 : 64'd1);
+            if (csr_we && csr_waddr == 12'hb02)
+                instret_cnt <= {instret_next[63:32], new_val};
+            else if (csr_we && csr_waddr == 12'hb82)
+                instret_cnt <= {new_val, instret_next[31:0]};
+            else
+                instret_cnt <= instret_next;
 
-            // 4.3 軟體 CSR 寫入 (CSR* 指令)
-            //     只 patch 對應位址的 register；RO 位址寫入忽略
-            if (csr_we) begin
-                case (csr_waddr)
-                    12'hb00: cycle_cnt[31:0] <= new_val;
-                    12'hb80: cycle_cnt[63:32] <= new_val;
-                    12'hb02: instret_cnt[31:0] <= new_val;
-                    12'hb82: instret_cnt[63:32] <= new_val;
-                    12'h320: mcountinhibit <= new_val[2:0] & 3'b101;
-                    `CSR_MSTATUS : begin
-                        mstatus_mie  <= new_val[`MSTATUS_MIE_BIT];
-                        mstatus_mpie <= new_val[`MSTATUS_MPIE_BIT];
-                        // mstatus.MPP is read-only WARL=M (M-only hart, ADR-0015): write ignored
-                    end
-                    `CSR_MIE     : begin
-                        mie_meie <= new_val[`MIE_MEIE_BIT];
-                        mie_mtie <= new_val[`MIE_MTIE_BIT];   // ADR-0019
-                        mie_msie <= new_val[`MIE_MSIE_BIT];   // ADR-0019
-                    end
-                    `CSR_MTVEC   : mtvec_base  <= new_val[31:2];
-                    `CSR_MSCRATCH: mscratch    <= new_val;
-                    `CSR_MEPC    : mepc_reg    <= {new_val[31:1], 1'b0};
-                    `CSR_MCAUSE  : mcause_reg  <= new_val;
-                    `CSR_MTVAL   : mtval_reg   <= new_val;
-                    `CSR_PMPCFG0: if (PMP_ENTRIES != 0) begin
-                        for (pmp_i = 0; pmp_i < 4; pmp_i = pmp_i + 1)
-                            if (!pmpcfg_r[pmp_i][7])
-                                pmpcfg_r[pmp_i] <= pmpcfg_warl(new_val[pmp_i*8 +: 8]);
-                    end
-                    `CSR_PMPCFG1: if (PMP_ENTRIES > 4) begin
-                        for (pmp_i = 0; pmp_i < 4; pmp_i = pmp_i + 1)
-                            if (!pmpcfg_r[pmp_i + 4][7])
-                                pmpcfg_r[pmp_i + 4] <= pmpcfg_warl(new_val[pmp_i*8 +: 8]);
-                    end
-                    `CSR_PMPADDR0,
-                    `CSR_PMPADDR1,
-                    `CSR_PMPADDR2,
-                    `CSR_PMPADDR3,
-                    `CSR_PMPADDR4,
-                    `CSR_PMPADDR5,
-                    `CSR_PMPADDR6,
-                    `CSR_PMPADDR7: if (is_pmpaddr_csr(csr_waddr) &&
-                                       !pmpaddr_locked(pmp_idx_waddr)) begin
-                        pmpaddr_r[pmp_idx_waddr] <= new_val;
-                    end
-                    // dcsr / dpc / dscratch: an M-mode CSR instruction on them is illegal in m1b (no
-                    // program buffer); the debugger writes them through debug_csr_* below.
-                    // 其他 (MIP / counters / unknown) 忽略
-                    /* verilator coverage_off */ // waiver: CS-COV-1: writes to unlisted or read-only CSR addresses trap before reaching here; unreachable for legal traffic
-                    default      : ;
-                    // verilator coverage_on
-                endcase
-            end
+            if (csr_we && csr_waddr == 12'h320)
+                mcountinhibit <= new_val[2:0] & 3'b101;
 
-            if (debug_csr_we) begin
-                case (debug_csr_waddr)
-                    `CSR_MSTATUS : begin
-                        mstatus_mie  <= debug_csr_wdata[`MSTATUS_MIE_BIT];
-                        mstatus_mpie <= debug_csr_wdata[`MSTATUS_MPIE_BIT];
-                    end
-                    `CSR_MIE     : begin
-                        mie_meie <= debug_csr_wdata[`MIE_MEIE_BIT];
-                        mie_mtie <= debug_csr_wdata[`MIE_MTIE_BIT];
-                        mie_msie <= debug_csr_wdata[`MIE_MSIE_BIT];
-                    end
-                    `CSR_MTVEC   : mtvec_base  <= debug_csr_wdata[31:2];
-                    `CSR_MSCRATCH: mscratch    <= debug_csr_wdata;
-                    `CSR_MEPC    : mepc_reg    <= {debug_csr_wdata[31:1], 1'b0};
-                    `CSR_MCAUSE  : mcause_reg  <= debug_csr_wdata;
-                    `CSR_MTVAL   : mtval_reg   <= debug_csr_wdata;
-                    `CSR_DPC     : dpc_reg     <= {debug_csr_wdata[31:1], 1'b0};
-                    `CSR_DSCRATCH0: dscratch0_reg <= debug_csr_wdata;
-                    `CSR_DSCRATCH1: dscratch1_reg <= debug_csr_wdata;
-                    `CSR_PMPCFG0: if (PMP_ENTRIES != 0) begin
-                        for (pmp_i = 0; pmp_i < 4; pmp_i = pmp_i + 1)
-                            if (!pmpcfg_r[pmp_i][7])
-                                pmpcfg_r[pmp_i] <= pmpcfg_warl(debug_csr_wdata[pmp_i*8 +: 8]);
-                    end
-                    `CSR_PMPCFG1: if (PMP_ENTRIES > 4) begin
-                        for (pmp_i = 0; pmp_i < 4; pmp_i = pmp_i + 1)
-                            if (!pmpcfg_r[pmp_i + 4][7])
-                                pmpcfg_r[pmp_i + 4] <= pmpcfg_warl(debug_csr_wdata[pmp_i*8 +: 8]);
-                    end
-                    `CSR_PMPADDR0,
-                    `CSR_PMPADDR1,
-                    `CSR_PMPADDR2,
-                    `CSR_PMPADDR3,
-                    `CSR_PMPADDR4,
-                    `CSR_PMPADDR5,
-                    `CSR_PMPADDR6,
-                    `CSR_PMPADDR7: if (is_pmpaddr_csr(debug_csr_waddr) &&
-                                       !pmpaddr_locked(pmp_idx_dbg_w)) begin
-                        pmpaddr_r[pmp_idx_dbg_w] <= debug_csr_wdata;
-                    end
-                    `CSR_DCSR    : begin
-                        dcsr_ebreakm_reg <= debug_csr_wdata[15];
-                        dcsr_cause_reg   <= debug_csr_wdata[8:6];
-                        dcsr_step_reg    <= debug_csr_wdata[2];
-                        dcsr_stepie_reg  <= debug_csr_wdata[11];
-                    end
-                    default: ;
-                endcase
-            end
-
-            // 4.4 硬體 trap entry / exit
-            //     core.v 保證 trap_enter / trap_exit / csr_we 三者互斥；
-            //     不過 trap_enter 在源碼順序上放在 csr_we 後面，
-            //     就算同 cycle 都 fire 也是 trap_enter 路徑的 NBA 寫贏。
+            // Trap entry and return take precedence over register writes.
             if (trap_enter) begin
-                mepc_reg     <= trap_pc;
-                mcause_reg   <= trap_cause;
-                mtval_reg    <= trap_mtval;
                 mstatus_mpie <= mstatus_mie;
                 mstatus_mie  <= 1'b0;
             end else if (trap_exit) begin
                 mstatus_mie  <= mstatus_mpie;
-                mstatus_mpie <= 1'b1;            // spec: MPIE <- 1 after mret
+                mstatus_mpie <= 1'b1;
+            end else if (debug_csr_we && debug_csr_waddr == `CSR_MSTATUS) begin
+                mstatus_mie  <= debug_csr_wdata[`MSTATUS_MIE_BIT];
+                mstatus_mpie <= debug_csr_wdata[`MSTATUS_MPIE_BIT];
+            end else if (csr_we && csr_waddr == `CSR_MSTATUS) begin
+                mstatus_mie  <= new_val[`MSTATUS_MIE_BIT];
+                mstatus_mpie <= new_val[`MSTATUS_MPIE_BIT];
             end
 
-            if (debug_halt_enter) begin
-                dpc_reg         <= {debug_halt_pc[31:1], 1'b0};
-                dcsr_cause_reg  <= debug_halt_cause;
+            if (debug_csr_we && debug_csr_waddr == `CSR_MIE) begin
+                mie_meie <= debug_csr_wdata[`MIE_MEIE_BIT];
+                mie_mtie <= debug_csr_wdata[`MIE_MTIE_BIT];
+                mie_msie <= debug_csr_wdata[`MIE_MSIE_BIT];
+            end else if (csr_we && csr_waddr == `CSR_MIE) begin
+                mie_meie <= new_val[`MIE_MEIE_BIT];
+                mie_mtie <= new_val[`MIE_MTIE_BIT];
+                mie_msie <= new_val[`MIE_MSIE_BIT];
             end
+
+            if (debug_csr_we && debug_csr_waddr == `CSR_MTVEC)
+                mtvec_base <= debug_csr_wdata[31:2];
+            else if (csr_we && csr_waddr == `CSR_MTVEC)
+                mtvec_base <= new_val[31:2];
+
+            if (debug_csr_we && debug_csr_waddr == `CSR_MSCRATCH)
+                mscratch <= debug_csr_wdata;
+            else if (csr_we && csr_waddr == `CSR_MSCRATCH)
+                mscratch <= new_val;
+
+            if (trap_enter)
+                mepc_reg <= trap_pc;
+            else if (debug_csr_we && debug_csr_waddr == `CSR_MEPC)
+                mepc_reg <= {debug_csr_wdata[31:1], 1'b0};
+            else if (csr_we && csr_waddr == `CSR_MEPC)
+                mepc_reg <= {new_val[31:1], 1'b0};
+
+            if (trap_enter)
+                mcause_reg <= trap_cause;
+            else if (debug_csr_we && debug_csr_waddr == `CSR_MCAUSE)
+                mcause_reg <= debug_csr_wdata;
+            else if (csr_we && csr_waddr == `CSR_MCAUSE)
+                mcause_reg <= new_val;
+
+            if (trap_enter)
+                mtval_reg <= trap_mtval;
+            else if (debug_csr_we && debug_csr_waddr == `CSR_MTVAL)
+                mtval_reg <= debug_csr_wdata;
+            else if (csr_we && csr_waddr == `CSR_MTVAL)
+                mtval_reg <= new_val;
+
+            if (debug_halt_enter)
+                dpc_reg <= {debug_halt_pc[31:1], 1'b0};
+            else if (debug_csr_we && debug_csr_waddr == `CSR_DPC)
+                dpc_reg <= {debug_csr_wdata[31:1], 1'b0};
+
+            if (debug_halt_enter)
+                dcsr_cause_reg <= debug_halt_cause;
+            else if (debug_csr_we && debug_csr_waddr == `CSR_DCSR)
+                dcsr_cause_reg <= debug_csr_wdata[8:6];
+
+            if (debug_csr_we && debug_csr_waddr == `CSR_DCSR) begin
+                dcsr_ebreakm_reg <= debug_csr_wdata[15];
+                dcsr_step_reg    <= debug_csr_wdata[2];
+                dcsr_stepie_reg  <= debug_csr_wdata[11];
+            end
+            if (debug_csr_we && debug_csr_waddr == `CSR_DSCRATCH0)
+                dscratch0_reg <= debug_csr_wdata;
+            if (debug_csr_we && debug_csr_waddr == `CSR_DSCRATCH1)
+                dscratch1_reg <= debug_csr_wdata;
 
             // 4.5 ext_pending 三優先級邏輯 (trap_enter > pulse > hold)
             //     - trap_enter → clear (hardware ack)

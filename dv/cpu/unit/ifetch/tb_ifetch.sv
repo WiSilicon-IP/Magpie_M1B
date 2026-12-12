@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-WiSilicon-Proprietary
 // Inject faults on each side of a word or block boundary. Use actual CSR
 // writes for the locked NA4 PMP case. No peripheral may see an MMIO fetch.
-module tb_ifetch;
+module tb_ifetch #(parameter integer RF_LATCH = 0, IBUF_LATCH = 0, Y_CARRY_SELECT = 0, PIPELINED_BTB = 0,
+    MUL_FAST_WB = 0, IBUF_SPARSE = 0, DBG_PARALLEL = 0, INSTRET_FAST = 0,
+    TRIGGER_EARLY = 0, STALL_PARALLEL = 0);
     bit clk, resetn;
     always #1 clk = !clk;
     int test_id;
@@ -19,7 +21,11 @@ module tb_ifetch;
 `else
     localparam ISSUE = 1;
 `endif
-    core #(.ISSUE_WIDTH(ISSUE), .FETCH64(1), .BUS_ERR_EN(1), .PMP_ENTRIES(4), .USE_RESET_PC_PIN(1)) dut (
+    core #(.MUL_FAST_WB(MUL_FAST_WB), .IBUF_SPARSE(IBUF_SPARSE),
+           .DBG_PARALLEL(DBG_PARALLEL), .INSTRET_FAST(INSTRET_FAST),
+           .TRIGGER_EARLY(TRIGGER_EARLY), .STALL_PARALLEL(STALL_PARALLEL),
+           .Y_CARRY_SELECT(Y_CARRY_SELECT), .PIPELINED_BTB(PIPELINED_BTB), .RF_LATCH(RF_LATCH), .IBUF_LATCH(IBUF_LATCH),
+           .ISSUE_WIDTH(ISSUE), .FETCH64(1), .BUS_ERR_EN(1), .PMP_ENTRIES(4), .USE_RESET_PC_PIN(1)) dut (
         .clk(clk), .resetn(resetn), .reset_pc(start_pc),
         .i_req(req), .i_gnt(grant), .i_addr(addr), .i_rvalid(valid), .i_rdata(data), .i_err(err),
         .d_req(d_req), .d_gnt(1'b0), .d_rvalid(1'b0), .d_rdata('0), .d_err(1'b0),
