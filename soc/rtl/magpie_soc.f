@@ -18,6 +18,7 @@ ip/bus/axi2apb/rtl/axi2apb.v
 -f ip/periph/apb_spi/rtl/apb_spi.f
 -f ip/periph/apb_can/rtl/apb_can.f
 -f ip/periph/xip_qspi/rtl/xip_qspi.f
+soc/rtl/soc_ifetch64.v
 soc/rtl/soc_mem.v
 -f ip/sys/soc_mem/rtl/soc_mem_t28.f
 soc/rtl/soc_rstgen.v

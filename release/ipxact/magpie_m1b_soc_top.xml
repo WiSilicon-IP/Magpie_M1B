@@ -4002,6 +4002,10 @@
         <spirit:value spirit:id="MODELPARAM_VALUE.SRAM_WORDS">32768</spirit:value>
       </spirit:modelParameter>
       <spirit:modelParameter>
+        <spirit:name>FETCH64</spirit:name>
+        <spirit:value spirit:id="MODELPARAM_VALUE.FETCH64">0</spirit:value>
+      </spirit:modelParameter>
+      <spirit:modelParameter>
         <spirit:name>MEM_READ_LATENCY</spirit:name>
         <spirit:value spirit:id="MODELPARAM_VALUE.MEM_READ_LATENCY">0</spirit:value>
       </spirit:modelParameter>
@@ -4140,6 +4144,14 @@
       </spirit:file>
       <spirit:file>
         <spirit:name>../../rtl/fetch.v</spirit:name>
+        <spirit:fileType>verilogSource</spirit:fileType>
+      </spirit:file>
+      <spirit:file>
+        <spirit:name>../../rtl/p2/align2.v</spirit:name>
+        <spirit:fileType>verilogSource</spirit:fileType>
+      </spirit:file>
+      <spirit:file>
+        <spirit:name>../../rtl/p2/m1b_fetch64.v</spirit:name>
         <spirit:fileType>verilogSource</spirit:fileType>
       </spirit:file>
       <spirit:file>
@@ -4308,6 +4320,10 @@
       </spirit:file>
       <spirit:file>
         <spirit:name>../../ip/periph/xip_qspi/rtl/xip_qspi.v</spirit:name>
+        <spirit:fileType>verilogSource</spirit:fileType>
+      </spirit:file>
+      <spirit:file>
+        <spirit:name>../../soc/rtl/soc_ifetch64.v</spirit:name>
         <spirit:fileType>verilogSource</spirit:fileType>
       </spirit:file>
       <spirit:file>

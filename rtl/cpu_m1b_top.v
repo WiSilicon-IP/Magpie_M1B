@@ -23,6 +23,7 @@ module cpu_m1b_top #(
     parameter [31:0] NMI_CAUSE       = 32'h8000_0010,
     parameter [31:0] MIMPID          = 32'h0002_0000,   // M1B P2.0
     parameter        BUS_ERR_EN      = 0,     // 1: bus errors are precise access faults
+    parameter integer FETCH64 = 0,
     parameter integer BTB_ENTRIES    = 16,
     parameter        BP_EXTERNAL     = 0      // 1: lockstep shadow (prediction from bp_ext_*)
 ) (
@@ -36,8 +37,8 @@ module cpu_m1b_top #(
     output wire [31:0] ibus_addr,
     input  wire        ibus_gnt,
     input  wire        ibus_ready,
-    input  wire [31:0] ibus_rdata,
-    input  wire        ibus_err,
+    input  wire [32*(1+FETCH64)-1:0] ibus_rdata,
+    input  wire [FETCH64:0] ibus_err,
     // data bus (pipelined)
     output wire        dbus_req,
     output wire [31:0] dbus_addr,
@@ -84,7 +85,7 @@ module cpu_m1b_top #(
     wire        d_we_w;
     wire [ 3:0] d_be_w;
 
-    core #(.RESET_PC(RESET_PC), .BTB_ENTRIES(BTB_ENTRIES), .BUS_ERR_EN(BUS_ERR_EN),
+    core #(.FETCH64(FETCH64), .RESET_PC(RESET_PC), .BTB_ENTRIES(BTB_ENTRIES), .BUS_ERR_EN(BUS_ERR_EN),
               .PMP_ENTRIES(PMP_ENTRIES), .PMP_GRANULARITY(PMP_GRANULARITY), .RV32A(RV32A),
               .DEBUG_EN(1), .NMI_EN(NMI_EN), .NMI_CAUSE(NMI_CAUSE), .USE_RESET_PC_PIN(1), .MIMPID(MIMPID),
               .BP_EXTERNAL(BP_EXTERNAL)) u_core (

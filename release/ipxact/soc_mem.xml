@@ -72,6 +72,16 @@
         </spirit:wire>
       </spirit:port>
       <spirit:port>
+        <spirit:name>rdata_hi</spirit:name>
+        <spirit:wire>
+          <spirit:direction>out</spirit:direction>
+          <spirit:vector>
+            <spirit:left>31</spirit:left>
+            <spirit:right>0</spirit:right>
+          </spirit:vector>
+        </spirit:wire>
+      </spirit:port>
+      <spirit:port>
         <spirit:name>err</spirit:name>
         <spirit:wire>
           <spirit:direction>out</spirit:direction>
@@ -79,6 +89,10 @@
       </spirit:port>
     </spirit:ports>
     <spirit:modelParameters>
+      <spirit:modelParameter>
+        <spirit:name>SYNC_PAIR</spirit:name>
+        <spirit:value spirit:id="MODELPARAM_VALUE.SYNC_PAIR">0</spirit:value>
+      </spirit:modelParameter>
       <spirit:modelParameter>
         <spirit:name>WORDS</spirit:name>
         <spirit:value spirit:id="MODELPARAM_VALUE.WORDS">4096</spirit:value>

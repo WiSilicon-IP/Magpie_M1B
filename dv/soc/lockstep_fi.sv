@@ -10,7 +10,7 @@
 `define M  tb_magpie_soc.dut.u_cpu.u_core
 `define S  tb_magpie_soc.dut.g_lockstep.u_lockstep.u_shadow.u_core
 `define L  tb_magpie_soc.dut.g_lockstep.u_lockstep
-`define BP `M.g_btb.u_bp_fa
+`define BP `M.g_word.g_btb.u_bp_fa
 module lockstep_fi;
     integer fi_t = -1, fi_sel = 0, fi_bit = 0, fi_idx = 1, cyc = 0;
     reg [31:0] m32;
@@ -26,7 +26,7 @@ module lockstep_fi;
             #1;
             m32 = 32'h1 << (fi_bit % 32);
             case (fi_sel)
-                0:  `M.u_fetch.fa       = `M.u_fetch.fa ^ m32[29:0];
+                0:  `M.g_word.u_fetch.fa       = `M.g_word.u_fetch.fa ^ m32[29:0];
                 1:  `M.w_result         = `M.w_result ^ m32;
                 2:  `M.u_rf.regs[1 + fi_idx % 31] = `M.u_rf.regs[1 + fi_idx % 31] ^ m32;
                 3:  `M.x_pc             = `M.x_pc ^ m32;
@@ -38,7 +38,7 @@ module lockstep_fi;
                 9:  `BP.cnt[fi_idx % 16]    = `BP.cnt[fi_idx % 16] ^ 2'b10;
                 10: `BP.valid[fi_idx % 16]  = ~`BP.valid[fi_idx % 16];
                 11: `BP.tag[fi_idx % 16]    = `BP.tag[fi_idx % 16] ^ m32;
-                12: `S.u_fetch.fa       = `S.u_fetch.fa ^ m32[29:0];
+                12: `S.g_word.u_fetch.fa       = `S.g_word.u_fetch.fa ^ m32[29:0];
                 13: `S.w_result         = `S.w_result ^ m32;
                 14: `S.u_rf.regs[1 + fi_idx % 31] = `S.u_rf.regs[1 + fi_idx % 31] ^ m32;
                 15: `S.x_pc             = `S.x_pc ^ m32;

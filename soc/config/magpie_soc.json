@@ -28,6 +28,7 @@
       "SRAM_HEX": "\"\"",
       "ROM_WORDS": "4096",
       "SRAM_WORDS": "32768",
+      "FETCH64": "0",
       "MEM_READ_LATENCY": "0",
       "RV32A": "0",
       "PMP_ENTRIES": "0",
@@ -1315,6 +1316,8 @@
       "rtl/ras.v",
       "rtl/bp_fa.v",
       "rtl/fetch.v",
+      "rtl/p2/align2.v",
+      "rtl/p2/m1b_fetch64.v",
       "rtl/core.v",
       "rtl/cpu_m1b_top.v",
       "rtl/cpu_m1b_lockstep.v",
@@ -1357,6 +1360,7 @@
       "ip/periph/xip_qspi/rtl/xip_qspi_ctrl.v",
       "ip/periph/xip_qspi/rtl/xip_qspi_axi.v",
       "ip/periph/xip_qspi/rtl/xip_qspi.v",
+      "soc/rtl/soc_ifetch64.v",
       "soc/rtl/soc_mem.v",
       "ip/sys/soc_mem/rtl/magpie_spram_model.v",
       "ip/sys/soc_mem/rtl/soc_mem_t28.v",
@@ -1421,6 +1425,10 @@
         "instance": "u_rom",
         "parameters": [
           [
+            "SYNC_PAIR",
+            "WIDE_MEM"
+          ],
+          [
             "WORDS",
             "ROM_WORDS"
           ],
@@ -1438,6 +1446,10 @@
         "component": "soc_mem",
         "instance": "u_sram",
         "parameters": [
+          [
+            "SYNC_PAIR",
+            "WIDE_MEM"
+          ],
           [
             "WORDS",
             "SRAM_WORDS"

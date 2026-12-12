@@ -27,6 +27,7 @@
 module core #(
     parameter [31:0]  RESET_PC     = 32'h0000_0000,
     parameter integer ISSUE_WIDTH  = 1,          // phase 1 supports 1 only
+    parameter integer FETCH64 = 0,
     parameter integer BTB_ENTRIES  = 16,
     parameter integer FETCH_QDEPTH = 4,
     parameter         BUS_ERR_EN   = 0,          // 1: bus errors become precise access faults (M1A semantics)
@@ -50,8 +51,8 @@ module core #(
     output     [31:0] i_addr,
     input             i_gnt,
     input             i_rvalid,
-    input      [31:0] i_rdata,
-    input             i_err,       // with i_rvalid
+    input      [32*(1+FETCH64)-1:0] i_rdata,
+    input [FETCH64:0] i_err,       // with i_rvalid
     // data port
     output            d_req,
     output            d_we,
@@ -138,7 +139,7 @@ module core #(
     wire [11:0] trig_csr_waddr, trig_dbg_waddr;
     wire        trig_csr_we, trig_dbg_we;
     wire [ 8*8-1:0] pmp_cfg_flat;
-    wire        i_err_in = (BUS_ERR_EN != 0) ? i_err : 1'b0;
+    wire [FETCH64:0] i_err_in = (BUS_ERR_EN != 0) ? i_err : '0;
     wire        d_err_in = (BUS_ERR_EN != 0) ? d_err : 1'b0;
     wire        w_berr;                  // the access in W came back with a bus error (trap in W)
 
@@ -175,6 +176,7 @@ module core #(
     wire        fetch_en, fetch_idle;   // WFI: stop new fetches, wait for in-flight ones before clock gating
     reg  [31:1] bpu_pc, bpu_target;
 
+    generate if (FETCH64 == 0) begin : g_word
     fetch #(.QDEPTH(FETCH_QDEPTH), .HANDSHAKE(1)) u_fetch (
         .clk                (clk),
         .resetn             (resetn),
@@ -209,7 +211,7 @@ module core #(
         .idle               (fetch_idle)
     );
 
-    generate if (BP_EXTERNAL == 0) begin : g_btb
+    if (BP_EXTERNAL == 0) begin : g_btb
         bp_fa #(.ENTRIES(BTB_ENTRIES), .TAG_BITS(0)) u_bp_fa (
             .clk        (clk),
             .resetn     (resetn),
@@ -232,6 +234,71 @@ module core #(
         assign fa_target = bp_ext_target_i[31:1];
         wire _unused_upd = bpu_valid | bpu_len32 | bpu_taken | (|bpu_pc) | (|bpu_target) |
                            (|fd_lookup_word) | bp_ext_target_i[0];
+    end
+    end else begin : g_block
+        // Two banks, one prediction per word, with the original total budget.
+        // Remove PC[2] from the index since it selects the bank.
+        reg [31:1] next_pc, tail_target;
+        reg tail, no_predict;
+        wire restart = x_redirect || fd_refetch || fd_ras_redir;
+        wire [31:1] pc = x_redirect ? x_redirect_pc[31:1] :
+                         fd_refetch ? fd_pc[31:1] : fd_ras_redir ? ras_top[31:1] : next_pc;
+        wire is_tail = !restart && tail;
+        wire inhibit = restart ? (!x_redirect && fd_refetch) : no_predict;
+        wire [1:0] taken, slot, len32;
+        wire [31:1] target [0:1];
+        for (genvar b=0; b<2; b=b+1) begin : banks
+            bp_fa #(.ENTRIES(BTB_ENTRIES/2)) predictor (
+                .clk(clk), .resetn(resetn), .rd_word({1'b0,pc[31:3]}),
+                .rd_taken(taken[b]), .rd_slot(slot[b]), .rd_len32(len32[b]),
+                .rd_target(target[b]), .upd_valid(bpu_valid && bpu_pc[2] == b),
+                .upd_pc({1'b0,bpu_pc[31:3],bpu_pc[1]}), .upd_len32(bpu_len32),
+                .upd_taken(bpu_taken), .upd_target(bpu_target));
+        end
+        wire low = taken[0] && !pc[2] && slot[0] >= pc[1];
+        wire high = taken[1] && (!pc[2] || slot[1] >= pc[1]);
+        assign fa_taken = !inhibit && !is_tail && (low || high);
+        assign fa_slot = slot[!low];
+        assign fa_target = target[!low];
+        assign fa_len32 = len32[!low];
+        wire span = fa_taken && !low && fa_slot && fa_len32;
+        wire ready;
+        wire [1:0] valid, bad, compressed, pred;
+        assign fd_valid = valid[0] || bad[0];
+        assign fd_bad_span = bad[0];
+        assign fd_is16 = compressed[0];
+        assign fd_pred_taken = pred[0];
+        m1b_fetch64 #(.REDIRECT_PUSH(1)) u_fetch (
+            .clk(clk), .resetn(resetn), .flush(restart), .cmd_valid(fetch_en),
+            .cmd_ready(ready), .cmd_pc(pc), .cmd_tail(is_tail), .cmd_pred_taken(fa_taken),
+            .cmd_pred_slot({!low,fa_slot}), .cmd_pred_len32(fa_len32),
+            .cmd_pred_target({fa_target,1'b0}), .req(i_req), .addr(i_addr),
+            .gnt(i_gnt), .rvalid(i_rvalid), .rdata(i_rdata), .rerr(i_err_in),
+            .take_count({1'b0,fd_take}), .out_valid(valid), .out_bad_span(bad),
+            .out_pc0(fd_pc), .out_raw0(fd_instr), .out_is16(compressed),
+            .out_pred_taken(pred), .out_pred_target0(fd_pred_target),
+            .out_pc1(), .out_raw1(), .out_pred_target1(),
+            .err0(fd_err), .err_hi0(fd_err_hi), .idle(fetch_idle));
+        always @(posedge clk) begin
+            if (!resetn) begin
+                next_pc <= (USE_RESET_PC_PIN != 0) ? reset_pc[31:1] : RESET_PC[31:1];
+                no_predict <= 0;
+                tail <= 0;
+                tail_target <= 0;
+            end else if (ready && fetch_en) begin
+                next_pc <= is_tail ? tail_target : fa_taken && !span ? fa_target :
+                           {pc[31:3] + 29'd1,2'b00};
+                if (span) tail_target <= fa_target;
+                tail <= span;
+                no_predict <= 0;
+            end else if (restart) begin
+                next_pc <= pc;
+                tail <= 0;
+                no_predict <= inhibit;
+            end
+        end
+        if (FETCH64 != 1 || BP_EXTERNAL != 0 || FETCH_QDEPTH != 4 || BTB_ENTRIES < 4)
+            initial $fatal(1,"FETCH64 requires internal prediction, four credits and >=4 BTB entries");
     end endgenerate
     assign bp_pred_taken_o  = fa_taken;
     assign bp_pred_target_o = {fa_target, 1'b0};

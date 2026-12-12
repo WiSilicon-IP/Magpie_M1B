@@ -16,4 +16,6 @@ rtl/div.v
 rtl/ras.v
 rtl/bp_fa.v
 rtl/fetch.v
+rtl/p2/align2.v
+rtl/p2/m1b_fetch64.v
 rtl/core.v

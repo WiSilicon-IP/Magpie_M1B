@@ -7,6 +7,12 @@
 // Ibex resets to {boot_addr[31:8], 8'h80}: boot_addr = 0xFFFF_FF00 and the tb answers 0xFFFF_FF80 with
 // `jal x0, +0x80`, which wraps to 0x0, so the binary is unchanged.
 module tb_m1b_cm;
+`ifdef M1B_FETCH64
+    localparam WIDE = 1;
+`else
+    localparam WIDE = 0;
+`endif
+    localparam IW = 32*(1+WIDE);
     longint retired = 0;
     reg clk = 0, rst_n = 0; always #1 clk = ~clk;
     reg [31:0] rom  [0:16383];
@@ -14,7 +20,7 @@ module tb_m1b_cm;
     initial begin $readmemh("rom.hex", rom); end
 
     wire        i_req, d_req, d_we; wire [31:0] i_addr, d_addr, d_wdata; wire [3:0] d_be;
-    reg         i_rvalid = 0, d_rvalid = 0; reg [31:0] i_rdata, d_rdata;
+    reg         i_rvalid = 0, d_rvalid = 0; reg [IW-1:0] i_rdata; reg [31:0] d_rdata;
     function automatic [1:0] sel(input [31:0] a);   // 0 = ROM, 1 = SRAM, 2 = other
         sel = (a[31:16] == 16'h0000) ? 2'd0 : (a[31:17] == 15'h1000) ? 2'd1 : 2'd2;
     endfunction
@@ -28,7 +34,9 @@ module tb_m1b_cm;
         d_rvalid <= rst_n && d_gnt;
         if (rst_n) cyc <= cyc + 1;
         if (rst_n && i_req && !i_gnt) i_conf <= i_conf + 1;
-        if (i_gnt) i_rdata <= i_boot ? 32'h0800_006f : (isel == 0) ? rom[i_addr[15:2]] : (isel == 1) ? sram[i_addr[16:2]] : 32'h0;
+        if (i_gnt && WIDE) i_rdata <= (isel == 0) ? {rom[i_addr[15:2]+1],rom[i_addr[15:2]]} :
+                                      (isel == 1) ? {sram[i_addr[16:2]+1],sram[i_addr[16:2]]} : '0;
+        else if (i_gnt) i_rdata <= i_boot ? 32'h0800_006f : (isel == 0) ? rom[i_addr[15:2]] : (isel == 1) ? sram[i_addr[16:2]] : 32'h0;
         if (d_gnt) begin
             d_rdata <= (dsel == 0) ? rom[d_addr[15:2]] : (dsel == 1) ? sram[d_addr[16:2]] : 32'h0;
             if (d_we && dsel == 1) for (int b = 0; b < 4; b++) if (d_be[b]) sram[d_addr[16:2]][b*8 +: 8] <= d_wdata[b*8 +: 8];
@@ -45,14 +53,14 @@ module tb_m1b_cm;
     initial begin repeat (5) @(negedge clk); rst_n = 1; end   // away from the active edge (no race with port sampling)
 
     wire c_valid, t_valid, t_stop, core_wfi; wire [31:0] c_pc, c_insn, c_wdata, t_pc, t_cause; wire [4:0] c_rd;
-    core dut (
+    core #(.FETCH64(WIDE)) dut (
         .clk(clk), .resetn(rst_n),
-        .i_req(i_req), .i_addr(i_addr), .i_gnt(i_gnt), .i_rvalid(i_rvalid), .i_rdata(i_rdata),
+        .i_req(i_req), .i_addr(i_addr), .i_gnt(i_gnt), .i_rvalid(i_rvalid), .i_rdata(i_rdata), .i_err('0),
         .d_req(d_req), .d_we(d_we), .d_be(d_be), .d_addr(d_addr), .d_wdata(d_wdata),
         .d_gnt(d_gnt), .d_rvalid(d_rvalid), .d_rdata(d_rdata),
         .irq_external_pulse(1'b0), .mtip(1'b0), .msip(1'b0), .meip(1'b0),
         // tie-offs for feature builds (CM_VCS_EXTRA core parameters): no bus errors, NMI or debug requests
-        .i_err(1'b0), .d_err(1'b0), .nmi_i(1'b0), .reset_pc(32'h0),
+        .d_err(1'b0), .nmi_i(1'b0), .reset_pc(32'h0),
         .dm_halt_req(1'b0), .dm_resume_req(1'b0), .dm_acc_en(1'b0), .dm_acc_write(1'b0),
         .dm_acc_regno(16'h0), .dm_acc_wdata(32'h0),
         .bp_ext_taken_i(1'b0), .bp_ext_target_i(32'h0), .bp_ext_slot_i(1'b0), .bp_ext_len32_i(1'b0),
@@ -64,5 +72,53 @@ module tb_m1b_cm;
                  dut.fd_valid, dut.fd_pc, dut.fd_instr, dut.fd_take, dut.fd_bad_span, dut.x_valid, dut.x_pc, dut.x_adv, dut.x_redirect);
     always @(posedge clk) if (rst_n && c_valid) retired <= retired + 1;
     always @(posedge clk) if (rst_n && t_valid) $display("TRAP pc=%08x cause=%08x", t_pc, t_cause);
+    // Compare instruction order independently of bus timing. Store traces
+    // use a separate file because W retirement can coincide with an X store.
+    integer commits, stores;
+    bit measuring, trace_enable, first_store;
+    logic [31:0] start_stamp;
+    initial begin
+        trace_enable = $test$plusargs("TRACE_WINDOW");
+        if (trace_enable) begin
+            commits = $fopen("commits.txt","w");
+            stores = $fopen("stores.txt","w");
+            if (!commits || !stores) $fatal(1,"trace open failed");
+        end
+    end
+    always @(posedge clk) if (rst_n) begin
+        if (c_valid && (c_insn & 32'hfffff07f) == 32'hc0002073)
+        begin
+            measuring <= !measuring;
+            if (!measuring) begin
+                start_stamp <= c_wdata;
+                first_store <= 1;
+            end
+        end
+        if (trace_enable && measuring) begin
+            if (c_valid) $fdisplay(commits,"%08h %08h",c_pc,c_insn);
+            if (d_gnt && d_we) begin
+                // The benchmark saves rdcycle to start_time. Validate that
+                // value against this run before comparing the two traces.
+                if (first_store && d_addr == 32'h20000024 && d_be == 4'hf &&
+                    !$isunknown(start_stamp) && d_wdata === start_stamp)
+                    $fdisplay(stores,"%08h %h START_CYCLE",d_addr,d_be);
+                else
+                    $fdisplay(stores,"%08h %h %08h",d_addr,d_be,d_wdata);
+                first_store <= 0;
+            end
+        end
+    end
+    if (WIDE) begin : supply
+        longint heads=0, pairs=0, empty=0, redirects=0;
+        always @(posedge clk) if (rst_n && measuring) begin
+            if (dut.fd_take) begin
+                heads <= heads+1;
+                if (dut.g_block.valid[1]) pairs <= pairs+1;
+            end
+            if (dut.fx_open && !dut.fd_valid) empty <= empty+1;
+            if (dut.x_redirect) redirects <= redirects+1;
+        end
+        final $display("SUPPLY heads=%0d pairs=%0d empty=%0d redirects=%0d",heads,pairs,empty,redirects);
+    end
     final $display("M1B_CM retired=%0d", retired);
 endmodule

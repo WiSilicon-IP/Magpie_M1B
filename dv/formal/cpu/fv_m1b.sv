@@ -107,7 +107,7 @@ module fv_m1b #(
 `ifdef CHECK_FETCH
     always @* if (resetn) begin
         fetch_outstanding: assert (i_pending <= FETCH_QDEPTH);
-        fetch_credit: assert (i_pending + {1'b0, dut.u_fetch.q_cnt} <= FETCH_QDEPTH);
+        fetch_credit: assert (i_pending + {1'b0, dut.g_word.u_fetch.q_cnt} <= FETCH_QDEPTH);
     end
 `endif
 

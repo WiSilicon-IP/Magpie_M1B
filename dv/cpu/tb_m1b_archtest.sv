@@ -12,6 +12,12 @@
 // =============================================================================
 `timescale 1ns / 1ns
 module tb_m1b_archtest;
+`ifdef M1B_FETCH64
+    localparam WIDE = 1;
+`else
+    localparam WIDE = 0;
+`endif
+    localparam IW = 32*(1+WIDE);
     reg clk = 1'b0, resetn = 1'b0;
     always #5 clk = ~clk;
 
@@ -32,11 +38,11 @@ module tb_m1b_archtest;
     wire [ 3:0] d_be;
     wire [ 4:0] c_rd;
     reg         i_rvalid = 1'b0, d_rvalid = 1'b0;
-    reg  [31:0] i_rdata = 32'h0, d_rdata = 32'h0;
+    reg [IW-1:0] i_rdata = '0; reg [31:0] d_rdata = 32'h0;
 
-    core #(.RESET_PC(ELF_BASE)) dut (
+    core #(.FETCH64(WIDE), .RESET_PC(ELF_BASE)) dut (
         .clk(clk), .resetn(resetn),
-        .i_req(i_req), .i_addr(i_addr), .i_gnt(resetn), .i_rvalid(i_rvalid), .i_rdata(i_rdata),
+        .i_req(i_req), .i_addr(i_addr), .i_gnt(resetn), .i_rvalid(i_rvalid), .i_rdata(i_rdata), .i_err('0),
         .d_req(d_req), .d_we(d_we), .d_be(d_be), .d_addr(d_addr), .d_wdata(d_wdata),
         .d_gnt(resetn), .d_rvalid(d_rvalid), .d_rdata(d_rdata),
         .irq_external_pulse(1'b0), .mtip(1'b0), .msip(1'b0), .meip(1'b0),
@@ -47,7 +53,7 @@ module tb_m1b_archtest;
     // 1-cycle synchronous memory, both ports always granted
     always @(posedge clk) begin
         i_rvalid <= resetn && i_req;
-        if (resetn && i_req) i_rdata <= memory[widx(i_addr)];
+        if (resetn && i_req) i_rdata <= {memory[widx(i_addr+4)],memory[widx(i_addr)]};
         d_rvalid <= resetn && d_req;
         if (resetn && d_req) begin
             d_rdata <= memory[widx(d_addr)];

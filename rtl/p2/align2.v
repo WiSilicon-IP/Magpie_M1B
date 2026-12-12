@@ -18,8 +18,10 @@
 // head stays in place, including when a fault is oldest. flush (redirect)
 // cancels input/output handshakes and clears both the cursor and saved residue.
 // The producer discards wrong-path entries and supplies the new block_start.
-// Redirects derived from these outputs must be registered before driving flush.
-module align2 (
+// Default mode requires registered redirects when driven from these outputs.
+// Integrated mode keeps pre-edge outputs visible so a return can itself
+// redirect fetch. The flush still resets all state at the edge.
+module align2 #(parameter REDIRECT_PUSH = 0) (
     input             clk,
     input             resetn,
     input             flush,
@@ -80,7 +82,7 @@ module align2 (
                                  HERE + (is16[slot] ? 3'd1 : 3'd2);
     end endgenerate
 
-    wire active = resetn && !flush && block_valid;
+    wire active = resetn && (!flush || REDIRECT_PUSH != 0) && block_valid;
     wire [1:0] first = partial ? cursor : block_start;
     wire residue_bad = (block_pc != residue_base + 29'd1) ||
                        (block_tail != residue_taken) ||

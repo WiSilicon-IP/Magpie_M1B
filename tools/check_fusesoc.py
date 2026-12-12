@@ -57,11 +57,15 @@ def main():
     check('fetch64', 'lint', 'm1b_fetch64',
           {ROOT / 'rtl/p2/align2.v', ROOT / 'rtl/p2/m1b_fetch64.v'})
     check('core', 'lint', 'core', core)
+    check('core', 'lint64', 'core', core, FETCH64=1)
     check('top', 'lint', 'cpu_m1b_top', top)
+    check('top', 'lint64', 'cpu_m1b_top', top, FETCH64=1, BUS_ERR_EN=1)
     check('top', 'lint_dcls', 'cpu_m1b_dcls_top', top, LOCKSTEP=1)
     check('top', 'lint_axil', 'cpu_m1b_axil_top',
           top | {ROOT / 'rtl/axil_bridge.v', ROOT / 'rtl/cpu_m1b_axil_top.v'})
     check('soc', 'lint', 'magpie_m1b_soc_top', soc)
+    check('soc', 'lint64', 'magpie_m1b_soc_top', soc, FETCH64=1, BUS_ERR_EN=1,
+          MEM_READ_LATENCY=1, MEM_FASTPATH=1, FASTPATH_FETCH_REG=0)
     check('soc', 'lint_fast', 'magpie_m1b_soc_top', soc, MEM_READ_LATENCY=1,
           MEM_FASTPATH=1, FASTPATH_FETCH_REG=0, LOCKSTEP=1)
 

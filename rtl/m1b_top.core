@@ -20,6 +20,8 @@ filesets:
     file_type: systemVerilogSource
 
 parameters:
+  FETCH64: {datatype: int, paramtype: vlogparam}
+  BUS_ERR_EN: {datatype: int, paramtype: vlogparam}
   RV32A: {datatype: int, paramtype: vlogparam}
   PMP_ENTRIES: {datatype: int, paramtype: vlogparam}
   BTB_ENTRIES: {datatype: int, paramtype: vlogparam}
@@ -33,6 +35,14 @@ targets:
     filesets: [rtl]
     toplevel: cpu_m1b_top
     parameters: [RV32A, PMP_ENTRIES, BTB_ENTRIES]
+    flow: lint
+    flow_options:
+      tool: verilator
+      verilator_options: [-Wno-fatal]
+  lint64:
+    filesets: [rtl]
+    toplevel: cpu_m1b_top
+    parameters: [FETCH64=1, BUS_ERR_EN=1]
     flow: lint
     flow_options:
       tool: verilator

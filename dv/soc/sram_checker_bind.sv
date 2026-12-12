@@ -2,7 +2,7 @@
 // Copyright (c) 2026 WiSilicon. All rights reserved.
 // Magpie_M1B — see LICENSE for terms.
 // Bind to wrapper signals that are directly wired to each memory bank's pins.
-bind soc_mem sram_proto_checker #(.AW($clog2(WORDS)), .READ_LATENCY(0),
+bind soc_mem sram_proto_checker #(.AW($clog2(WORDS)), .READ_LATENCY(SYNC_PAIR),
  .READ_ONLY(READ_ONLY), .INIT_HEX(INIT_HEX), .INIT_WORDS(WORDS)) sram_check (
  .clk(clk), .reset(1'b0), .en(en), .wr(|wstrb), .addr(addr[$clog2(WORDS)+1:2]),
  .wdata(wdata), .rdata(rdata), .be(wstrb));

@@ -9,6 +9,7 @@
 // line, flow/apr). READ_ONLY=1: writes return reg_err (-> AXI SLVERR).
 // =============================================================================
 module soc_mem #(
+    parameter SYNC_PAIR = 0,
     parameter integer WORDS     = 4096,      // 16 KB
     parameter         READ_ONLY = 0,
     parameter         INIT_HEX  = ""
@@ -19,6 +20,7 @@ module soc_mem #(
     input  wire [3:0]  wstrb,
     input  wire [31:0] wdata,
     output wire [31:0] rdata,
+    output wire [31:0] rdata_hi,
     output wire        err
 );
     localparam integer IW = $clog2(WORDS);
@@ -30,7 +32,19 @@ module soc_mem #(
         if (INIT_HEX != "") $readmemh(INIT_HEX, mem);
     end
 
-    assign rdata = mem[idx];
+    generate if (SYNC_PAIR != 0) begin : g_pair
+        // One address per cycle. D and debug reads still select a single word.
+        reg [31:0] lo_q, hi_q;
+        always @(posedge clk) if (en) begin
+            lo_q <= mem[idx];
+            hi_q <= mem[idx | {{(IW-1){1'b0}},1'b1}];
+        end
+        assign rdata = lo_q;
+        assign rdata_hi = hi_q;
+    end else begin : g_comb
+        assign rdata = mem[idx];
+        assign rdata_hi = 0;
+    end endgenerate
     assign err   = is_write && (READ_ONLY != 0);
 
     always @(posedge clk) begin

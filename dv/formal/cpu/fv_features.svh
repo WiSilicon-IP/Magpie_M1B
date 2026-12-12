@@ -233,7 +233,7 @@
                                      (!i_accept || i_addr == {dut.x_pc_next[31:2], 2'b00})));
         pmp_target_request: assert (!(awaiting_f && !target_requested && i_accept) ||
                                     i_addr == {refetch_pc[31:2], 2'b00});
-        pmp_drops_prefetch: assert (!(awaiting_f && i_rvalid && old_fetches != 0) || !dut.u_fetch.push);
+        pmp_drops_prefetch: assert (!(awaiting_f && i_rvalid && old_fetches != 0) || !dut.g_word.u_fetch.push);
         pmp_fresh_instruction: assert (!awaiting_f ||
                                        (!dut.x_adv && (!dut.fd_take ||
                                         (target_returned && dut.fd_pc == refetch_pc))));

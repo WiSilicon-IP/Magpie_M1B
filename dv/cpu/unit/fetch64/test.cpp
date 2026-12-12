@@ -22,8 +22,8 @@ static void directed() {
     d.cmd_pc=3; d.cmd_pred_taken=1; d.cmd_pred_len32=1; d.cmd_pred_slot=3;
     d.cmd_pred_target=0x204; d.cmd_valid=1; d.cmd_tail=0; d.gnt=1; tick();
     d.cmd_pc=4; d.cmd_tail=1; d.cmd_pred_taken=0;
-    d.rvalid=1; d.rdata=0x0093000000000000ULL; tick();
-    d.cmd_valid=0; d.rdata=0x1234; tick();
+    d.rvalid=1; d.rerr = 0; d.rdata=0x0093000000000000ULL; tick();
+    d.cmd_valid=0; d.rerr = 0; d.rdata=0x1234; tick();
     d.rvalid=0; d.eval();
     check(d.out_valid==1 && d.out_pc0==6 && d.out_raw0==0x12340093 &&
           d.out_pred_taken==1 && d.out_pred_target0==0x204 && !d.out_bad_span);
@@ -45,7 +45,7 @@ static void random_test(unsigned width) {
         d.cmd_valid=!drain;
         d.cmd_pc=pc>>1; d.gnt=rng()%4!=0;
         d.rvalid=!reads.empty() && (drain || rng()%4!=0);
-        d.rdata=reads.empty()?0:reads.front().bits;
+        d.rerr = 0; d.rdata=reads.empty()?0:reads.front().bits;
         d.take_count=drain?width:rng()%(width+1);
         d.eval();
         const bool send=d.cmd_valid && !d.flush && reads.size()+queue.size()<4;

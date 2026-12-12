@@ -29,6 +29,7 @@ module magpie_m1b_soc_top #(
     parameter        SRAM_HEX   = "",
     parameter integer ROM_WORDS  = 4096,     // 16 KB
     parameter integer SRAM_WORDS = 32768,    // 128 KB
+    parameter integer FETCH64 = 0,
     parameter integer MEM_READ_LATENCY = 0,  // 1 when u_rom/u_sram are soc_mem_t28 (sync-read macros)
     parameter        RV32A       = 0,
     parameter        PMP_ENTRIES = 0,
@@ -282,14 +283,40 @@ module magpie_m1b_soc_top #(
     soc_icg u_cpu_icg (.clk_i(clk), .en_i(cpu_clk_en), .clk_o(cpu_clk));
 
     // CPU pins (pipelined buses; declared here so the lockstep checker can observe them)
-    wire        p_ibus_req, p_ibus_gnt, p_ibus_ready, p_ibus_err;
-    wire [31:0] p_ibus_addr, p_ibus_rdata;
+    wire p_ibus_req, p_ibus_gnt, p_ibus_ready;
+    wire [31:0] p_ibus_addr;
+    wire [32*(1+FETCH64)-1:0] p_ibus_rdata;
+    wire [FETCH64:0] p_ibus_err;
+    wire word_req, word_ready, word_gnt, word_err;
+    wire [31:0] word_addr, word_rdata, rom_hi, ram_hi;
+    // The synchronous behavioral model supplies two words per local read.
+    // ECC and legacy controllers keep the original 32-bit transaction size.
+    localparam WIDE_MEM = FETCH64 != 0 && BUS_PIPE && MEM_ECC == 0;
+    generate if (FETCH64 != 0) begin : g_if64
+        if (LOCKSTEP != 0 || BUS_ERR_EN == 0 || ROM_WORDS < 2 || SRAM_WORDS < 2)
+            initial $fatal(1,"FETCH64 needs LOCKSTEP=0, BUS_ERR_EN=1 and >=8-byte memories");
+        soc_ifetch64 #(.NATIVE(WIDE_MEM), .FLASH_XIP(FLASH_XIP),
+            .ROM_MASK(ROM_MASK), .SRAM_MASK(SRAM_MASK)) bridge (
+            .clk(cpu_clk), .resetn(sys_rst_n),
+            .req(p_ibus_req), .addr(p_ibus_addr), .gnt(p_ibus_gnt),
+            .valid(p_ibus_ready), .data(p_ibus_rdata), .err(p_ibus_err),
+            .bus_req(word_req), .bus_addr(word_addr), .bus_gnt(word_gnt),
+            .bus_valid(word_ready), .bus_data(word_rdata), .bus_err(word_err),
+            .rom_hi(rom_hi), .ram_hi(ram_hi));
+    end else begin : g_if32
+        assign word_req = p_ibus_req;
+        assign word_addr = p_ibus_addr;
+        assign p_ibus_gnt = word_gnt;
+        assign p_ibus_ready = word_ready;
+        assign p_ibus_rdata = word_rdata;
+        assign p_ibus_err = word_err;
+    end endgenerate
     wire        p_dbus_req, p_dbus_we, p_dbus_gnt, p_dbus_ready, p_dbus_err;
     wire [31:0] p_dbus_addr, p_dbus_wdata, p_dbus_rdata;
     wire [3:0]  p_dbus_wstrb;
 
     // CPU pins p_*: connected directly (BUS_PIPE) or through the adapters
-    cpu_m1b_top #(.RESET_PC(RESET_PC), .RV32A(RV32A), .PMP_ENTRIES(PMP_ENTRIES), .PMP_GRANULARITY(PMP_GRANULARITY),
+    cpu_m1b_top #(.FETCH64(FETCH64), .RESET_PC(RESET_PC), .RV32A(RV32A), .PMP_ENTRIES(PMP_ENTRIES), .PMP_GRANULARITY(PMP_GRANULARITY),
                .NMI_EN(SAFETY_NMI), .BUS_ERR_EN(BUS_ERR_EN)) u_cpu (
         .clk(cpu_clk), .resetn(sys_rst_n), .reset_pc(RESET_PC), .trap(trap), .core_wfi(core_wfi),
         .ibus_req(p_ibus_req), .ibus_addr(p_ibus_addr), .ibus_gnt(p_ibus_gnt), .ibus_ready(p_ibus_ready),
@@ -308,8 +335,8 @@ module magpie_m1b_soc_top #(
         .bp_ext_taken_i(1'b0), .bp_ext_target_i(32'h0), .bp_ext_slot_i(1'b0), .bp_ext_len32_i(1'b0)
     );
     generate if (BUS_PIPE) begin : g_bus_pipe
-        assign ibus_req = p_ibus_req;   assign ibus_addr = p_ibus_addr;  assign p_ibus_gnt = ibus_gnt;
-        assign p_ibus_ready = ibus_ready; assign p_ibus_rdata = ibus_rdata; assign p_ibus_err = ibus_err;
+        assign ibus_req = word_req;   assign ibus_addr = word_addr;  assign word_gnt = ibus_gnt;
+        assign word_ready = ibus_ready; assign word_rdata = ibus_rdata; assign word_err = ibus_err;
         assign dbus_req = p_dbus_req;   assign dbus_addr = p_dbus_addr;  assign dbus_we = p_dbus_we;
         assign dbus_wstrb = p_dbus_wstrb; assign dbus_wdata = p_dbus_wdata; assign p_dbus_gnt = dbus_gnt;
         assign p_dbus_ready = dbus_ready; assign p_dbus_rdata = dbus_rdata; assign p_dbus_err = dbus_err;
@@ -317,8 +344,8 @@ module magpie_m1b_soc_top #(
         // legacy held request towards the fast path (LAT0 / FETCH_REG) or the AXI bridge
         ibus_pipe2legacy u_iadapt (
             .clk(cpu_clk), .rst_n(sys_rst_n),
-            .m_req(p_ibus_req), .m_addr(p_ibus_addr), .m_gnt(p_ibus_gnt),
-            .m_rvalid(p_ibus_ready), .m_rdata(p_ibus_rdata), .m_err(p_ibus_err),
+            .m_req(word_req), .m_addr(word_addr), .m_gnt(word_gnt),
+            .m_rvalid(word_ready), .m_rdata(word_rdata), .m_err(word_err),
             .s_req(ibus_req), .s_addr(ibus_addr), .s_ready(ibus_ready), .s_rdata(ibus_rdata), .s_err(ibus_err));
         dbus_pipe2legacy u_dadapt (
             .clk(cpu_clk), .rst_n(sys_rst_n),
@@ -695,14 +722,14 @@ module magpie_m1b_soc_top #(
     //   0 -> soc_mem      (behavioural, combinational read)      hierarchy g_bmem.u_rom / u_sram
     //   1 -> soc_mem_t28  (28 nm sync-read macros or models,      hierarchy g_tmem.u_rom / u_sram
     //                      4 x 8192x32 SRAM banks, 1 x 4096x32 ROM; ip/sys/soc_mem)
-    generate if (MEM_READ_LATENCY == 0) begin : g_bmem
-        soc_mem #(.WORDS(ROM_WORDS), .READ_ONLY(1), .INIT_HEX(ROM_HEX)) u_rom (
+    generate if (MEM_READ_LATENCY == 0 || WIDE_MEM) begin : g_bmem
+        soc_mem #(.SYNC_PAIR(WIDE_MEM), .WORDS(ROM_WORDS), .READ_ONLY(1), .INIT_HEX(ROM_HEX)) u_rom (
             .clk(clk), .en(mm_en[0]), .addr(mm_addr[31:0]), .wstrb(mm_wstrb[3:0]), .wdata(mm_wdata[31:0]),
-            .rdata(mm_rdata[31:0]), .err(mm_err[0])
+            .rdata_hi(rom_hi), .rdata(mm_rdata[31:0]), .err(mm_err[0])
         );
-        soc_mem #(.WORDS(SRAM_WORDS), .READ_ONLY(0), .INIT_HEX(SRAM_HEX)) u_sram (
+        soc_mem #(.SYNC_PAIR(WIDE_MEM), .WORDS(SRAM_WORDS), .READ_ONLY(0), .INIT_HEX(SRAM_HEX)) u_sram (
             .clk(clk), .en(mm_en[1]), .addr(mm_addr[63:32]), .wstrb(mm_wstrb[7:4]), .wdata(mm_wdata[63:32]),
-            .rdata(mm_rdata[63:32]), .err(mm_err[1])
+            .rdata_hi(ram_hi), .rdata(mm_rdata[63:32]), .err(mm_err[1])
         );
     end else if (MEM_ECC == 0) begin : g_tmem
         soc_mem_t28 #(.WORDS(ROM_WORDS), .BANK_WORDS(ROM_WORDS), .READ_ONLY(1), .INIT_HEX(ROM_HEX)) u_rom (

@@ -31,6 +31,7 @@
       <spirit:instanceName>u_rom</spirit:instanceName>
       <spirit:componentRef spirit:library="magpie_m1b" spirit:name="soc_mem" spirit:vendor="wisilicon.com" spirit:version="1.0"/>
       <spirit:configurableElementValues>
+        <spirit:configurableElementValue spirit:referenceId="MODELPARAM_VALUE.SYNC_PAIR">WIDE_MEM</spirit:configurableElementValue>
         <spirit:configurableElementValue spirit:referenceId="MODELPARAM_VALUE.WORDS">ROM_WORDS</spirit:configurableElementValue>
         <spirit:configurableElementValue spirit:referenceId="MODELPARAM_VALUE.READ_ONLY">1</spirit:configurableElementValue>
         <spirit:configurableElementValue spirit:referenceId="MODELPARAM_VALUE.INIT_HEX">ROM_HEX</spirit:configurableElementValue>
@@ -40,6 +41,7 @@
       <spirit:instanceName>u_sram</spirit:instanceName>
       <spirit:componentRef spirit:library="magpie_m1b" spirit:name="soc_mem" spirit:vendor="wisilicon.com" spirit:version="1.0"/>
       <spirit:configurableElementValues>
+        <spirit:configurableElementValue spirit:referenceId="MODELPARAM_VALUE.SYNC_PAIR">WIDE_MEM</spirit:configurableElementValue>
         <spirit:configurableElementValue spirit:referenceId="MODELPARAM_VALUE.WORDS">SRAM_WORDS</spirit:configurableElementValue>
         <spirit:configurableElementValue spirit:referenceId="MODELPARAM_VALUE.READ_ONLY">0</spirit:configurableElementValue>
         <spirit:configurableElementValue spirit:referenceId="MODELPARAM_VALUE.INIT_HEX">SRAM_HEX</spirit:configurableElementValue>

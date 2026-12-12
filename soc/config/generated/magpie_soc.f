@@ -16,6 +16,8 @@ ${MAGPIE_HOME}/rtl/div.v
 ${MAGPIE_HOME}/rtl/ras.v
 ${MAGPIE_HOME}/rtl/bp_fa.v
 ${MAGPIE_HOME}/rtl/fetch.v
+${MAGPIE_HOME}/rtl/p2/align2.v
+${MAGPIE_HOME}/rtl/p2/m1b_fetch64.v
 ${MAGPIE_HOME}/rtl/core.v
 ${MAGPIE_HOME}/rtl/cpu_m1b_top.v
 ${MAGPIE_HOME}/rtl/cpu_m1b_lockstep.v
@@ -58,6 +60,7 @@ ${MAGPIE_HOME}/ip/periph/xip_qspi/rtl/xip_qspi_regs.v
 ${MAGPIE_HOME}/ip/periph/xip_qspi/rtl/xip_qspi_ctrl.v
 ${MAGPIE_HOME}/ip/periph/xip_qspi/rtl/xip_qspi_axi.v
 ${MAGPIE_HOME}/ip/periph/xip_qspi/rtl/xip_qspi.v
+${MAGPIE_HOME}/soc/rtl/soc_ifetch64.v
 ${MAGPIE_HOME}/soc/rtl/soc_mem.v
 ${MAGPIE_HOME}/ip/sys/soc_mem/rtl/magpie_spram_model.v
 ${MAGPIE_HOME}/ip/sys/soc_mem/rtl/soc_mem_t28.v

@@ -16,6 +16,12 @@
 // =============================================================================
 `timescale 1ns / 1ns
 module tb_m1b_lockstep;
+`ifdef M1B_FETCH64
+    localparam WIDE = 1;
+`else
+    localparam WIDE = 0;
+`endif
+    localparam IW = 32*(1+WIDE);
     reg clk = 1'b0, resetn = 1'b0;
     always #5 clk = ~clk;
 
@@ -43,7 +49,7 @@ module tb_m1b_lockstep;
     wire [ 3:0] d_be;
     wire [ 4:0] c_rd;
     reg         i_rvalid = 1'b0, d_rvalid = 1'b0;
-    reg  [31:0] i_rdata = 32'h0, d_rdata = 32'h0;
+    reg [IW-1:0] i_rdata = '0; reg [31:0] d_rdata = 32'h0;
     reg         d_gnt_r;
     reg         wfi_mtip = 1'b0;
     integer     wfi_wait = 0;
@@ -52,9 +58,9 @@ module tb_m1b_lockstep;
         if (wfi_wait == 5) wfi_mtip <= 1'b1;
     end
 
-    core dut (
+    core #(.FETCH64(WIDE)) dut (
         .clk(clk), .resetn(resetn),
-        .i_req(i_req), .i_addr(i_addr), .i_gnt(resetn), .i_rvalid(i_rvalid), .i_rdata(i_rdata),
+        .i_req(i_req), .i_addr(i_addr), .i_gnt(resetn), .i_rvalid(i_rvalid), .i_rdata(i_rdata), .i_err('0),
         .d_req(d_req), .d_we(d_we), .d_be(d_be), .d_addr(d_addr), .d_wdata(d_wdata),
         .d_gnt(d_gnt_r), .d_rvalid(d_rvalid), .d_rdata(d_rdata),
         .irq_external_pulse(1'b0), .mtip(wfi_mtip), .msip(1'b0), .meip(1'b0),
@@ -68,7 +74,7 @@ module tb_m1b_lockstep;
     // ---- in-order response queues: {ready_cycle, data} ----
     integer cyc = 0;
     always @(posedge clk) cyc <= cyc + 1;
-    reg [31:0] iq_data [0:15]; integer iq_t [0:15]; integer iq_h = 0, iq_n = 0;
+    reg [IW-1:0] iq_data [0:15]; integer iq_t [0:15]; integer iq_h = 0, iq_n = 0;
     reg [31:0] dq_data [0:15]; integer dq_t [0:15]; integer dq_h = 0, dq_n = 0;
     integer k, last_i_t = 0, last_d_t = 0;
     // A request accepted at a clock edge is answered from that edge on (rvalid in the
@@ -76,7 +82,7 @@ module tb_m1b_lockstep;
     always @(posedge clk) begin
         if (resetn && i_req) begin
             k = (iq_h + iq_n) % 16;
-            iq_data[k] = memory[i_addr[13:2]];
+            iq_data[k] = {memory[i_addr[13:2]+12'd1],memory[i_addr[13:2]]};
             last_i_t = ((cyc + rnd(ilat_max)) > last_i_t) ? (cyc + rnd(ilat_max)) : last_i_t + 1;
             iq_t[k] = last_i_t; iq_n = iq_n + 1;
         end

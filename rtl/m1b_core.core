@@ -20,17 +20,28 @@ filesets:
       - ras.v
       - bp_fa.v
       - fetch.v
+      - p2/align2.v
+      - p2/m1b_fetch64.v
       - core.v
     file_type: systemVerilogSource
 
 parameters:
   BTB_ENTRIES: {datatype: int, paramtype: vlogparam}
+  FETCH64: {datatype: int, paramtype: vlogparam}
   FETCH_QDEPTH: {datatype: int, paramtype: vlogparam}
 
 targets:
   default:
     filesets: [rtl]
     toplevel: core
+  lint64:
+    filesets: [rtl]
+    toplevel: core
+    parameters: [FETCH64=1]
+    flow: lint
+    flow_options:
+      tool: verilator
+      verilator_options: [-Wno-fatal]
   lint:
     filesets: [rtl]
     toplevel: core
