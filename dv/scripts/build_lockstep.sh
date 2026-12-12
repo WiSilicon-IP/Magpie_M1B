@@ -4,6 +4,10 @@
 #   build_lockstep.sh <work>
 set -euo pipefail
 fetch_opts=()
+if [[ ${ISSUE_WIDTH:-1} == 2 ]]; then
+    export FETCH64=1
+    fetch_opts+=(+define+M1B_DUAL)
+fi
 if [[ ${FETCH64:-0} == 1 ]]; then fetch_opts+=(+define+M1B_FETCH64); fi
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)   # repo root (works in any worktree)
 W=$(realpath -m "${1:?work dir}"); mkdir -p "$W"

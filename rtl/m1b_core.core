@@ -27,6 +27,7 @@ filesets:
 
 parameters:
   BTB_ENTRIES: {datatype: int, paramtype: vlogparam}
+  ISSUE_WIDTH: {datatype: int, paramtype: vlogparam}
   FETCH64: {datatype: int, paramtype: vlogparam}
   FETCH_QDEPTH: {datatype: int, paramtype: vlogparam}
 
@@ -38,6 +39,14 @@ targets:
     filesets: [rtl]
     toplevel: core
     parameters: [FETCH64=1]
+    flow: lint
+    flow_options:
+      tool: verilator
+      verilator_options: [-Wno-fatal]
+  lint_dual:
+    filesets: [rtl]
+    toplevel: core
+    parameters: [ISSUE_WIDTH=2, FETCH64=1]
     flow: lint
     flow_options:
       tool: verilator

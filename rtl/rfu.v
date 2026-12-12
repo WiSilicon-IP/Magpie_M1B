@@ -4,19 +4,8 @@
 // =============================================================================
 // rfu.v — Register File Unit
 // -----------------------------------------------------------------------------
-// 32 個 32-bit 暫存器 (x0–x31)。
-//   - 2 read ports (組合讀)：rs1_idx → rs1_data，rs2_idx → rs2_data
-//   - 1 write port (同步寫，posedge clk)：we && rd_idx != 0 → rd_data
-//   - x0 永遠讀回 0，寫入被忽略
-//
-// 教學說明：
-//   * 這是最樸素的 register file 實作。FPGA 上 Vivado 會把它推到分散式 RAM
-//     (LUT-based)；如果想推 BRAM 可以加 (* ram_style = "block" *) 但 lab01
-//     baseline 是 LUT，這裡跟著走。
-//   * 真實處理器的 RF 常有 bypass / forwarding，本 lab 是 multi-cycle FSM
-//     (一條指令完整跑完才下一條)，不會有 read-after-write hazard，所以無 bypass。
-// =============================================================================
-
+// 4R2W register file. The optional younger slot is tied off in single issue.
+// W forwards the youngest matching destination to each X source.
 `include "def.vh"
 
 module rfu (
@@ -28,6 +17,11 @@ module rfu (
     // Read port 2
     input  [ 4:0] rs2_idx,
     output [31:0] rs2_data,
+    // Younger slot. Its write wins a same-destination collision.
+    input [4:0]  ys1_idx, ys2_idx, yd_idx,
+    output [31:0] ys1_data, ys2_data,
+    input y_we,
+    input [31:0] yd_data,
     // Write port (同步)
     input         we,
     input  [ 4:0] rd_idx,
@@ -52,6 +46,8 @@ module rfu (
     // x0 read返回 0；其餘讀對應 entry
     assign rs1_data = (rs1_idx == 5'd0) ? 32'h0 : regs[rs1_idx];
     assign rs2_data = (rs2_idx == 5'd0) ? 32'h0 : regs[rs2_idx];
+    assign ys1_data = ys1_idx == 0 ? 0 : regs[ys1_idx];
+    assign ys2_data = ys2_idx == 0 ? 0 : regs[ys2_idx];
     assign dbg_acc_rdata = (dbg_acc_idx == 5'd0) ? 32'h0 : regs[dbg_acc_idx];
 
     // v1.4 reset-all (lockstep): every register is cleared by reset, so two cores
@@ -63,8 +59,10 @@ module rfu (
                 regs[r] <= 32'h0;
         end else if (dbg_acc_en && dbg_acc_write && dbg_acc_idx != 5'd0)
             regs[dbg_acc_idx] <= dbg_acc_wdata;
-        else if (we && rd_idx != 5'd0)
-            regs[rd_idx] <= rd_data;
+        else begin
+            if (we && rd_idx != 0) regs[rd_idx] <= rd_data;
+            if (y_we && yd_idx != 0) regs[yd_idx] <= yd_data;
+        end
     end
 
 endmodule

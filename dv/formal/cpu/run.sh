@@ -69,6 +69,8 @@ fetch
 control
 idle_rd
 fetch_feat
+dual dual_mode
+dual_reach cover_job dual_mode
 reach cover_job
 SBY
 for group in "${feature_groups[@]}"; do
@@ -96,6 +98,7 @@ timeout 900
 vcd_sim on
 
 [engines]
+dual: abc bmc3
 data: abc bmc3
 fetch: abc bmc3
 fetch_feat: abc bmc3
@@ -120,6 +123,7 @@ cat <<SBY
 
 [script]
 plugin -i slang
+dual_mode: read_slang -D SYNTHESIS -D CHECK_DUAL ${includes[*]} --top fv_m1b ${sources[*]} fv_m1b.sv
 data: read_slang -D SYNTHESIS -D CHECK_DATA ${includes[*]} --top fv_m1b ${sources[*]} fv_m1b.sv
 obi_req: read_slang -D SYNTHESIS -D CHECK_OBI -D CHECK_OBI_REQ ${includes[*]} --top fv_m1b ${sources[*]} fv_m1b.sv
 obi_addr: read_slang -D SYNTHESIS -D CHECK_OBI -D CHECK_OBI_ADDR ${includes[*]} --top fv_m1b ${sources[*]} fv_m1b.sv

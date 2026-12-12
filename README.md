@@ -1,6 +1,6 @@
 # Magpie M1B
 
-M1B 是從 Magpie M1A P1 衍生的獨立 RV32IMC 專案。目標為 F/X/W 三級、依序雙發射核心。CPU 與 SoC 預設為 32-bit 取指。P2a 已接入可選的 64-bit 前端，兩種模式均為單發射。
+M1B 是從 Magpie M1A P1 衍生的獨立 RV32IMC 專案。採 F/X/W 三級管線。CPU 與 SoC 預設為 32-bit 取指、單發射。64-bit 前端可選單發射或依序雙發射。
 
 - [P2 設計與驗收計畫](docs/p2.md)
 - [來源版本與選取清單](docs/upstream.json)
@@ -43,15 +43,38 @@ bash dv/perf/compare_fetch.sh
 
 選用 `FETCH64=1` 時，核心 I 端資料寬度為 64 位，錯誤位元依低、高字分別為 `i_err[0]`、`i_err[1]`。請使用內建預測器、4 個佇列額度與至少 4 筆的二次方 BTB。SoC 需 `BUS_ERR_EN=1`、`LOCKSTEP=0`。AXI4-Lite 與 DCLS 獨立封裝仍維持 32-bit。速度與適用範圍見 [P2a 驗證紀錄](docs/p2a.md)。
 
+## P2b-0　依序雙發射
+
+核心、原生 CPU 頂層與 SoC 可設 `FETCH64=1`、`ISSUE_WIDTH=2`。SoC 另需 `BUS_ERR_EN=1`、`LOCKSTEP=0`。共用分支判定和重新導向，第二條可執行簡單 ALU 或控制轉移。具體限制與計時條件見 [雙發射驗證紀錄](docs/p2b.md)。
+
+| CPU 配置 | 平衡型 CoreMark/MHz | 速度優先 CoreMark/MHz |
+|---|---:|---:|
+| 32-bit 單發射 | 3.078 | 3.355 |
+| 64-bit 單發射 | 3.096 | 3.364 |
+| 64-bit 雙發射 | 3.838 | 4.180 |
+
+以上是四次迭代、同步單週期記憶體的核心模擬估算。從根目錄執行下列命令可驗證雙提交並比較三種模式。
+
+```bash
+source flow/lib/env.sh
+bash dv/cpu/unit/dual/run.sh
+ISSUE_WIDTH=2 bash dv/cpu/unit/ifetch/run.sh
+ISSUE_WIDTH=2 make -C dv/cpu/regress WORK="$PWD/build/p2b/reg" all
+ISSUE_WIDTH=2 bash dv/perf/compare_fetch.sh
+SOC_WORK="$PWD/build/p2b/native" SOC_VCS_EXTRA="+define+M1B_FETCH64 +define+M1B_DUAL" bash dv/soc/run_soc_tests.sh
+SOC_WORK="$PWD/build/p2b/split" SOC_VCS_EXTRA="+define+M1B_FETCH64 +define+M1B_DUAL +define+M1B_SPLIT" bash dv/soc/run_soc_tests.sh
+bash dv/formal/cpu/run.sh dual dual_reach
+```
+
 ## 整合介面
 
 | FuseSoC core | target | 模組 |
 |---|---|---|
-| wisilicon:m1b:core | lint、lint64 | core |
-| wisilicon:m1b:top | lint、lint64 | cpu_m1b_top |
+| wisilicon:m1b:core | lint、lint64、lint_dual | core |
+| wisilicon:m1b:top | lint、lint64、lint_dual | cpu_m1b_top |
 | wisilicon:m1b:top | lint_axil | cpu_m1b_axil_top |
 | wisilicon:m1b:top | lint_dcls | cpu_m1b_dcls_top |
-| wisilicon:m1b:soc | lint、lint_fast、lint64 | magpie_m1b_soc_top |
+| wisilicon:m1b:soc | lint、lint_fast、lint64、lint_dual | magpie_m1b_soc_top |
 | wisilicon:m1b:fetch64 | lint | m1b_fetch64（獨立原型） |
 
 原生介面、AXI4-Lite、DCLS、SoC 的頂層名稱已分開。保留 M1A 的內部模組名稱、暫存器位址、MIMPID 與軟體 ABI 作為基準。兩版需分開編譯。共用 IP、工具相依與授權來源記錄於 [upstream.json](docs/upstream.json)、[LICENSE](LICENSE) 和 [第三方聲明](THIRD_PARTY_NOTICES.html)。本專案未繼承 M1A 的簽核結論。

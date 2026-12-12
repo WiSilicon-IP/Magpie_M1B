@@ -62,7 +62,7 @@ module csr #(
     input  [31:0]     csr_old_val,   // = ex_wb 階段已 latch 的 OLD 值 (pipeline 用)
 
     // Counter input
-    input             instr_retired,
+    input             instr_retired, retire_pair, undo_pair,
     input             instr_unretire,   // m1b: an instruction counted when it left X faulted in W (bus error)
 
     // Trap entry (from core, single-cycle pulse in WB)
@@ -402,9 +402,9 @@ module csr #(
 
             // 4.2 instret 在每條完成 +1
             if (instr_retired && !mcountinhibit[2])
-                instret_cnt <= instret_cnt + 1'b1;
+                instret_cnt <= instret_cnt + (retire_pair ? 64'd2 : 64'd1);
             else if (instr_unretire && !mcountinhibit[2])
-                instret_cnt <= instret_cnt - 1'b1;
+                instret_cnt <= instret_cnt - (undo_pair ? 64'd2 : 64'd1);
 
             // 4.3 軟體 CSR 寫入 (CSR* 指令)
             //     只 patch 對應位址的 register；RO 位址寫入忽略

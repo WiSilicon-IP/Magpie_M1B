@@ -23,6 +23,7 @@ module cpu_m1b_top #(
     parameter [31:0] NMI_CAUSE       = 32'h8000_0010,
     parameter [31:0] MIMPID          = 32'h0002_0000,   // M1B P2.0
     parameter        BUS_ERR_EN      = 0,     // 1: bus errors are precise access faults
+    parameter integer ISSUE_WIDTH = 1,
     parameter integer FETCH64 = 0,
     parameter integer BTB_ENTRIES    = 16,
     parameter        BP_EXTERNAL     = 0      // 1: lockstep shadow (prediction from bp_ext_*)
@@ -79,13 +80,15 @@ module cpu_m1b_top #(
     input  wire        bp_ext_slot_i,
     input  wire        bp_ext_len32_i
 );
+    wire c1_valid;
+    wire [31:0] c1_pc, c1_insn;
     wire        c_valid, t_valid, t_stop;
     wire [31:0] c_pc, c_insn, c_wdata, t_pc, t_cause;
     wire [ 4:0] c_rd;
     wire        d_we_w;
     wire [ 3:0] d_be_w;
 
-    core #(.FETCH64(FETCH64), .RESET_PC(RESET_PC), .BTB_ENTRIES(BTB_ENTRIES), .BUS_ERR_EN(BUS_ERR_EN),
+    core #(.ISSUE_WIDTH(ISSUE_WIDTH), .FETCH64(FETCH64), .RESET_PC(RESET_PC), .BTB_ENTRIES(BTB_ENTRIES), .BUS_ERR_EN(BUS_ERR_EN),
               .PMP_ENTRIES(PMP_ENTRIES), .PMP_GRANULARITY(PMP_GRANULARITY), .RV32A(RV32A),
               .DEBUG_EN(1), .NMI_EN(NMI_EN), .NMI_CAUSE(NMI_CAUSE), .USE_RESET_PC_PIN(1), .MIMPID(MIMPID),
               .BP_EXTERNAL(BP_EXTERNAL)) u_core (
@@ -94,6 +97,7 @@ module cpu_m1b_top #(
         .d_req(dbus_req), .d_we(d_we_w), .d_be(d_be_w), .d_addr(dbus_addr), .d_wdata(dbus_wdata),
         .d_gnt(dbus_gnt), .d_rvalid(dbus_ready), .d_rdata(dbus_rdata), .d_err(dbus_err),
         .irq_external_pulse(irq_external_pulse), .mtip(mtip), .msip(msip), .meip(meip),
+        .c1_valid(c1_valid), .c1_pc(c1_pc), .c1_insn(c1_insn), .c1_rd(), .c1_wdata(),
         .c_valid(c_valid), .c_pc(c_pc), .c_insn(c_insn), .c_rd(c_rd), .c_wdata(c_wdata),
         .t_valid(t_valid), .t_pc(t_pc), .t_cause(t_cause), .t_stop(t_stop), .core_wfi(core_wfi),
         .dm_halt_req(dm_halt_req), .dm_resume_req(dm_resume_req), .dm_hart_halted(dm_hart_halted),
@@ -119,6 +123,7 @@ module cpu_m1b_top #(
     reg [31:0] dbg_pc_q, dbg_instr_q;
     always @(posedge clk)   // synchronous reset, as core
         if (!resetn) begin dbg_pc_q <= 32'h0; dbg_instr_q <= 32'h0; end
+        else if (c1_valid) begin dbg_pc_q <= c1_pc; dbg_instr_q <= c1_insn; end
         else if (c_valid) begin dbg_pc_q <= c_pc; dbg_instr_q <= c_insn; end
     assign dbg_pc    = dbg_pc_q;
     assign dbg_instr = dbg_instr_q;

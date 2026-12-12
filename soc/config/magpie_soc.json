@@ -28,6 +28,7 @@
       "SRAM_HEX": "\"\"",
       "ROM_WORDS": "4096",
       "SRAM_WORDS": "32768",
+      "ISSUE_WIDTH": "1",
       "FETCH64": "0",
       "MEM_READ_LATENCY": "0",
       "RV32A": "0",

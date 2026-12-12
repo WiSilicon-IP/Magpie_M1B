@@ -17,6 +17,14 @@ module tb_m1b_archtest;
 `else
     localparam WIDE = 0;
 `endif
+`ifdef M1B_DUAL
+    localparam ISSUE = 2;
+`else
+    localparam ISSUE = 1;
+`endif
+    wire c1_valid;
+    wire [31:0] c1_pc, c1_insn, c1_wdata;
+    wire [4:0] c1_rd;
     localparam IW = 32*(1+WIDE);
     reg clk = 1'b0, resetn = 1'b0;
     always #5 clk = ~clk;
@@ -40,12 +48,13 @@ module tb_m1b_archtest;
     reg         i_rvalid = 1'b0, d_rvalid = 1'b0;
     reg [IW-1:0] i_rdata = '0; reg [31:0] d_rdata = 32'h0;
 
-    core #(.FETCH64(WIDE), .RESET_PC(ELF_BASE)) dut (
+    core #(.ISSUE_WIDTH(ISSUE), .FETCH64(WIDE), .RESET_PC(ELF_BASE)) dut (
         .clk(clk), .resetn(resetn),
         .i_req(i_req), .i_addr(i_addr), .i_gnt(resetn), .i_rvalid(i_rvalid), .i_rdata(i_rdata), .i_err('0),
         .d_req(d_req), .d_we(d_we), .d_be(d_be), .d_addr(d_addr), .d_wdata(d_wdata),
         .d_gnt(resetn), .d_rvalid(d_rvalid), .d_rdata(d_rdata),
         .irq_external_pulse(1'b0), .mtip(1'b0), .msip(1'b0), .meip(1'b0),
+        .c1_valid(c1_valid), .c1_pc(c1_pc), .c1_insn(c1_insn), .c1_rd(c1_rd), .c1_wdata(c1_wdata),
         .c_valid(c_valid), .c_pc(c_pc), .c_insn(c_insn), .c_rd(c_rd), .c_wdata(c_wdata),
         .t_valid(t_valid), .t_pc(t_pc), .t_cause(t_cause), .t_stop(t_stop), .core_wfi(core_wfi)
     );

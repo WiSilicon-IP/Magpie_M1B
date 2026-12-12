@@ -21,6 +21,14 @@ module tb_m1b_lockstep;
 `else
     localparam WIDE = 0;
 `endif
+`ifdef M1B_DUAL
+    localparam ISSUE = 2;
+`else
+    localparam ISSUE = 1;
+`endif
+    wire c1_valid;
+    wire [31:0] c1_pc, c1_insn, c1_wdata;
+    wire [4:0] c1_rd;
     localparam IW = 32*(1+WIDE);
     reg clk = 1'b0, resetn = 1'b0;
     always #5 clk = ~clk;
@@ -58,12 +66,13 @@ module tb_m1b_lockstep;
         if (wfi_wait == 5) wfi_mtip <= 1'b1;
     end
 
-    core #(.FETCH64(WIDE)) dut (
+    core #(.ISSUE_WIDTH(ISSUE), .FETCH64(WIDE)) dut (
         .clk(clk), .resetn(resetn),
         .i_req(i_req), .i_addr(i_addr), .i_gnt(resetn), .i_rvalid(i_rvalid), .i_rdata(i_rdata), .i_err('0),
         .d_req(d_req), .d_we(d_we), .d_be(d_be), .d_addr(d_addr), .d_wdata(d_wdata),
         .d_gnt(d_gnt_r), .d_rvalid(d_rvalid), .d_rdata(d_rdata),
         .irq_external_pulse(1'b0), .mtip(wfi_mtip), .msip(1'b0), .meip(1'b0),
+        .c1_valid(c1_valid), .c1_pc(c1_pc), .c1_insn(c1_insn), .c1_rd(c1_rd), .c1_wdata(c1_wdata),
         .c_valid(c_valid), .c_pc(c_pc), .c_insn(c_insn), .c_rd(c_rd), .c_wdata(c_wdata),
         .t_valid(t_valid), .t_pc(t_pc), .t_cause(t_cause), .t_stop(t_stop), .core_wfi(core_wfi)
     );
@@ -126,17 +135,19 @@ module tb_m1b_lockstep;
         if (watchdog > watchdog_max) begin $display("FAIL: watchdog timeout"); $fatal(1); end
         if (c_valid) begin
             $fdisplay(trace_fd, "%0d,%08x,%08x,%0d,%08x", commit_count, c_pc, c_insn, c_rd, c_wdata);
-            commit_count <= commit_count + 1;
+            if (c1_valid)
+                $fdisplay(trace_fd, "%0d,%08x,%08x,%0d,%08x", commit_count+1, c1_pc, c1_insn, c1_rd, c1_wdata);
+            commit_count <= commit_count + (c1_valid ? 2 : 1);
         end
         if (t_stop) begin
             $display("[%0t ns] stop on illegal/ebreak pc=%08x commits=%0d", $time, t_pc,
-                     commit_count + (c_valid ? 1 : 0));
-            if (commit_count + (c_valid ? 1 : 0) < 8) begin $display("FAIL: too few commits before ebreak"); $fatal(1); end
+                     commit_count + (c1_valid ? 2 : c_valid ? 1 : 0));
+            if (commit_count + (c1_valid ? 2 : c_valid ? 1 : 0) < 8) begin $display("FAIL: too few commits before ebreak"); $fatal(1); end
             $fclose(trace_fd);
             if ($test$plusargs("RANDOM_TB"))
-                $display("PASS: random DUT trace wrote %0d commits before ebreak", commit_count + (c_valid ? 1 : 0));
+                $display("PASS: random DUT trace wrote %0d commits before ebreak", commit_count + (c1_valid ? 2 : c_valid ? 1 : 0));
             else
-                $display("PASS: DUT commit trace wrote %0d commits before ebreak", commit_count + (c_valid ? 1 : 0));
+                $display("PASS: DUT commit trace wrote %0d commits before ebreak", commit_count + (c1_valid ? 2 : c_valid ? 1 : 0));
             $finish;
         end
     end

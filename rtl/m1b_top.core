@@ -20,6 +20,7 @@ filesets:
     file_type: systemVerilogSource
 
 parameters:
+  ISSUE_WIDTH: {datatype: int, paramtype: vlogparam}
   FETCH64: {datatype: int, paramtype: vlogparam}
   BUS_ERR_EN: {datatype: int, paramtype: vlogparam}
   RV32A: {datatype: int, paramtype: vlogparam}
@@ -43,6 +44,14 @@ targets:
     filesets: [rtl]
     toplevel: cpu_m1b_top
     parameters: [FETCH64=1, BUS_ERR_EN=1]
+    flow: lint
+    flow_options:
+      tool: verilator
+      verilator_options: [-Wno-fatal]
+  lint_dual:
+    filesets: [rtl]
+    toplevel: cpu_m1b_top
+    parameters: [ISSUE_WIDTH=2, FETCH64=1, BUS_ERR_EN=1]
     flow: lint
     flow_options:
       tool: verilator

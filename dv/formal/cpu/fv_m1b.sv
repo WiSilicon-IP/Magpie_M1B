@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-WiSilicon-Proprietary
 module fv_m1b #(
     parameter integer FETCH_QDEPTH = 4,
-`ifdef FEATURES_ON
+`ifdef CHECK_DUAL
+    parameter BUS_ERR_EN = 1, RV32A = 0, DEBUG_EN = 0,
+    parameter integer PMP_ENTRIES = 0
+`elsif FEATURES_ON
     parameter BUS_ERR_EN = 1, RV32A = 1, DEBUG_EN = 1,
     parameter integer PMP_ENTRIES = 4
 `else
@@ -11,11 +14,17 @@ module fv_m1b #(
 ) (
     input wire clk,
     input wire i_gnt, i_rvalid,
+`ifdef CHECK_DUAL
+    input wire [63:0] i_rdata,
+    input wire [1:0] i_err,
+`else
     input wire [31:0] i_rdata,
+    input wire i_err,
+`endif
     input wire d_gnt, d_rvalid,
     input wire [31:0] d_rdata,
     input wire irq_external_pulse, mtip, msip, meip,
-    input wire i_err, d_err,
+    input wire d_err,
     input wire dm_halt_req, dm_resume_req, dm_acc_en, dm_acc_write,
     input wire [15:0] dm_acc_regno,
     input wire [31:0] dm_acc_wdata
@@ -32,7 +41,11 @@ module fv_m1b #(
     wire dm_hart_halted, dm_acc_err;
     wire [31:0] c_wdata, t_pc;
 
-    core #(.FETCH_QDEPTH(FETCH_QDEPTH), .BUS_ERR_EN(BUS_ERR_EN),
+    core #(
+`ifdef CHECK_DUAL
+        .ISSUE_WIDTH(2), .FETCH64(1),
+`endif
+        .FETCH_QDEPTH(FETCH_QDEPTH), .BUS_ERR_EN(BUS_ERR_EN),
                 .PMP_ENTRIES(PMP_ENTRIES), .RV32A(RV32A), .DEBUG_EN(DEBUG_EN)) dut (
         .clk(clk), .resetn(resetn),
         .i_req(i_req), .i_addr(i_addr), .i_gnt(i_gnt), .i_rvalid(i_rvalid), .i_rdata(i_rdata),
@@ -68,6 +81,38 @@ module fv_m1b #(
         i_response_has_prior_accept: assume (!i_rvalid || (resetn && i_pending != 0));
         d_response_has_prior_accept: assume (!d_rvalid || (resetn && d_pending != 0));
     end
+
+`ifdef CHECK_DUAL
+    // Track a younger retirement token across arbitrary W backpressure.
+    reg token;
+    reg [31:0] young_pc, young_raw;
+    always @(posedge clk) begin
+        if (!resetn) token <= 0;
+        else begin
+            if (dut.x_adv) begin
+                token <= dut.y_valid && !(dut.id_is_branch &&
+                         (dut.bypass_eq ? dut.load_taken : dut.br_taken));
+                young_pc <= dut.y_pc;
+                young_raw <= dut.y_raw;
+            end else if (dut.w_done) token <= 0;
+            dual_ownership: assert (dut.c1_valid == (token && c_valid));
+            if (dut.c1_valid) begin
+                dual_order: assert (dut.c1_pc == c_pc + (c_insn[1:0] == 3 ? 4 : 2));
+                dual_payload: assert (dut.c1_pc == young_pc && dut.c1_insn == young_raw);
+                dual_waw: cover (c_rd != 0 && c_rd == dut.c1_rd);
+                dual_control: cover (dut.c1_insn[6:0] == 7'h63);
+            end
+            dual_error: assert (!dut.w_berr || !(dut.rf_we || dut.wy_write || dut.c1_valid));
+            dual_no_raw: assert (!dut.y_valid || !dut.id_rd_we || dut.id_rd == 0 ||
+                ((!dut.y_src1 || dut.ys1 != dut.id_rd) && (!dut.y_src2 || dut.ys2 != dut.id_rd)));
+            dual_credits: assert (i_pending == dut.g_block.u_fetch.outstanding &&
+                i_pending + dut.g_block.u_fetch.available <= FETCH_QDEPTH);
+            dual_rollback: cover (dut.w_berr && token);
+            dual_stall: cover (token && !dut.w_done);
+            dual_cancel: cover (dut.x_adv && dut.y_valid && !dut.y_advance);
+        end
+    end
+`endif
 
 `ifdef CHECK_DATA
     wire w_waits_for_data = dut.w_valid && dut.w_mem;

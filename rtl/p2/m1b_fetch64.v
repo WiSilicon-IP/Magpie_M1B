@@ -4,7 +4,7 @@
 // ordered, at least one cycle later. Reset must also reset the response stream.
 // The producer may cancel an ungranted command on flush. Granted reads drain.
 // With REDIRECT_PUSH the redirect target can be accepted on the flush edge.
-// Fault outputs describe only lane 0. Dual issue needs separate lane 1 faults.
+// A faulting younger instruction waits until it becomes the oldest.
 module m1b_fetch64 #(parameter REDIRECT_PUSH = 0) (
     input clk, resetn, flush,
     input cmd_valid,
@@ -19,7 +19,7 @@ module m1b_fetch64 #(parameter REDIRECT_PUSH = 0) (
     input gnt, rvalid,
     input [63:0] rdata,
     input [1:0] rerr,
-    output err0, err_hi0, idle,
+    output err0, err_hi0, err1, idle,
     input [1:0] take_count,
     output [1:0] out_valid, out_bad_span,
     output [31:0] out_pc0, out_pc1, out_raw0, out_raw1,
@@ -58,6 +58,9 @@ module m1b_fetch64 #(parameter REDIRECT_PUSH = 0) (
     wire first_error = !crossing && fault[out_pc0[2]];
     assign err_hi0 = out_valid[0] && !first_error &&
         (crossing ? fault[0] : (out_pc0[2:1] == 1 && !out_is16[0] && fault[1]));
+    // Lane 1 never spans blocks. If it faults, consume lane 0 only.
+    assign err1 = out_valid[1] && (fault[out_pc1[2]] ||
+                  (out_pc1[2:1] == 1 && !out_is16[1] && fault[1]));
     assign err0 = (out_valid[0] && first_error) || err_hi0;
 
     align2 #(.REDIRECT_PUSH(REDIRECT_PUSH)) alignment (

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 WiSilicon. All rights reserved.
 // Magpie_M1B — see LICENSE for terms.
 // =============================================================================
-// core.v — M1B prototype: 3-stage in-order core (phase 1: ISSUE_WIDTH = 1)
+// core.v — M1B prototype: 3-stage in-order core (optional dual issue)
 // -----------------------------------------------------------------------------
 //   F  decoupled fetch (fetch.v + bp_fa.v + ras.v, from M1A): a correctly predicted
 //      taken branch costs no bubble; RVC is expanded here into the F/X register.
@@ -26,7 +26,7 @@
 
 module core #(
     parameter [31:0]  RESET_PC     = 32'h0000_0000,
-    parameter integer ISSUE_WIDTH  = 1,          // phase 1 supports 1 only
+    parameter integer ISSUE_WIDTH  = 1,          // 2 requires FETCH64
     parameter integer FETCH64 = 0,
     parameter integer BTB_ENTRIES  = 16,
     parameter integer FETCH_QDEPTH = 4,
@@ -68,7 +68,10 @@ module core #(
     input             mtip,
     input             msip,
     input             meip,
-    // commit report (one per cycle in phase 1)
+    // Ordered commit report. c1_valid implies c_valid.
+    output            c1_valid,
+    output     [31:0] c1_pc, c1_insn, c1_wdata,
+    output     [4:0]  c1_rd,
     output            c_valid,
     output     [31:0] c_pc,
     output     [31:0] c_insn,      // raw encoding; a 16-bit instruction in [15:0]
@@ -105,9 +108,8 @@ module core #(
     input             bp_ext_len32_i
 );
     initial begin
-        if (ISSUE_WIDTH != 1) begin
-            $display("core: phase 1 supports ISSUE_WIDTH = 1 only (got %0d)", ISSUE_WIDTH); $finish;
-        end
+        if (ISSUE_WIDTH != 1 && !(ISSUE_WIDTH == 2 && FETCH64 == 1))
+            $fatal(1,"ISSUE_WIDTH must be 1 or 2 (2 requires FETCH64)");
     end
 
     // =========================================================================
@@ -146,6 +148,8 @@ module core #(
     // =========================================================================
     // F: decoupled fetch, fetch-address BTB, RAS
     // =========================================================================
+    wire [31:0] fy_pc, fy_raw, fy_target;
+    wire fy_valid, fy_short, fy_predict, fy_fault, pair_take;
     wire        fd_valid, fd_is16, fd_err, fd_err_hi, fd_pred_taken, fd_bad_span;
     wire [31:0] fd_pc, fd_instr, fd_pred_target;
     wire [31:2] fd_lookup_word;
@@ -177,6 +181,13 @@ module core #(
     reg  [31:1] bpu_pc, bpu_target;
 
     generate if (FETCH64 == 0) begin : g_word
+        assign fy_valid = 0;
+        assign fy_short = 0;
+        assign fy_predict = 0;
+        assign fy_fault = 0;
+        assign fy_pc = 0;
+        assign fy_raw = 0;
+        assign fy_target = 0;
     fetch #(.QDEPTH(FETCH_QDEPTH), .HANDSHAKE(1)) u_fetch (
         .clk                (clk),
         .resetn             (resetn),
@@ -264,6 +275,9 @@ module core #(
         wire span = fa_taken && !low && fa_slot && fa_len32;
         wire ready;
         wire [1:0] valid, bad, compressed, pred;
+        assign fy_valid = valid[1];
+        assign fy_short = compressed[1];
+        assign fy_predict = pred[1];
         assign fd_valid = valid[0] || bad[0];
         assign fd_bad_span = bad[0];
         assign fd_is16 = compressed[0];
@@ -274,10 +288,10 @@ module core #(
             .cmd_pred_slot({!low,fa_slot}), .cmd_pred_len32(fa_len32),
             .cmd_pred_target({fa_target,1'b0}), .req(i_req), .addr(i_addr),
             .gnt(i_gnt), .rvalid(i_rvalid), .rdata(i_rdata), .rerr(i_err_in),
-            .take_count({1'b0,fd_take}), .out_valid(valid), .out_bad_span(bad),
+            .take_count(pair_take ? 2'd2 : {1'b0,fd_take}), .out_valid(valid), .out_bad_span(bad),
             .out_pc0(fd_pc), .out_raw0(fd_instr), .out_is16(compressed),
             .out_pred_taken(pred), .out_pred_target0(fd_pred_target),
-            .out_pc1(), .out_raw1(), .out_pred_target1(),
+            .out_pc1(fy_pc), .out_raw1(fy_raw), .out_pred_target1(fy_target), .err1(fy_fault),
             .err0(fd_err), .err_hi0(fd_err_hi), .idle(fetch_idle));
         always @(posedge clk) begin
             if (!resetn) begin
@@ -330,6 +344,80 @@ module core #(
     wire [31:0] cdec_expanded;
     wire        cdec_illegal;
     cdec u_cdec (.cinstr(fd_instr[15:0]), .expanded(cdec_expanded), .illegal(cdec_illegal));
+
+    // The second instruction has no side effects until the older one completes.
+    // Decode it before taking the pair. Unsupported or faulting instructions
+    // remain at the queue head and use the ordinary precise trap path.
+    wire [31:0] f0 = fd_is16 ? cdec_expanded : fd_instr;
+    wire [31:0] fy_expanded;
+    wire fy_bad_c;
+    cdec y_expand (.cinstr(fy_raw[15:0]), .expanded(fy_expanded), .illegal(fy_bad_c));
+    wire [31:0] f1 = fy_short ? fy_expanded : fy_raw;
+    wire [6:0] op0 = f0[6:0], op1 = f1[6:0];
+    wire [31:0] fy_imm;
+    wire [3:0] fy_op;
+    wire fy_bmu, fy_md, fy_illegal, fy_use_imm;
+    idu y_decode (
+        .instr(f1), .imm(fy_imm), .alu_op(fy_op), .alu_b_use_imm(fy_use_imm),
+        .is_bmu(fy_bmu), .is_muldiv(fy_md), .illegal(fy_illegal),
+        .rd_idx(), .rs1_idx(), .rs2_idx(), .bmu_op(), .rd_we(), .wb_sel(),
+        .is_branch(), .branch_invert(), .br_type(), .is_jal(), .is_jalr(),
+        .is_load(), .is_store(), .ls_funct3(), .is_amo(), .amo_is_lr(), .amo_is_sc(),
+        .amo_op(), .is_csr(), .csr_op(), .csr_uses_imm(), .csr_addr(), .csr_zimm(),
+        .is_mret(), .is_dret(), .md_op(), .md_is_div());
+    wire fy_pmp_lo, fy_pmp_hi;
+    pmp #(.PMP_ENTRIES(PMP_ENTRIES), .PMP_GRANULARITY(PMP_GRANULARITY)) y_pmp0 (
+        .pmp_addr_i(pmp_addr_flat), .pmp_cfg_i(pmp_cfg_flat), .req_addr_i(fy_pc),
+        .req_exec_i(1'b1), .req_write_i(1'b0), .req_read_i(1'b0), .fault_o(fy_pmp_lo));
+    pmp #(.PMP_ENTRIES(PMP_ENTRIES), .PMP_GRANULARITY(PMP_GRANULARITY)) y_pmp1 (
+        .pmp_addr_i(pmp_addr_flat), .pmp_cfg_i(pmp_cfg_flat), .req_addr_i(fy_pc + 32'd2),
+        .req_exec_i(1'b1), .req_write_i(1'b0), .req_read_i(1'b0), .fault_o(fy_pmp_hi));
+    wire fy_denied = PMP_ENTRIES != 0 && (fy_pmp_lo || (!fy_short && fy_pmp_hi));
+    wire old_branch = op0 == `OPC_BRANCH;
+    wire old_memory = op0 == `OPC_LOAD || op0 == `OPC_STORE;
+    wire old_div = op0 == `OPC_OP && f0[31:25] == 7'b0000001 && f0[14];
+    wire old_ok = old_memory || old_branch || op0 == `OPC_LUI || op0 == `OPC_AUIPC ||
+                  op0 == `OPC_OP_IMM || (op0 == `OPC_OP && !old_div);
+    wire fy_ctl = op1 == `OPC_BRANCH || op1 == `OPC_JAL || op1 == `OPC_JALR;
+    wire fy_simple = op1 == `OPC_LUI || op1 == `OPC_AUIPC ||
+                     op1 == `OPC_OP_IMM || op1 == `OPC_OP;
+    wire fy_src1 = op1 != `OPC_LUI && op1 != `OPC_AUIPC && op1 != `OPC_JAL;
+    wire fy_src2 = op1 == `OPC_BRANCH || op1 == `OPC_OP;
+    wire raw_pair = !old_branch && op0 != `OPC_STORE && f0[11:7] != 0 &&
+        ((fy_src1 && f0[11:7] == f1[19:15]) || (fy_src2 && f0[11:7] == f1[24:20]));
+    // Leave returns to slot 0 for RAS handling. Do not train a branch
+    // speculatively behind a potentially faulting memory transaction.
+    wire fy_return = op1 == `OPC_JALR && f1[11:7] == 0 && f1[19:15] == 1;
+    wire serialize_debug;
+    assign pair_take = ISSUE_WIDTH == 2 && fd_take && fy_valid && !fd_pred_taken &&
+        !fd_err && !fd_pfault && !fy_fault && !fy_denied && !serialize_debug &&
+        old_ok && !raw_pair && !fy_illegal && !(fy_short && fy_bad_c) && !fy_md && !fy_bmu &&
+        (fy_simple || (fy_ctl && !fy_return)) &&
+        !((old_branch || (old_memory && BUS_ERR_EN != 0)) && (fy_ctl || fy_predict));
+
+    reg y_valid_q, y_short, y_predict, y_use_imm, y_src1, y_src2;
+    wire y_valid = ISSUE_WIDTH == 2 && y_valid_q;
+    reg [31:0] y_pc, y_raw, y_instr, y_target, y_imm;
+    reg [3:0] y_op;
+    always @(posedge clk) begin
+        if (!resetn || x_trap || w_berr || x_dbg_enter) y_valid_q <= 0;
+        else if (!x_valid || x_adv) begin
+            y_valid_q <= pair_take && !load_miss;
+            if (pair_take) begin
+                y_pc <= fy_pc;
+                y_raw <= fy_raw;
+                y_instr <= f1;
+                y_target <= fy_target;
+                y_short <= fy_short;
+                y_predict <= fy_predict;
+                y_imm <= fy_imm;
+                y_op <= fy_op;
+                y_use_imm <= fy_use_imm;
+                y_src1 <= fy_src1;
+                y_src2 <= fy_src2;
+            end
+        end
+    end
 
     // F/X register
     always @(posedge clk) begin
@@ -460,7 +548,17 @@ module core #(
     wire        rf_we;
     wire [ 4:0] rf_wa;
     wire [31:0] rf_wd;
+    reg wy_valid_q;
+    wire wy_valid = ISSUE_WIDTH == 2 && wy_valid_q;
+    reg [31:0] wy_pc, wy_raw, wy_value;
+    reg [4:0] wy_rd;
+    wire [4:0] ys1 = y_instr[19:15], ys2 = y_instr[24:20];
+    wire [31:0] yr1, yr2;
+    wire wy_fwd = wy_valid && wy_rd != 0;
+    wire wy_write = c1_valid && wy_rd != 0;
     rfu u_rf (
+        .ys1_idx(ys1), .ys2_idx(ys2), .ys1_data(yr1), .ys2_data(yr2),
+        .y_we(wy_write), .yd_idx(wy_rd), .yd_data(wy_value),
         .clk(clk), .resetn(resetn),
         .rs1_idx(id_rs1), .rs1_data(rf_rs1), .rs2_idx(id_rs2), .rs2_data(rf_rs2),
         .we(rf_we), .rd_idx(rf_wa), .rd_data(rf_wd),
@@ -468,17 +566,25 @@ module core #(
         .dbg_acc_wdata(dm_acc_wdata), .dbg_acc_rdata(acc_gpr_rdata)
     );
     wire w_fwd_ok = w_valid && w_we && (w_rd != 5'd0) && (w_kind == 2'd0);
-    wire [31:0] rs1_v = (w_fwd_ok && (w_rd == id_rs1)) ? w_result : rf_rs1;
-    wire [31:0] rs2_v = (w_fwd_ok && (w_rd == id_rs2)) ? w_result : rf_rs2;
+    wire [31:0] rs1_v = wy_fwd && wy_rd == id_rs1 ? wy_value :
+                         w_fwd_ok && w_rd == id_rs1 ? w_result : rf_rs1;
+    wire [31:0] rs2_v = wy_fwd && wy_rd == id_rs2 ? wy_value :
+                         w_fwd_ok && w_rd == id_rs2 ? w_result : rf_rs2;
+    wire [31:0] ya = wy_fwd && wy_rd == ys1 ? wy_value :
+                         w_fwd_ok && w_rd == ys1 ? w_result : yr1;
+    wire [31:0] yb = wy_fwd && wy_rd == ys2 ? wy_value :
+                         w_fwd_ok && w_rd == ys2 ? w_result : yr2;
+    wire pending = w_late && !(wy_fwd && wy_rd == w_rd);
+    wire y_hz = y_valid && pending && ((y_src1 && w_rd == ys1) || (y_src2 && w_rd == ys2));
     // Only bypass into equality and store data. Address generation, ordered
     // comparisons and atomics still interlock. Never consume a pending response.
     wire [31:0] ld_result;
-    wire late_rs1 = w_late && x_use_rs1 && (w_rd == id_rs1);
-    wire late_rs2 = w_late && x_use_rs2 && (w_rd == id_rs2);
+    wire late_rs1 = pending && x_use_rs1 && (w_rd == id_rs1);
+    wire late_rs2 = pending && x_use_rs2 && (w_rd == id_rs2);
     wire load_ready = (w_kind == 2'd1) && d_rvalid && !w_berr;
     wire load_eq = load_ready && id_is_branch && (id_br_type == 2'b00);
     wire load_store = load_ready && id_is_store && late_rs2;
-    wire x_hz = x_valid && !load_eq && (late_rs1 || (late_rs2 && !load_store));
+    wire x_hz = x_valid && (y_hz || (!load_eq && (late_rs1 || (late_rs2 && !load_store))));
 
     // =========================================================================
     // X: execute
@@ -491,24 +597,44 @@ module core #(
     wire [31:0] bmu_res;
     bmu u_bmu (.op_a(rs1_v), .op_b(op_b), .bmu_op(id_bmu_op), .result(bmu_res));
 
+    wire [31:0] y_alu;
+    wire y_eq, y_lt, y_ltu;
+    alu second_alu (.op_a(ya), .op_b(y_use_imm ? y_imm : yb), .alu_op(y_op),
+        .result(y_alu), .cmp_eq(y_eq), .cmp_lt_s(y_lt), .cmp_lt_u(y_ltu));
+    wire y_branch = y_valid && y_instr[6:0] == `OPC_BRANCH;
+    wire y_jal = y_valid && y_instr[6:0] == `OPC_JAL;
+    wire y_jalr = y_valid && y_instr[6:0] == `OPC_JALR;
+    wire [31:0] y_next = y_pc + (y_short ? 32'd2 : 32'd4);
+    wire [31:0] y_rel = y_pc + y_imm;
+    wire [31:0] y_result = y_jal || y_jalr ? y_next :
+                           y_instr[6:0] == `OPC_AUIPC ? y_rel : y_alu;
+    // A single direction, target, redirect and BTB update per pair.
+    wire use_y_pc = y_valid && !id_is_branch;
+
     // If both operands name the same pending load, equality is unconditional.
     wire [31:0] eq_other = late_rs1 ? rs2_v : rs1_v;
     wire bypass_eq = load_eq && (late_rs1 || late_rs2);
     wire br_eq = (late_rs1 && late_rs2) || (ld_result == eq_other);
-    wire br_cond  = (id_br_type == 2'b00) ? cmp_eq : (id_br_type == 2'b10) ? cmp_lt_s : cmp_lt_u;
-    wire br_taken = id_is_branch && (id_br_inv ^ br_cond);
-    wire act_taken = br_taken || id_is_jal || id_is_jalr;
-    wire [31:0] act_target = id_is_jalr ? (alu_res & ~32'd1) : x_pc_imm;
-    wire [31:0] act_next   = act_taken ? act_target : x_pc_next;
-    wire [31:0] pred_next  = x_ptaken ? x_ptarget : x_pc_next;
-    wire        x_mispred  = !bypass_eq && (act_next != pred_next);
+    wire [1:0] br_type = y_branch ? y_instr[14:13] : id_br_type;
+    wire br_cond = br_type == 0 ? (y_branch ? y_eq : cmp_eq) :
+                   br_type == 2 ? (y_branch ? y_lt : cmp_lt_s) : (y_branch ? y_ltu : cmp_lt_u);
+    wire br_taken = (id_is_branch || y_branch) && ((y_branch ? y_instr[12] : id_br_inv) ^ br_cond);
+    wire act_taken = br_taken || id_is_jal || id_is_jalr || y_jal || y_jalr;
+    wire [31:0] rel_target = use_y_pc ? y_rel : x_pc_imm;
+    wire [31:0] act_target = y_jalr ? (y_alu & ~32'd1) :
+                             id_is_jalr ? (alu_res & ~32'd1) : rel_target;
+    wire [31:0] act_next = act_taken ? act_target : use_y_pc ? y_next : x_pc_next;
+    wire [31:0] pred_next = use_y_pc ? (y_predict ? y_target : y_next) :
+                                      (x_ptaken ? x_ptarget : x_pc_next);
+    wire        x_mispred  = !bypass_eq && ((act_next != pred_next) || (y_valid && id_is_branch && br_taken));
 
     // Keep returning SRAM data off the combinational fetch address path.
     // On a miss squash only the incoming X valid bit. The registered BTB
     // update supplies the actual direction and target on the following cycle.
     wire load_taken = id_br_inv ^ br_eq;
+    wire y_advance = x_adv && y_valid && !(id_is_branch && (bypass_eq ? load_taken : br_taken));
     assign load_miss = x_adv && bypass_eq &&
-                       (load_taken ? (x_pc_imm != pred_next) : (x_pc_next != pred_next));
+                       (load_taken ? (y_valid || x_pc_imm != pred_next) : (x_pc_next != pred_next));
     always @(posedge clk)
         if (!resetn) recover_load <= 1'b0;
         else         recover_load <= load_miss;
@@ -529,7 +655,7 @@ module core #(
         .csr_raddr(id_csr_addr), .csr_rdata(csr_rdata),
         .csr_we(x_csr_wr_now), .csr_waddr(id_csr_addr), .csr_op(id_csr_op), .csr_wdata(x_csr_wdata),
         .csr_old_val(csr_rdata),
-        .instr_retired(x_adv), .instr_unretire(w_berr),
+        .instr_retired(x_adv), .retire_pair(y_advance), .instr_unretire(w_berr), .undo_pair(wy_valid),
         .trap_enter(x_trap || w_berr), .trap_pc(w_berr ? w_pc : x_pc), .trap_cause(trap_cause), .trap_mtval(trap_mtval),
         .trap_exit(x_adv && id_is_mret),
         .debug_csr_we(acc_csr_we), .debug_csr_waddr(dm_acc_regno[11:0]), .debug_csr_wdata(dm_acc_wdata),
@@ -666,6 +792,14 @@ module core #(
     wire dbg_trig   = dbg_en && (trig_x_hit || trig_m_hit);
     wire dbg_ebrk   = dbg_en && x_is_ebreak && dcsr_ebreakm;
     wire x_dbg_req  = x_valid && !dbg_mode && !x_started && (dbg_trig || dbg_ebrk || halt_pend || step_done);
+    // The legacy debug comparator checks only slot 0. Serialize from the
+    // first trigger configuration write until reset, including the write edge.
+    reg trigger_configured;
+    always @(posedge clk)
+        if (!resetn) trigger_configured <= 0;
+        else if (trig_csr_we || trig_dbg_we) trigger_configured <= 1;
+    assign serialize_debug = dbg_en && (trigger_configured || trig_csr_we || trig_dbg_we ||
+                              step_arm || step_done || dbg_mode || halt_pend || halt_req_in);
     wire dbg_resume = dbg_mode && resume_in;
     assign dbg_cause = dbg_trig ? 3'd2 : dbg_ebrk ? 3'd1 : (halt_pend || halt_req_in) ? 3'd3 : 3'd4;
     trigger u_trigger (
@@ -782,8 +916,8 @@ module core #(
     assign x_csr_wr_now  = x_adv && id_is_csr && x_csr_we;
 
     // RAS push on a call that retires; BTB update registered (next cycle)
-    assign ras_push     = x_adv && id_is_jal && (id_rd == 5'd1);
-    assign ras_push_val = x_pc_next;
+    assign ras_push     = x_adv && ((id_is_jal && id_rd == 1) || (y_jal && y_instr[11:7] == 1));
+    assign ras_push_val = y_jal ? y_next : x_pc_next;
 
     // DIV control
     wire div_start = x_valid && x_is_div && !div_started && !div_have && !x_hz && !x_trap && !x_dbg_req;
@@ -818,11 +952,11 @@ module core #(
                 if (div_start) div_started <= 1'b1;
                 if (div_done)  begin div_have <= 1'b1; div_res_q <= div_result; end
             end
-            bpu_valid  <= x_adv && (id_is_branch || id_is_jal);
-            bpu_pc     <= x_pc[31:1];
-            bpu_len32  <= !x_is16;
+            bpu_valid  <= x_adv && (id_is_branch || id_is_jal || y_branch || y_jal);
+            bpu_pc     <= use_y_pc ? y_pc[31:1] : x_pc[31:1];
+            bpu_len32  <= use_y_pc ? !y_short : !x_is16;
             bpu_taken  <= bypass_eq ? load_taken : act_taken;
-            bpu_target <= x_pc_imm[31:1];
+            bpu_target <= rel_target[31:1];
         end
     end
 
@@ -860,6 +994,23 @@ module core #(
     assign rf_wa = w_rd;
     assign rf_wd = w_wdata;
 
+    always @(posedge clk) begin
+        if (!resetn) wy_valid_q <= 0;
+        else if (x_adv) begin
+            wy_valid_q <= y_advance;
+            if (y_advance) begin
+                wy_pc <= y_pc;
+                wy_raw <= y_raw;
+                wy_value <= y_result;
+                wy_rd <= y_branch ? 5'b0 : y_instr[11:7];
+            end
+        end else if (w_done) wy_valid_q <= 0;
+    end
+    assign c1_valid = c_valid && wy_valid;
+    assign c1_pc = wy_pc;
+    assign c1_insn = wy_raw;
+    assign c1_rd = c1_valid ? wy_rd : 0;
+    assign c1_wdata = wy_write ? wy_value : 0;
     assign c_valid = w_done && !w_berr;
     assign c_pc    = w_pc;
     assign c_insn  = w_raw;

@@ -66,6 +66,10 @@ def main():
     check('soc', 'lint', 'magpie_m1b_soc_top', soc)
     check('soc', 'lint64', 'magpie_m1b_soc_top', soc, FETCH64=1, BUS_ERR_EN=1,
           MEM_READ_LATENCY=1, MEM_FASTPATH=1, FASTPATH_FETCH_REG=0)
+    check('core', 'lint_dual', 'core', core, ISSUE_WIDTH=2, FETCH64=1)
+    check('top', 'lint_dual', 'cpu_m1b_top', top, ISSUE_WIDTH=2, FETCH64=1, BUS_ERR_EN=1)
+    check('soc', 'lint_dual', 'magpie_m1b_soc_top', soc, ISSUE_WIDTH=2, FETCH64=1,
+          BUS_ERR_EN=1, MEM_READ_LATENCY=1, MEM_FASTPATH=1, FASTPATH_FETCH_REG=0)
     check('soc', 'lint_fast', 'magpie_m1b_soc_top', soc, MEM_READ_LATENCY=1,
           MEM_FASTPATH=1, FASTPATH_FETCH_REG=0, LOCKSTEP=1)
 

@@ -14,7 +14,12 @@ module tb_ifetch;
     logic bus_valid, bus_error;
     int cycles;
     wire bus_gnt = bus_req && cycles[1:0] != 2;
-    core #(.FETCH64(1), .BUS_ERR_EN(1), .PMP_ENTRIES(4), .USE_RESET_PC_PIN(1)) dut (
+`ifdef M1B_DUAL
+    localparam ISSUE = 2;
+`else
+    localparam ISSUE = 1;
+`endif
+    core #(.ISSUE_WIDTH(ISSUE), .FETCH64(1), .BUS_ERR_EN(1), .PMP_ENTRIES(4), .USE_RESET_PC_PIN(1)) dut (
         .clk(clk), .resetn(resetn), .reset_pc(start_pc),
         .i_req(req), .i_gnt(grant), .i_addr(addr), .i_rvalid(valid), .i_rdata(data), .i_err(err),
         .d_req(d_req), .d_gnt(1'b0), .d_rvalid(1'b0), .d_rdata('0), .d_err(1'b0),

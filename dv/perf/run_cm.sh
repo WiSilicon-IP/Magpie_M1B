@@ -2,6 +2,10 @@
 # SPDX-License-Identifier: LicenseRef-WiSilicon-Proprietary
 set -euo pipefail
 fetch_opts=()
+if [[ ${ISSUE_WIDTH:-1} == 2 ]]; then
+    export FETCH64=1
+    fetch_opts+=(+define+M1B_DUAL)
+fi
 sim_opts=()
 if [[ ${TRACE_WINDOW:-0} == 1 ]]; then sim_opts+=(+TRACE_WINDOW); fi
 if [[ ${FETCH64:-0} == 1 ]]; then fetch_opts+=(+define+M1B_FETCH64); fi
@@ -29,6 +33,10 @@ for tag in o2 ibex; do
     echo "$tag ticks=$ticks CRC=0x9f95 baseline=$limit"
     if [[ ${FETCH64:-0} == 1 ]]; then
         grep -a SUPPLY "$log"
+        grep -a ISSUE "$log"
+        if [[ ${ISSUE_WIDTH:-1} == 2 ]]; then
+            grep -aqE 'ISSUE width=2 first=[0-9]+ second=[1-9]' "$log"
+        fi
     fi
     (( ticks <= limit )) || { echo "Throughput regression" >&2; exit 1; }
 done

@@ -1,4 +1,4 @@
-# M1B 單發射核心形式驗證
+# M1B 核心形式驗證
 
 在 Magpie_M1B repository 根目錄執行 `dv/formal/cpu/run.sh`。預設使用
 `$HOME/project/tools/oss/oss-cad-suite-20261126/bin`（workspace 可用 `MAGPIE_WORKSPACE` 覆寫），可用 `OSS_CAD_BIN`
@@ -10,7 +10,7 @@ job 的 log 和 VCD。RTL 來源由 `rtl/core.f` 讀取，路徑以 repository �
 為基準。所有 job 讀取同一份快照。任何 assertion FAIL、未達 cover、timeout
 或工具錯誤都會傳回非零。
 
-## 模型與範圍
+## 單發射模型與範圍
 
 - `ISSUE_WIDTH=1`、`FETCH_QDEPTH=4`。Steps 0–1 為 reset，step 2
   起解除 reset。BMC depth 20 涵蓋 steps 0–19。
@@ -35,4 +35,12 @@ bash dv/formal/fpv/run_fpv.sh -r baseline -m prove -d 12 lockstep_cmp
 grep 'DONE (PASS' build/formal/fpv/baseline/lockstep_cmp_prove.log
 ```
 
-省略第一行的任務名稱可跑完整預設集合。第二行只驗證 DCLS 比較器，請核對第三行的結果。這些檢查沒有涵蓋雙提交或整機安全簽核。
+省略第一行的任務名稱可跑完整預設集合。第二行只驗證 DCLS 比較器，請核對第三行的結果。
+
+## 雙發射模型
+
+```bash
+bash dv/formal/cpu/run.sh dual dual_reach
+```
+
+兩個任務使用 64-bit 取指、雙發射與匯流排錯誤回應，關閉 PMP、RV32A 及除錯。預設檢查 20 步。斷言涵蓋第二筆提交的來源與順序、同對 RAW、取指額度與錯誤取消。覆蓋點包括同目的寫回、第二條分支、延遲回應、錯誤撤銷與分支取消。這些檢查有深度限制，不涵蓋完整 ISA 等價性與整機安全簽核。

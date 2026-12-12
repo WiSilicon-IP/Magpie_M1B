@@ -4002,6 +4002,10 @@
         <spirit:value spirit:id="MODELPARAM_VALUE.SRAM_WORDS">32768</spirit:value>
       </spirit:modelParameter>
       <spirit:modelParameter>
+        <spirit:name>ISSUE_WIDTH</spirit:name>
+        <spirit:value spirit:id="MODELPARAM_VALUE.ISSUE_WIDTH">1</spirit:value>
+      </spirit:modelParameter>
+      <spirit:modelParameter>
         <spirit:name>FETCH64</spirit:name>
         <spirit:value spirit:id="MODELPARAM_VALUE.FETCH64">0</spirit:value>
       </spirit:modelParameter>

@@ -29,6 +29,7 @@ module magpie_m1b_soc_top #(
     parameter        SRAM_HEX   = "",
     parameter integer ROM_WORDS  = 4096,     // 16 KB
     parameter integer SRAM_WORDS = 32768,    // 128 KB
+    parameter integer ISSUE_WIDTH = 1,
     parameter integer FETCH64 = 0,
     parameter integer MEM_READ_LATENCY = 0,  // 1 when u_rom/u_sram are soc_mem_t28 (sync-read macros)
     parameter        RV32A       = 0,
@@ -316,7 +317,7 @@ module magpie_m1b_soc_top #(
     wire [3:0]  p_dbus_wstrb;
 
     // CPU pins p_*: connected directly (BUS_PIPE) or through the adapters
-    cpu_m1b_top #(.FETCH64(FETCH64), .RESET_PC(RESET_PC), .RV32A(RV32A), .PMP_ENTRIES(PMP_ENTRIES), .PMP_GRANULARITY(PMP_GRANULARITY),
+    cpu_m1b_top #(.ISSUE_WIDTH(ISSUE_WIDTH), .FETCH64(FETCH64), .RESET_PC(RESET_PC), .RV32A(RV32A), .PMP_ENTRIES(PMP_ENTRIES), .PMP_GRANULARITY(PMP_GRANULARITY),
                .NMI_EN(SAFETY_NMI), .BUS_ERR_EN(BUS_ERR_EN)) u_cpu (
         .clk(cpu_clk), .resetn(sys_rst_n), .reset_pc(RESET_PC), .trap(trap), .core_wfi(core_wfi),
         .ibus_req(p_ibus_req), .ibus_addr(p_ibus_addr), .ibus_gnt(p_ibus_gnt), .ibus_ready(p_ibus_ready),

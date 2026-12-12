@@ -12,6 +12,14 @@ module tb_m1b_cm;
 `else
     localparam WIDE = 0;
 `endif
+`ifdef M1B_DUAL
+    localparam ISSUE = 2;
+`else
+    localparam ISSUE = 1;
+`endif
+    wire c1_valid;
+    wire [31:0] c1_pc, c1_insn, c1_wdata;
+    wire [4:0] c1_rd;
     localparam IW = 32*(1+WIDE);
     longint retired = 0;
     reg clk = 0, rst_n = 0; always #1 clk = ~clk;
@@ -53,7 +61,7 @@ module tb_m1b_cm;
     initial begin repeat (5) @(negedge clk); rst_n = 1; end   // away from the active edge (no race with port sampling)
 
     wire c_valid, t_valid, t_stop, core_wfi; wire [31:0] c_pc, c_insn, c_wdata, t_pc, t_cause; wire [4:0] c_rd;
-    core #(.FETCH64(WIDE)) dut (
+    core #(.ISSUE_WIDTH(ISSUE), .FETCH64(WIDE)) dut (
         .clk(clk), .resetn(rst_n),
         .i_req(i_req), .i_addr(i_addr), .i_gnt(i_gnt), .i_rvalid(i_rvalid), .i_rdata(i_rdata), .i_err('0),
         .d_req(d_req), .d_we(d_we), .d_be(d_be), .d_addr(d_addr), .d_wdata(d_wdata),
@@ -64,13 +72,14 @@ module tb_m1b_cm;
         .dm_halt_req(1'b0), .dm_resume_req(1'b0), .dm_acc_en(1'b0), .dm_acc_write(1'b0),
         .dm_acc_regno(16'h0), .dm_acc_wdata(32'h0),
         .bp_ext_taken_i(1'b0), .bp_ext_target_i(32'h0), .bp_ext_slot_i(1'b0), .bp_ext_len32_i(1'b0),
+        .c1_valid(c1_valid), .c1_pc(c1_pc), .c1_insn(c1_insn), .c1_rd(c1_rd), .c1_wdata(c1_wdata),
         .c_valid(c_valid), .c_pc(c_pc), .c_insn(c_insn), .c_rd(c_rd), .c_wdata(c_wdata),
         .t_valid(t_valid), .t_pc(t_pc), .t_cause(t_cause), .t_stop(t_stop), .core_wfi(core_wfi)
     );
     always @(posedge clk) if ($test$plusargs("TRACE_IF") && cyc < 60)
         $display("cyc=%0d ireq=%b igt=%b ia=%08x irv=%b ird=%08x | dreq=%b da=%08x | fd_v=%b fd_pc=%08x fd_i=%08x take=%b bad=%b | x_v=%b x_pc=%08x adv=%b redir=%b", cyc, i_req, i_gnt, i_addr, i_rvalid, i_rdata, d_req, d_addr,
                  dut.fd_valid, dut.fd_pc, dut.fd_instr, dut.fd_take, dut.fd_bad_span, dut.x_valid, dut.x_pc, dut.x_adv, dut.x_redirect);
-    always @(posedge clk) if (rst_n && c_valid) retired <= retired + 1;
+    always @(posedge clk) if (rst_n && c_valid) retired <= retired + (c1_valid ? 2 : 1);
     always @(posedge clk) if (rst_n && t_valid) $display("TRAP pc=%08x cause=%08x", t_pc, t_cause);
     // Compare instruction order independently of bus timing. Store traces
     // use a separate file because W retirement can coincide with an X store.
@@ -96,6 +105,7 @@ module tb_m1b_cm;
         end
         if (trace_enable && measuring) begin
             if (c_valid) $fdisplay(commits,"%08h %08h",c_pc,c_insn);
+            if (c1_valid) $fdisplay(commits,"%08h %08h",c1_pc,c1_insn);
             if (d_gnt && d_we) begin
                 // The benchmark saves rdcycle to start_time. Validate that
                 // value against this run before comparing the two traces.
@@ -109,6 +119,13 @@ module tb_m1b_cm;
         end
     end
     if (WIDE) begin : supply
+        longint dual_commits=0, commits0=0, raw_blocks=0;
+        always @(posedge clk) if (rst_n && measuring) begin
+            if (c_valid) commits0 <= commits0+1;
+            if (c1_valid) dual_commits <= dual_commits+1;
+            if (dut.fd_take && dut.fy_valid && dut.raw_pair) raw_blocks <= raw_blocks+1;
+        end
+        final $display("ISSUE width=%0d first=%0d second=%0d raw=%0d",ISSUE,commits0,dual_commits,raw_blocks);
         longint heads=0, pairs=0, empty=0, redirects=0;
         always @(posedge clk) if (rst_n && measuring) begin
             if (dut.fd_take) begin

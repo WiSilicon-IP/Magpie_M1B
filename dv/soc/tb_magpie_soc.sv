@@ -27,6 +27,9 @@ module tb_magpie_soc;
  i2c_slave_bfm i2c_slave(.scl(scl), .sda(sda), .scl_low(slave_scl_low), .sda_low(slave_sda_low));
  initial spi_slave.txq.push_back(32'h3c);
  magpie_m1b_soc_top #(.ROM_HEX("rom.hex"),
+`ifdef M1B_DUAL
+    .ISSUE_WIDTH(2),
+`endif
 `ifdef M1B_FETCH64
     .FETCH64(1), .BUS_ERR_EN(1),
 `ifdef M1B_SPLIT
