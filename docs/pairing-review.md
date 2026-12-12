@@ -1,5 +1,7 @@
 # Dual-issue pairing review
 
+Historical M1A study. Paths refer to the M1A workspace. Trace data and replay scripts are excluded from M1B.
+
 This sensitivity study uses committed-path instruction order. It measures the
 effect of pairing policy in a trace model. No dual-issue RTL is implemented.
 

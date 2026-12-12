@@ -1,0 +1,21 @@
+CAPI=2:
+# SPDX-License-Identifier: LicenseRef-WiSilicon-Proprietary
+name: "wisilicon:m1b:fetch64:0.1.0"
+description: P2a ordered block queue and two-instruction aligner
+filesets:
+  rtl:
+    files:
+      - align2.v
+      - m1b_fetch64.v
+    file_type: verilogSource
+targets:
+  default:
+    filesets: [rtl]
+    toplevel: m1b_fetch64
+  lint:
+    filesets: [rtl]
+    toplevel: m1b_fetch64
+    flow: lint
+    flow_options:
+      tool: verilator
+      verilator_options: [-Wall]

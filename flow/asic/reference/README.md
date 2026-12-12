@@ -16,9 +16,7 @@ Requirements (not included — proprietary):
   dc_shell -f flow/asic/reference/run_dc.tcl        # run from the repository root
   ```
 
-- `m1b_top.f` — cpu_m1b_top (v2.0, 3-stage core) synthesis filelist; `m1b_dcls.f` + `m1b_dcls_syn.v` —
+- `m1b_top.f` — cpu_m1b_top (3-stage core) synthesis filelist; `m1b_dcls.f` + `m1b_dcls_syn.v` —
   DCLS synthesis wrapper (main core + lockstep shadow on one clock).
 
-v2.0 synthesis estimate (SVT, SS 0.81 V 125 °C, 1.50 ns, default configuration): cpu_m1b_top ≈ 64.3 kGE,
-WNS −0.237 ns; cpu_m1b_dcls_top (LOCKSTEP=1) ≈ 112.9 kGE, WNS −0.102 ns. Not a production sign-off;
-see the CPU datasheet section 9.
+Run synthesis on the selected M1B configuration before quoting area or timing. M1A reports do not qualify M1B.

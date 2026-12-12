@@ -33,12 +33,13 @@ def check(core, target, top, expected, **overrides):
         raise SystemExit(f'{top} failed, see {log}')
     edam, = work.glob('*.eda.yml')
     data = yaml.safe_load(edam.read_text())
-    defaults = {name: spec['default'] for name, spec in data['parameters'].items()
+    defaults = {name: spec['default'] for name, spec in data.get('parameters', {}).items()
                 if 'default' in spec}
     if defaults != overrides:
         raise SystemExit(f'{edam}: expected {overrides}, got {defaults}')
     headers = [f['name'] for f in data['files'] if f.get('is_include_file')]
-    if len(headers) != 1 or (work / headers[0]).resolve() != ROOT / 'rtl/def.vh':
+    expected_headers = [ROOT / 'rtl/def.vh'] if ROOT / 'rtl/def.vh' in expected else []
+    if [(work / h).resolve() for h in headers] != expected_headers:
         raise SystemExit(f'{edam}: incorrect include files {headers}')
     actual = [(work / f['name']).resolve(strict=True) for f in data['files']]
     if data['toplevel'] != top or len(actual) != len(set(actual)) or set(actual) != expected:
@@ -53,6 +54,8 @@ def main():
     core = set(sources('rtl/core.f'))
     top = set(sources('rtl/filelist.f'))
     soc = set(sources('soc/rtl/magpie_soc.f'))
+    check('fetch64', 'lint', 'm1b_fetch64',
+          {ROOT / 'rtl/p2/align2.v', ROOT / 'rtl/p2/m1b_fetch64.v'})
     check('core', 'lint', 'core', core)
     check('top', 'lint', 'cpu_m1b_top', top)
     check('top', 'lint_dcls', 'cpu_m1b_dcls_top', top, LOCKSTEP=1)

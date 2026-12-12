@@ -47,7 +47,7 @@ testbench 比對所有有效 lane，包含 stalled lane，並另外計算已消�
 隨機測試涵蓋 16/32-bit 混合、預測位置、偶數與奇數 slot redirect、輸入
 氣泡和 0/1/2 條消費。定向測試另涵蓋 stale BTB 長度、tail 丟棄、
 `bad_span`、PC wrap、residue 等候與清除、以及部分消費後的 flush。
-Verilator 5.040 的 `--lint-only -Wall` 為 0 warnings。定向測試比對 30 條已消費
+M1A 原型歷史結果。Verilator 5.040 的 `--lint-only -Wall` 為 0 warnings。定向測試比對 30 條已消費
 指令，4 個隨機 seeds（1、23、2026、65537）合計比對 1,040,004 條。
 
 650–700 MHz 的週期約為 1.54–1.43 ns。RTL 平行產生四個 slot 的 length、
