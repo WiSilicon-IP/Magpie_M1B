@@ -74,7 +74,10 @@ module magpie_m1b_soc_top #(
     // >= 128 (16384 = 16 KB). 0 = no cache (v1.4 fetch path). Needs FLASH_XIP = 1.
     // Built with PARITY = 1 and DIRECT = 0 (every hit is tag/parity checked before use,
     // HSR-XIP-01): the zero-wait acknowledge needs the core's SYNC_ACK port, not in this core.
-    parameter integer ICACHE_BYTES = 0
+    parameter integer ICACHE_BYTES = 0,
+    parameter integer RF_LATCH=0, IBUF_LATCH=0,
+    parameter integer Y_CARRY_SELECT=0, PIPELINED_BTB=0, MUL_FAST_WB=0, IBUF_SPARSE=0,
+    parameter integer DBG_PARALLEL=0, INSTRET_FAST=0, TRIGGER_EARLY=0, STALL_PARALLEL=0
 ) (
     input  wire        clk,
     input  wire        por_n,
@@ -294,8 +297,8 @@ module magpie_m1b_soc_top #(
     // ECC and legacy controllers keep the original 32-bit transaction size.
     localparam WIDE_MEM = FETCH64 != 0 && BUS_PIPE && MEM_ECC == 0;
     generate if (FETCH64 != 0) begin : g_if64
-        if (LOCKSTEP != 0 || BUS_ERR_EN == 0 || ROM_WORDS < 2 || SRAM_WORDS < 2)
-            initial $fatal(1,"FETCH64 needs LOCKSTEP=0, BUS_ERR_EN=1 and >=8-byte memories");
+        if (BUS_ERR_EN == 0 || ROM_WORDS < 2 || SRAM_WORDS < 2)
+            initial $fatal(1,"FETCH64 needs BUS_ERR_EN=1 and >=8-byte memories");
         soc_ifetch64 #(.NATIVE(WIDE_MEM), .FLASH_XIP(FLASH_XIP),
             .ROM_MASK(ROM_MASK), .SRAM_MASK(SRAM_MASK)) bridge (
             .clk(cpu_clk), .resetn(sys_rst_n),
@@ -316,14 +319,23 @@ module magpie_m1b_soc_top #(
     wire [31:0] p_dbus_addr, p_dbus_wdata, p_dbus_rdata;
     wire [3:0]  p_dbus_wstrb;
 
-    // CPU pins p_*: connected directly (BUS_PIPE) or through the adapters
-    cpu_m1b_top #(.ISSUE_WIDTH(ISSUE_WIDTH), .FETCH64(FETCH64), .RESET_PC(RESET_PC), .RV32A(RV32A), .PMP_ENTRIES(PMP_ENTRIES), .PMP_GRANULARITY(PMP_GRANULARITY),
+    wire [300:0] retire;
+    wire raw_req, raw_we, raw_gnt;
+    wire [31:0] raw_addr, raw_wdata;
+    wire [3:0] raw_wstrb;
+
+    cpu_m1b_top #(
+        .ISSUE_WIDTH(ISSUE_WIDTH), .FETCH64(FETCH64), .RF_LATCH(RF_LATCH), .IBUF_LATCH(IBUF_LATCH),
+        .Y_CARRY_SELECT(Y_CARRY_SELECT), .PIPELINED_BTB(PIPELINED_BTB),
+        .MUL_FAST_WB(MUL_FAST_WB), .IBUF_SPARSE(IBUF_SPARSE), .DBG_PARALLEL(DBG_PARALLEL),
+        .INSTRET_FAST(INSTRET_FAST), .TRIGGER_EARLY(TRIGGER_EARLY), .STALL_PARALLEL(STALL_PARALLEL),
+         .RESET_PC(RESET_PC), .RV32A(RV32A), .PMP_ENTRIES(PMP_ENTRIES), .PMP_GRANULARITY(PMP_GRANULARITY),
                .NMI_EN(SAFETY_NMI), .BUS_ERR_EN(BUS_ERR_EN)) u_cpu (
         .clk(cpu_clk), .resetn(sys_rst_n), .reset_pc(RESET_PC), .trap(trap), .core_wfi(core_wfi),
         .ibus_req(p_ibus_req), .ibus_addr(p_ibus_addr), .ibus_gnt(p_ibus_gnt), .ibus_ready(p_ibus_ready),
         .ibus_rdata(p_ibus_rdata), .ibus_err(p_ibus_err),
-        .dbus_req(p_dbus_req), .dbus_addr(p_dbus_addr), .dbus_we(p_dbus_we), .dbus_wstrb(p_dbus_wstrb),
-        .dbus_wdata(p_dbus_wdata), .dbus_gnt(p_dbus_gnt), .dbus_ready(p_dbus_ready), .dbus_rdata(p_dbus_rdata),
+        .retire_o(retire), .dbus_req(raw_req), .dbus_addr(raw_addr), .dbus_we(raw_we), .dbus_wstrb(raw_wstrb),
+        .dbus_wdata(raw_wdata), .dbus_gnt(raw_gnt), .dbus_ready(p_dbus_ready), .dbus_rdata(p_dbus_rdata),
         .dbus_err(p_dbus_err),
         .irq_external_pulse(1'b0), .mtip(mtip_q), .msip(msip_q), .meip(meip_q), .nmi_i(safety_nmi_q),
         .dm_halt_req(dm_halt_req), .dm_resume_req(dm_resume_req),
@@ -358,15 +370,18 @@ module magpie_m1b_soc_top #(
     end endgenerate
 
     // ---------------------------------------------------------------- lockstep
-    // The main core above is identical in both configurations; the checker only
-    // observes its pins.
+    // Only checked data transactions reach either downstream adapter.
     generate
     if (LOCKSTEP != 0) begin : g_lockstep
-        // observes the cpu_m1b_top pins (the bus adapters stay outside the sphere)
+        // Delay the grant seen by both cores until the protected transfer.
         wire shadow_clk, shadow_clk_en;
         wire lockstep_err_pulse_unused;
         soc_icg u_shadow_icg (.clk_i(clk), .en_i(shadow_clk_en), .clk_o(shadow_clk));
         cpu_m1b_lockstep #(
+            .ISSUE_WIDTH(ISSUE_WIDTH), .FETCH64(FETCH64), .RF_LATCH(RF_LATCH), .IBUF_LATCH(IBUF_LATCH),
+            .Y_CARRY_SELECT(Y_CARRY_SELECT), .PIPELINED_BTB(PIPELINED_BTB),
+            .MUL_FAST_WB(MUL_FAST_WB), .IBUF_SPARSE(IBUF_SPARSE), .DBG_PARALLEL(DBG_PARALLEL),
+            .INSTRET_FAST(INSTRET_FAST), .TRIGGER_EARLY(TRIGGER_EARLY), .STALL_PARALLEL(STALL_PARALLEL),
             .RESET_PC(RESET_PC), .RV32A(RV32A), .PMP_ENTRIES(PMP_ENTRIES), .PMP_GRANULARITY(PMP_GRANULARITY),
             .NMI_EN(SAFETY_NMI), .BUS_ERR_EN(BUS_ERR_EN),
             .OFFSET(LOCKSTEP_OFFSET), .SHADOW_BP(LOCKSTEP_SHADOW_BP)
@@ -374,7 +389,7 @@ module magpie_m1b_soc_top #(
             .clk_i(clk), .shadow_clk_i(shadow_clk), .shadow_clk_en_o(shadow_clk_en),
             .resetn_i(sys_rst_n), .reset_pc_i(RESET_PC), .main_clk_en_i(cpu_clk_en),
             .ibus_gnt_i(p_ibus_gnt), .ibus_ready_i(p_ibus_ready), .ibus_rdata_i(p_ibus_rdata), .ibus_err_i(p_ibus_err),
-            .dbus_gnt_i(p_dbus_gnt), .dbus_ready_i(p_dbus_ready), .dbus_rdata_i(p_dbus_rdata), .dbus_err_i(p_dbus_err),
+            .dbus_gnt_i(raw_gnt), .dbus_ready_i(p_dbus_ready), .dbus_rdata_i(p_dbus_rdata), .dbus_err_i(p_dbus_err),
             .irq_external_pulse_i(1'b0), .mtip_i(mtip_q), .msip_i(msip_q), .meip_i(meip_q),
             .nmi_i(safety_nmi_q),
             .dm_halt_req_i(dm_halt_req), .dm_resume_req_i(dm_resume_req),
@@ -384,8 +399,11 @@ module magpie_m1b_soc_top #(
             .bp_pred_slot_i(bp_pred_slot), .bp_pred_len32_i(bp_pred_len32),
             .trap_i(trap), .core_wfi_i(core_wfi),
             .ibus_req_i(p_ibus_req), .ibus_addr_i(p_ibus_addr),
-            .dbus_req_i(p_dbus_req), .dbus_addr_i(p_dbus_addr), .dbus_we_i(p_dbus_we),
-            .dbus_wstrb_i(p_dbus_wstrb), .dbus_wdata_i(p_dbus_wdata),
+            .retire_i(retire), .bus_gnt_i(p_dbus_gnt), .cpu_gnt_o(raw_gnt),
+            .bus_req_o(p_dbus_req), .bus_addr_o(p_dbus_addr), .bus_we_o(p_dbus_we),
+            .bus_wstrb_o(p_dbus_wstrb), .bus_wdata_o(p_dbus_wdata),
+            .dbus_req_i(raw_req), .dbus_addr_i(raw_addr), .dbus_we_i(raw_we),
+            .dbus_wstrb_i(raw_wstrb), .dbus_wdata_i(raw_wdata),
             .dm_hart_halted_i(hart_halted), .debug_mode_i(debug_mode),
             .dm_acc_rdata_i(dm_acc_rdata), .dm_acc_err_i(dm_acc_err),
             .dbg_pc_i(dbg_pc), .dbg_instr_i(dbg_instr), .dbg_state_i(dbg_state_unused),
@@ -394,6 +412,12 @@ module magpie_m1b_soc_top #(
             .err_pulse_o(lockstep_err_pulse_unused)
         );
     end else begin : g_single
+        assign p_dbus_req = raw_req;
+        assign p_dbus_addr = raw_addr;
+        assign p_dbus_we = raw_we;
+        assign p_dbus_wstrb = raw_wstrb;
+        assign p_dbus_wdata = raw_wdata;
+        assign raw_gnt = p_dbus_gnt;
         assign lockstep_err    = 2'b01;
         assign lockstep_cmp_en = 1'b0;
     end

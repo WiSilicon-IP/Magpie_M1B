@@ -10,7 +10,7 @@
 #   -r NAME  : result directory name (default "dev")
 #   -g REV   : take rtl/ from git revision REV (default: working tree rtl/); e.g. -r v11 -g aab6e1b
 #   FPV_OVERLAY="a.v b.v" : replace rtl files by basename (candidate fixes), rtl/ is never touched
-#   jobs   : pmp_ref csr_blk lockstep_cmp ecc_codec  (or "all")
+#   jobs   : pmp_ref csr_blk lockstep_cmp guard1 guard2 guard3 ecc_codec  (or "all")
 #   M1B P2.0: the 4-stage core harness (core_*, core_bpfree_*, unr_*) is retired; the 3-stage core
 #   properties live in dv/formal/cpu (run.sh).
 #
@@ -21,6 +21,7 @@ set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 FPV="$ROOT/dv/formal/fpv"
 OSS="${FPV_OSS:-$HOME/tools/oss/oss-cad-suite}"
+[ -x "$OSS/bin/sby" ] || OSS="$HOME/project/tools/oss/oss-cad-suite-20261126"
 [ -x "$OSS/bin/sby" ] || OSS="$ROOT/../../tools/oss/oss-cad-suite"   # project-tree install
 export PATH="$OSS/bin:$PATH"
 # shellcheck disable=SC1091
@@ -35,7 +36,7 @@ while getopts "r:g:d:m:e:D:t:" o; do
 done
 shift $((OPTIND-1))
 JOBS=("$@"); [ ${#JOBS[@]} -eq 0 ] && JOBS=(all)
-[ "${JOBS[0]}" = all ] && JOBS=(pmp_ref csr_blk lockstep_cmp ecc_codec)
+[ "${JOBS[0]}" = all ] && JOBS=(pmp_ref csr_blk lockstep_cmp guard1 guard2 guard3 ecc_codec)
 
 command -v sby >/dev/null || { echo "sby not found (FPV_OSS=$OSS)"; exit 127; }
 
@@ -69,6 +70,9 @@ mk_sby() {  # job mode depth engine -> stdout
       top=fv_pmp; params=""; files="rtl/def.vh rtl/pmp.v pmp/fv_pmp.sv" ;;
     csr_blk)
       top=fv_csr; params="-G PMP_ENTRIES=8"; files="rtl/def.vh rtl/csr.v csr/fv_csr.sv" ;;
+    guard1|guard2|guard3)
+      top=fv_guard; params="-G OFFSET=${job#guard}"
+      files="rtl/cpu_m1b_lockstep.v lockstep/fv_guard.sv" ;;
     lockstep_cmp)
       # Lockstep comparator / error logic with the shadow core's outputs as cut points.
       top=fv_lockstep; params=""
@@ -102,8 +106,11 @@ EOF
 }
 
 SUM="$OUT/summary.tsv"
+result=0
 for job in "${JOBS[@]}"; do
   case $job in
+    guard[123]|lockstep_cmp)
+        if [[ "$MODE" = cover ]]; then d=${DEPTH:-15}; else d=${DEPTH:-10}; fi ;;
     *) d=${DEPTH:-4} ;;
   esac
   case $MODE in
@@ -122,5 +129,7 @@ for job in "${JOBS[@]}"; do
   [ -z "$st" ] && st="RC$rc"
   fails=$(grep -oE '(failed assertion|reached cover statement|unreached cover statement) [^ ]+' "$OUT/$name.log" | sort -u | tr '\n' ';')
   printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$(date +%F_%T)" "$REV" "$name" "$d" "$st" "$fails" >> "$SUM"
+  [[ "$rc" = 0 && "$st" = PASS ]] || result=1
   echo "[fpv] $name -> $st  $fails"
 done
+exit "$result"

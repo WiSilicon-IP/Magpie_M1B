@@ -85,6 +85,32 @@ module fv_m1b #(
 `ifdef CHECK_DUAL
     // Track a younger retirement token across arbitrary W backpressure.
     reg token;
+    reg waw_pending;
+    reg [4:0] waw_rd;
+    reg [31:0] waw_value;
+    always @(posedge clk) begin
+        if (!resetn) waw_pending <= 0;
+        else begin
+            waw_pending <= dut.c1_valid && c_rd != 0 && c_rd == dut.c1_rd;
+            waw_rd <= dut.c1_rd;
+            waw_value <= dut.c1_wdata;
+            if (waw_pending)
+                dual_waw_result: assert (dut.u_rf.regs[waw_rd] == waw_value);
+            if (dut.w_berr) begin
+                dual_fault_pc: assert (t_valid && t_pc == dut.w_pc &&
+                    t_cause == (dut.w_store ? 7 : 5) && dut.trap_mtval == dut.w_addr);
+                dual_fault_kill: assert (!(c_valid || dut.x_adv || dut.y_advance || d_req));
+            end
+            if (dut.x_trap)
+                dual_x_precise: assert (t_valid && t_pc == dut.x_pc &&
+                    !dut.x_adv && !dut.y_advance && !d_req);
+            dual_raw_block: assert (!(dut.pair_take && dut.raw_pair));
+            dual_waw_distinct: cover (dut.c1_valid && c_rd != 0 && c_rd == dut.c1_rd &&
+                c_wdata != dut.c1_wdata);
+            dual_exception_pair: cover (dut.x_trap && dut.y_valid);
+            dual_w_error_pair: cover (dut.w_berr && token && dut.w_store);
+        end
+    end
     reg [31:0] young_pc, young_raw;
     always @(posedge clk) begin
         if (!resetn) token <= 0;

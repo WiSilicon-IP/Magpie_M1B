@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: LicenseRef-WiSilicon-Proprietary
+// CPU boundary contract. Interrupts, debug and buses are synchronous here.
+// This does not check the SoC's external synchronizers.
+current_design cpu_m1b_dcls_top
+clock -name clk -domain core -period 1.672 -edge {0 0.836}
+reset -name resetn -value 0 -sync
+abstract_port -ports reset_pc ibus_gnt ibus_ready ibus_rdata ibus_err -clock clk
+abstract_port -ports dbus_gnt dbus_ready dbus_rdata dbus_err -clock clk
+abstract_port -ports irq_external_pulse mtip msip meip nmi_i -clock clk
+abstract_port -ports dm_halt_req dm_resume_req dm_acc_en dm_acc_write dm_acc_regno dm_acc_wdata -clock clk
+# Both gated clocks derive from clk_free and share its phase.
+clock -name clk_free -domain core -period 1.672 -edge {0 0.836}
+clock -name shadow_clk -domain core -period 1.672 -edge {0 0.836}
+abstract_port -ports clk_en test_mode_i lockstep_selftest_i lockstep_err_clr_i -clock clk_free

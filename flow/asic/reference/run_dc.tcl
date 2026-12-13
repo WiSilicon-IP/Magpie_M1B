@@ -4,6 +4,12 @@ set_app_var alib_library_analysis_path [file join [pwd] build dc]
 
 set top_name cpu_m1b_top
 set target_period_ns 1.43
+if {[info exists ::env(M1B_PERIOD_NS)]} {
+    set target_period_ns $::env(M1B_PERIOD_NS)
+    if {![string is double -strict $target_period_ns] || $target_period_ns <= 0} {
+        error "Invalid M1B_PERIOD_NS"
+    }
+}
 set target_library_path "$::env(PDK_DB)"
 
 set_app_var search_path [list . rtl [file dirname $target_library_path]]
@@ -18,25 +24,42 @@ define_design_lib WORK -path work
 
 # Optional native CPU configuration. Keep the original FF defaults.
 array set cfg {RF_LATCH 0 IBUF_LATCH 0 Y_CARRY_SELECT 0 PIPELINED_BTB 0 MUL_FAST_WB 0 IBUF_SPARSE 0 DBG_PARALLEL 0 INSTRET_FAST 0 TRIGGER_EARLY 0 STALL_PARALLEL 0 FETCH64 0 ISSUE_WIDTH 1 BP_EXPORT_REG 0}
+set filelist rtl/filelist.f
+if {[info exists ::env(M1B_DCLS)] && $::env(M1B_DCLS)} {
+    set top_name m1b_dcls_syn
+    set filelist flow/asic/reference/m1b_dcls.f
+    array unset cfg
+    array set cfg {ISSUE_WIDTH 1 FETCH64 0 OPTIMIZED 0 SHADOW_BP 0 OFFSET 2}
+}
 set overrides {}
 foreach key [array names cfg] {
     if {![info exists ::env($key)]} {continue}
     set value $::env($key)
     if {($key eq "ISSUE_WIDTH" && $value ni {1 2}) ||
-        ($key ne "ISSUE_WIDTH" && $value ni {0 1})} {
+        ($key eq "OFFSET" && $value ni {1 2 3}) ||
+        ($key ni {ISSUE_WIDTH OFFSET} && $value ni {0 1})} {
         error "Invalid $key configuration"
     }
     set cfg($key) $value
     lappend overrides "$key=>$value"
 }
-if {$cfg(Y_CARRY_SELECT) && $cfg(ISSUE_WIDTH) != 2} {
-    error "Y_CARRY_SELECT requires ISSUE_WIDTH=2"
+if {$top_name eq "m1b_dcls_syn"} {
+    if {($cfg(ISSUE_WIDTH) == 2 && !$cfg(FETCH64)) ||
+        ($cfg(OPTIMIZED) && $cfg(ISSUE_WIDTH) != 2)} {
+        error "Dual issue requires FETCH64=1 and OPTIMIZED requires dual issue"
+    }
+    set use_icg $cfg(OPTIMIZED)
+} else {
+    set use_icg [expr {$cfg(RF_LATCH) || $cfg(IBUF_LATCH)}]
+    if {$cfg(Y_CARRY_SELECT) && $cfg(ISSUE_WIDTH) != 2} {
+        error "Y_CARRY_SELECT requires ISSUE_WIDTH=2"
+    }
+    if {($cfg(IBUF_SPARSE) || $cfg(PIPELINED_BTB) || $cfg(IBUF_LATCH) || $cfg(ISSUE_WIDTH) == 2) && !$cfg(FETCH64)} {
+        error "IBUF_SPARSE, PIPELINED_BTB, IBUF_LATCH and dual issue require FETCH64=1"
+    }
 }
-if {($cfg(IBUF_SPARSE) || $cfg(PIPELINED_BTB) || $cfg(IBUF_LATCH) || $cfg(ISSUE_WIDTH) == 2) && !$cfg(FETCH64)} {
-    error "IBUF_SPARSE, PIPELINED_BTB, IBUF_LATCH and dual issue require FETCH64=1"
-}
-set vcs_args "-f rtl/filelist.f"
-if {$cfg(RF_LATCH) || $cfg(IBUF_LATCH)} {
+set vcs_args "-f $filelist"
+if {$use_icg} {
     if {![info exists ::env(M1B_ICG_CELL)] ||
         ![regexp {^[A-Za-z_][A-Za-z0-9_]*$} $::env(M1B_ICG_CELL)]} {
         error "Select M1B_ICG_CELL from the target library"

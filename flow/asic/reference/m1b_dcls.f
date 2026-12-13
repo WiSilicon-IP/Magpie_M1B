@@ -20,4 +20,5 @@ rtl/p2/m1b_fetch64.v
 rtl/core.v
 rtl/cpu_m1b_top.v
 rtl/cpu_m1b_lockstep.v
+rtl/cpu_m1b_dcls_top.v
 flow/asic/reference/m1b_dcls_syn.v

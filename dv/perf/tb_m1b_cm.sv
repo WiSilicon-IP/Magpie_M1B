@@ -68,6 +68,32 @@ module tb_m1b_cm #(parameter integer RF_LATCH = 0, IBUF_LATCH = 0, Y_CARRY_SELEC
 `else
     localparam PRECISE = 0;
 `endif
+`ifdef M1B_CM_DCLS
+    wire [1:0] rails;
+    cpu_m1b_dcls_top #(.LOCKSTEP(1), .LOCKSTEP_OFFSET(`M1B_CM_DCLS),
+        .ISSUE_WIDTH(ISSUE), .FETCH64(WIDE), .BUS_ERR_EN(PRECISE),
+        .MUL_FAST_WB(MUL_FAST_WB), .IBUF_SPARSE(IBUF_SPARSE),
+        .DBG_PARALLEL(DBG_PARALLEL), .INSTRET_FAST(INSTRET_FAST),
+        .TRIGGER_EARLY(TRIGGER_EARLY), .STALL_PARALLEL(STALL_PARALLEL),
+        .Y_CARRY_SELECT(Y_CARRY_SELECT), .PIPELINED_BTB(PIPELINED_BTB),
+        .RF_LATCH(RF_LATCH), .IBUF_LATCH(IBUF_LATCH)) pair_cpu (
+        .clk(clk),.clk_free(clk),.shadow_clk(clk),.clk_en(1'b1),.resetn(rst_n),.reset_pc(0),
+        .ibus_req(i_req),.ibus_addr(i_addr),.ibus_gnt(i_gnt),.ibus_ready(i_rvalid),.ibus_rdata(i_rdata),
+        .dbus_req(d_req),.dbus_we(d_we),.dbus_addr(d_addr),.dbus_wstrb(d_be),.dbus_wdata(d_wdata),
+        .dbus_gnt(d_gnt),.dbus_ready(d_rvalid),.dbus_rdata(d_rdata),
+        .irq_external_pulse(1'b0),.mtip(1'b0),.msip(1'b0),.meip(1'b0),.nmi_i(1'b0),
+        .ibus_err('0),.dbus_err(1'b0),.dm_halt_req(1'b0),.dm_resume_req(1'b0),
+        .dm_acc_en(1'b0),.dm_acc_write(1'b0),.dm_acc_regno(16'b0),.dm_acc_wdata(0),
+        .test_mode_i(1'b0),.lockstep_selftest_i(1'b0),.lockstep_err_clr_i(1'b0),
+        .lockstep_err_o(rails),.trap(),.core_wfi(),.dm_hart_halted(),.debug_mode(),
+        .dm_acc_rdata(),.dm_acc_err(),.dbg_pc(),.dbg_instr(),.dbg_state(),.shadow_clk_en(),
+        .lockstep_cmp_en_o(),.lockstep_err_pulse_o());
+    always @(posedge clk) if (rst_n && rails!==2'b01) $fatal(1,"DCLS error");
+    assign {c_valid,c_pc,c_insn,c_rd,c_wdata,c1_valid,c1_pc,c1_insn,c1_rd,c1_wdata,
+            t_valid,t_pc,t_cause} = pair_cpu.retire[300:32];
+    `define CM_CORE pair_cpu.u_main.u_core
+`else
+    `define CM_CORE dut
     core #(.MUL_FAST_WB(MUL_FAST_WB), .IBUF_SPARSE(IBUF_SPARSE),
            .DBG_PARALLEL(DBG_PARALLEL), .INSTRET_FAST(INSTRET_FAST),
            .TRIGGER_EARLY(TRIGGER_EARLY), .STALL_PARALLEL(STALL_PARALLEL),
@@ -87,9 +113,10 @@ module tb_m1b_cm #(parameter integer RF_LATCH = 0, IBUF_LATCH = 0, Y_CARRY_SELEC
         .c_valid(c_valid), .c_pc(c_pc), .c_insn(c_insn), .c_rd(c_rd), .c_wdata(c_wdata),
         .t_valid(t_valid), .t_pc(t_pc), .t_cause(t_cause), .t_stop(t_stop), .core_wfi(core_wfi)
     );
+`endif
     always @(posedge clk) if ($test$plusargs("TRACE_IF") && cyc < 60)
         $display("cyc=%0d ireq=%b igt=%b ia=%08x irv=%b ird=%08x | dreq=%b da=%08x | fd_v=%b fd_pc=%08x fd_i=%08x take=%b bad=%b | x_v=%b x_pc=%08x adv=%b redir=%b", cyc, i_req, i_gnt, i_addr, i_rvalid, i_rdata, d_req, d_addr,
-                 dut.fd_valid, dut.fd_pc, dut.fd_instr, dut.fd_take, dut.fd_bad_span, dut.x_valid, dut.x_pc, dut.x_adv, dut.x_redirect);
+                 `CM_CORE.fd_valid, `CM_CORE.fd_pc, `CM_CORE.fd_instr, `CM_CORE.fd_take, `CM_CORE.fd_bad_span, `CM_CORE.x_valid, `CM_CORE.x_pc, `CM_CORE.x_adv, `CM_CORE.x_redirect);
     always @(posedge clk) if (rst_n && c_valid) retired <= retired + (c1_valid ? 2 : 1);
     always @(posedge clk) if (rst_n && t_valid) $display("TRAP pc=%08x cause=%08x", t_pc, t_cause);
     // Compare instruction order independently of bus timing. Store traces
@@ -134,19 +161,20 @@ module tb_m1b_cm #(parameter integer RF_LATCH = 0, IBUF_LATCH = 0, Y_CARRY_SELEC
         always @(posedge clk) if (rst_n && measuring) begin
             if (c_valid) commits0 <= commits0+1;
             if (c1_valid) dual_commits <= dual_commits+1;
-            if (dut.fd_take && dut.fy_valid && dut.raw_pair) raw_blocks <= raw_blocks+1;
+            if (`CM_CORE.fd_take && `CM_CORE.fy_valid && `CM_CORE.raw_pair) raw_blocks <= raw_blocks+1;
         end
         final $display("ISSUE width=%0d first=%0d second=%0d raw=%0d",ISSUE,commits0,dual_commits,raw_blocks);
         longint heads=0, pairs=0, empty=0, redirects=0;
         always @(posedge clk) if (rst_n && measuring) begin
-            if (dut.fd_take) begin
+            if (`CM_CORE.fd_take) begin
                 heads <= heads+1;
-                if (dut.g_block.valid[1]) pairs <= pairs+1;
+                if (`CM_CORE.g_block.valid[1]) pairs <= pairs+1;
             end
-            if (dut.fx_open && !dut.fd_valid) empty <= empty+1;
-            if (dut.x_redirect) redirects <= redirects+1;
+            if (`CM_CORE.fx_open && !`CM_CORE.fd_valid) empty <= empty+1;
+            if (`CM_CORE.x_redirect) redirects <= redirects+1;
         end
         final $display("SUPPLY heads=%0d pairs=%0d empty=%0d redirects=%0d",heads,pairs,empty,redirects);
     end
     final $display("M1B_CM retired=%0d", retired);
+`undef CM_CORE
 endmodule

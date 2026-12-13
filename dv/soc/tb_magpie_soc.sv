@@ -27,6 +27,14 @@ module tb_magpie_soc;
  i2c_slave_bfm i2c_slave(.scl(scl), .sda(sda), .scl_low(slave_scl_low), .sda_low(slave_sda_low));
  initial spi_slave.txq.push_back(32'h3c);
  magpie_m1b_soc_top #(.ROM_HEX("rom.hex"),
+`ifdef M1B_DCLS
+    .LOCKSTEP(1),
+`endif
+`ifdef M1B_DCLS_OPT
+    .RF_LATCH(1), .IBUF_LATCH(1), .Y_CARRY_SELECT(1), .PIPELINED_BTB(1),
+    .MUL_FAST_WB(1), .IBUF_SPARSE(1), .DBG_PARALLEL(1), .INSTRET_FAST(1),
+    .TRIGGER_EARLY(1), .STALL_PARALLEL(1),
+`endif
 `ifdef M1B_DUAL
     .ISSUE_WIDTH(2),
 `endif
@@ -78,4 +86,12 @@ module tb_magpie_soc;
    if(`SRAM_HI(32764)[31:16] === 16'hbad0) begin $display("TRAP_CONTEXT cause=%h epc=%h count=%h irq_id=%h", `SRAM_LO(1),`SRAM_LO(2),`SRAM_LO(5),`SRAM_LO(7)); $display("RESULT FAIL cycles=%0d signature=%h pc=%h",cycles,`SRAM_HI(32764),pc); $finish; end
    if(cycles>=1000000) begin $display("RESULT TIMEOUT cycles=%0d pc=%h instr=%h cause=%h axi_err=%b",cycles,pc,instr,cause,dut.axi_err_unused); $finish; end
  end
+`ifdef M1B_DCLS
+ `define LS dut.g_lockstep.u_lockstep
+ always @(posedge clk) if (dut.sys_rst_n && (`LS.divergence || `LS.guard_fault)) begin
+    $display("DIVERGE %d pc=%h diff=%h saved=%h shadow=%h raw=%h",cycles,pc,`LS.diff,`LS.u_guard.saved,`LS.u_guard.checked_payload,`LS.u_guard.payload);
+    $fatal(1,"unexpected DCLS disagreement");
+ end
+ `undef LS
+`endif
 endmodule

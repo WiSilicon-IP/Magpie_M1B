@@ -18,7 +18,7 @@ module fv_lockstep #(parameter integer OFFSET = 2) (
     input wire         clk,
     input wire         resetn_free,
     input wire [162:0] in_free,
-    input wire [206:0] out_free,
+    input wire [507:0] out_free,
     input wire         test_mode_i,
     input wire         selftest_i,
     input wire         err_clr_i
@@ -42,6 +42,7 @@ module fv_lockstep #(parameter integer OFFSET = 2) (
         .bp_pred_taken_i(in_free[122]), .bp_pred_target_i(in_free[154:123]),
         .bp_pred_slot_i(in_free[156]), .bp_pred_len32_i(in_free[157]), .ibus_gnt_i(in_free[158]),
         .dbus_gnt_i(in_free[159]), .nmi_i(in_free[160]), .ibus_err_i(in_free[161]), .dbus_err_i(in_free[162]),
+        .retire_i(out_free[507:207]), .bus_gnt_i(in_free[159]),
         .trap_i(out_free[0]), .core_wfi_i(out_free[1]),
         .ibus_req_i(out_free[2]), .ibus_addr_i(out_free[34:3]),
         .dbus_req_i(out_free[35]), .dbus_addr_i(out_free[67:36]), .dbus_we_i(out_free[68]),
@@ -53,14 +54,17 @@ module fv_lockstep #(parameter integer OFFSET = 2) (
         .cmp_en_o(cmp_en), .err_o(err), .err_pulse_o(err_pulse)
     );
 
-    wire [206:0] expected = ~u_dut.m_dly_n[OFFSET];
+    wire [507:0] expected = ~u_dut.m_dly_n[OFFSET];
     wire         differ   = (expected != u_dut.s_out_q);
 
+    reg p_guard, p_blocked;
     reg        past_valid = 1'b0;
     reg        p_rst, p_cmp, p_differ, p_st, p_clr;
     reg [1:0]  p_err;
     always @(posedge clk) begin
         past_valid <= 1'b1;
+        p_blocked <= u_dut.guard_blocked;
+        p_guard <= u_dut.guard_fault;
         p_rst <= resetn; p_cmp <= cmp_en; p_differ <= differ;
         p_st  <= selftest_i; p_clr <= err_clr_i; p_err <= err;
     end
@@ -70,8 +74,10 @@ module fv_lockstep #(parameter integer OFFSET = 2) (
         if (p_rst && p_cmp && p_differ && !p_st)                  L02: assert (err == 2'b10 && err_pulse);
         if (p_rst && p_cmp && !p_differ && p_st)                  L03: assert (err == 2'b10);
         if (p_rst && p_err == 2'b10 && !p_clr)                    L04: assert (err == 2'b10);
-        if (p_rst && !p_cmp && p_err == 2'b01)                    L05: assert (err == 2'b01);
-        if (p_rst && p_cmp && !p_differ && !p_st && p_err == 2'b01) L06: assert (err == 2'b01);
+        if (p_rst && !p_cmp && !p_guard && !p_blocked && p_err == 2'b01)                    L05: assert (err == 2'b01);
+        if (p_rst && p_cmp && !p_differ && !p_st && !p_guard && !p_blocked && p_err == 2'b01) L06: assert (err == 2'b01);
+        if (p_rst && p_blocked) L09: assert (err == 2'b10);
+        if (p_rst && p_cmp && p_differ) L10: assert (u_dut.guard_blocked);
         if (!p_rst)                                               L07: assert (err == 2'b01 && !cmp_en);
         if (test_mode_i)                                          L08: assert (!cmp_en);
     end

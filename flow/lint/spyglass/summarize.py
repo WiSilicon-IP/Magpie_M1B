@@ -69,7 +69,7 @@ for profile in profiles:
             entry = re.search(r'Number of ' + key + r' Messages\s*:\s*(\d+)', text)
             if not entry or int(entry[1]) != expected:
                 raise ValueError(f'{path} inconsistent {key} count')
-        if goal == 'lint_rtl' and profile in ('p78', 'safety'):
+        if goal == 'lint_rtl' and profile in ('p78', 'safety', 'dcls'):
             for name in ('TRIGGER_EARLY','STALL_PARALLEL'):
                 if f"parameter '{name}' with value '1'" not in text:
                     raise ValueError(f'{path} missing {name}')

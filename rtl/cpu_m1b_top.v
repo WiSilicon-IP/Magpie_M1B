@@ -89,10 +89,12 @@ module cpu_m1b_top #(
     input  wire        bp_ext_taken_i,
     input  wire [31:0] bp_ext_target_i,
     input  wire        bp_ext_slot_i,
-    input  wire        bp_ext_len32_i
+    input  wire        bp_ext_len32_i,
+    output wire [300:0] retire_o
 );
     wire c1_valid;
-    wire [31:0] c1_pc, c1_insn;
+    wire [31:0] c1_pc, c1_insn, c1_wdata, t_mtval;
+    wire [4:0] c1_rd;
     wire        c_valid, t_valid, t_stop;
     wire [31:0] c_pc, c_insn, c_wdata, t_pc, t_cause;
     wire [ 4:0] c_rd;
@@ -126,7 +128,7 @@ module cpu_m1b_top #(
         .d_req(dbus_req), .d_we(d_we_w), .d_be(d_be_w), .d_addr(dbus_addr), .d_wdata(dbus_wdata),
         .d_gnt(dbus_gnt), .d_rvalid(dbus_ready), .d_rdata(dbus_rdata), .d_err(dbus_err),
         .irq_external_pulse(irq_external_pulse), .mtip(mtip), .msip(msip), .meip(meip),
-        .c1_valid(c1_valid), .c1_pc(c1_pc), .c1_insn(c1_insn), .c1_rd(), .c1_wdata(),
+        .c1_valid(c1_valid), .c1_pc(c1_pc), .c1_insn(c1_insn), .c1_rd(c1_rd), .c1_wdata(c1_wdata), .t_mtval(t_mtval),
         .c_valid(c_valid), .c_pc(c_pc), .c_insn(c_insn), .c_rd(c_rd), .c_wdata(c_wdata),
         .t_valid(t_valid), .t_pc(t_pc), .t_cause(t_cause), .t_stop(t_stop), .core_wfi(core_wfi),
         .dm_halt_req(dm_halt_req), .dm_resume_req(dm_resume_req), .dm_hart_halted(dm_hart_halted),
@@ -138,6 +140,12 @@ module cpu_m1b_top #(
         .bp_ext_taken_i(bp_ext_taken_i), .bp_ext_target_i(bp_ext_target_i),
         .bp_ext_slot_i(bp_ext_slot_i), .bp_ext_len32_i(bp_ext_len32_i)
     );
+    // Two 102-bit retire records and a 97-bit trap record. Suppress idle data.
+    assign retire_o = {
+        c_valid,  c_valid  ? {c_pc, c_insn, c_rd, c_wdata} : 101'b0,
+        c1_valid, c1_valid ? {c1_pc, c1_insn, c1_rd, c1_wdata} : 101'b0,
+        t_valid,  t_valid  ? {t_pc, t_cause, t_mtval} : 96'b0
+    };
     assign debug_mode = dm_hart_halted;
     assign dbus_we    = d_we_w;
     assign dbus_wstrb = d_we_w ? d_be_w : 4'h0;   // SoC dbus convention: a read has wstrb = 0

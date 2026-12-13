@@ -36,11 +36,11 @@ SOC_WORK="$PWD/build/p2/split" SOC_VCS_EXTRA="+define+M1B_FETCH64 +define+M1B_SP
 bash dv/perf/compare_fetch.sh
 ```
 
-選用 `FETCH64=1` 時，核心 I 端資料寬度為 64 位，錯誤位元依低、高字分別為 `i_err[0]`、`i_err[1]`。請使用內建預測器、4 個佇列額度與至少 4 筆的二次方 BTB。SoC 需 `BUS_ERR_EN=1`、`LOCKSTEP=0`。AXI4-Lite 與 DCLS 獨立封裝仍維持 32-bit。速度與適用範圍見 [P2a 驗證紀錄](./p2a.md)。
+選用 `FETCH64=1` 時，核心 I 端資料寬度為 64 位，錯誤位元依低、高字分別為 `i_err[0]`、`i_err[1]`。請使用內建預測器、4 個佇列額度與至少 4 筆的二次方 BTB。SoC 需 `BUS_ERR_EN=1`。AXI4-Lite 獨立封裝維持 32-bit。DCLS 支援寬取指，詳見 [SAFE1＋SAFE2](safe12.md)。速度與適用範圍見 [P2a 驗證紀錄](./p2a.md)。
 
 ## P2b-0　依序雙發射
 
-核心、原生 CPU 頂層與 SoC 可設 `FETCH64=1`、`ISSUE_WIDTH=2`。SoC 另需 `BUS_ERR_EN=1`、`LOCKSTEP=0`。共用分支判定和重新導向，第二條可執行簡單 ALU 或控制轉移。具體限制與計時條件見 [雙發射驗證紀錄](./p2b.md)。
+核心、原生 CPU 頂層與 SoC 可設 `FETCH64=1`、`ISSUE_WIDTH=2`。SoC 另需 `BUS_ERR_EN=1`，可搭配 `LOCKSTEP=1`。共用分支判定和重新導向，第二條可執行簡單 ALU 或控制轉移。具體限制與計時條件見 [雙發射驗證紀錄](./p2b.md)。
 
 | CPU 配置 | 平衡型 CoreMark/MHz | 速度優先 CoreMark/MHz |
 |---|---:|---:|
@@ -71,6 +71,7 @@ bash dv/formal/cpu/run.sh dual dual_reach
 | wisilicon:m1b:core | lint、lint64、lint_dual | core |
 | wisilicon:m1b:top | lint、lint64、lint_dual | cpu_m1b_top |
 | wisilicon:m1b:top | lint_axil | cpu_m1b_axil_top |
+| wisilicon:m1b:top | lint_dual_dcls | cpu_m1b_dcls_top |
 | wisilicon:m1b:top | lint_dcls | cpu_m1b_dcls_top |
 | wisilicon:m1b:soc | lint、lint_fast、lint64、lint_dual | magpie_m1b_soc_top |
 | wisilicon:m1b:fetch64 | lint | m1b_fetch64（獨立原型） |

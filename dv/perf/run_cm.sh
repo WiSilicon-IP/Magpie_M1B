@@ -2,6 +2,12 @@
 # SPDX-License-Identifier: LicenseRef-WiSilicon-Proprietary
 set -euo pipefail
 fetch_opts=()
+files=rtl/core.f
+case ${DCLS_OFFSET:-0} in
+    0) ;;
+    1|2|3) files=rtl/filelist.f; fetch_opts+=("+define+M1B_CM_DCLS=$DCLS_OFFSET") ;;
+    *) echo "Invalid DCLS_OFFSET" >&2; exit 2 ;;
+esac
 fast_wb=${MUL_FAST_WB:-0}
 sparse=${IBUF_SPARSE:-0}
 parallel_dbg=${DBG_PARALLEL:-0}
@@ -50,7 +56,7 @@ mkdir -p "$work"
 for tag in o2 ibex; do
     test -s "$roms/$tag/rom.hex" || { echo "Missing $roms/$tag/rom.hex" >&2; exit 2; }
 done
-vcs -full64 "${fetch_opts[@]}" -sverilog -q -timescale=1ns/1ps -f rtl/core.f dv/perf/tb_m1b_cm.sv \
+vcs -full64 "${fetch_opts[@]}" -sverilog -q -timescale=1ns/1ps -f "$files" dv/perf/tb_m1b_cm.sv \
     -top tb_m1b_cm "-pvalue+tb_m1b_cm.RF_LATCH=$rf_latch" "-pvalue+tb_m1b_cm.IBUF_LATCH=$ibuf_latch" \
     "-pvalue+tb_m1b_cm.Y_CARRY_SELECT=$csel" "-pvalue+tb_m1b_cm.PIPELINED_BTB=$pipe_bp" \
         "-pvalue+tb_m1b_cm.MUL_FAST_WB=$fast_wb" "-pvalue+tb_m1b_cm.IBUF_SPARSE=$sparse" "-pvalue+tb_m1b_cm.DBG_PARALLEL=$parallel_dbg" "-pvalue+tb_m1b_cm.INSTRET_FAST=$fast_instret" \
@@ -73,5 +79,6 @@ for tag in o2 ibex; do
             grep -aqE 'ISSUE width=2 first=[0-9]+ second=[1-9]' "$log"
         fi
     fi
+    if [[ ${DCLS_OFFSET:-0} != 0 ]]; then continue; fi
     (( ticks <= limit )) || { echo "Throughput regression" >&2; exit 1; }
 done

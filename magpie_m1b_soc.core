@@ -30,6 +30,18 @@ parameters:
   FASTPATH_FETCH_REG: {datatype: int, paramtype: vlogparam}
   ISSUE_WIDTH: {datatype: int, paramtype: vlogparam}
   FETCH64: {datatype: int, paramtype: vlogparam}
+  LOCKSTEP_OFFSET: {datatype: int, paramtype: vlogparam}
+  LOCKSTEP_SHADOW_BP: {datatype: int, paramtype: vlogparam}
+  RF_LATCH: {datatype: int, paramtype: vlogparam}
+  IBUF_LATCH: {datatype: int, paramtype: vlogparam}
+  Y_CARRY_SELECT: {datatype: int, paramtype: vlogparam}
+  PIPELINED_BTB: {datatype: int, paramtype: vlogparam}
+  MUL_FAST_WB: {datatype: int, paramtype: vlogparam}
+  IBUF_SPARSE: {datatype: int, paramtype: vlogparam}
+  DBG_PARALLEL: {datatype: int, paramtype: vlogparam}
+  INSTRET_FAST: {datatype: int, paramtype: vlogparam}
+  TRIGGER_EARLY: {datatype: int, paramtype: vlogparam}
+  STALL_PARALLEL: {datatype: int, paramtype: vlogparam}
   LOCKSTEP: {datatype: int, paramtype: vlogparam}
   RV32A: {datatype: int, paramtype: vlogparam}
   PMP_ENTRIES: {datatype: int, paramtype: vlogparam}
@@ -39,11 +51,11 @@ targets:
   default:
     filesets: [rtl]
     toplevel: magpie_m1b_soc_top
-    parameters: [ISSUE_WIDTH, FETCH64, MEM_READ_LATENCY, MEM_FASTPATH, FASTPATH_FETCH_REG, LOCKSTEP, RV32A, PMP_ENTRIES, BUS_ERR_EN]
+    parameters: [ISSUE_WIDTH, FETCH64, MEM_READ_LATENCY, MEM_FASTPATH, FASTPATH_FETCH_REG, LOCKSTEP, LOCKSTEP_OFFSET, LOCKSTEP_SHADOW_BP, RF_LATCH, IBUF_LATCH, Y_CARRY_SELECT, PIPELINED_BTB, MUL_FAST_WB, IBUF_SPARSE, DBG_PARALLEL, INSTRET_FAST, TRIGGER_EARLY, STALL_PARALLEL, RV32A, PMP_ENTRIES, BUS_ERR_EN]
   lint:
     filesets: [rtl]
     toplevel: magpie_m1b_soc_top
-    parameters: [ISSUE_WIDTH, FETCH64, MEM_READ_LATENCY, MEM_FASTPATH, FASTPATH_FETCH_REG, LOCKSTEP, RV32A, PMP_ENTRIES, BUS_ERR_EN]
+    parameters: [ISSUE_WIDTH, FETCH64, MEM_READ_LATENCY, MEM_FASTPATH, FASTPATH_FETCH_REG, LOCKSTEP, LOCKSTEP_OFFSET, LOCKSTEP_SHADOW_BP, RF_LATCH, IBUF_LATCH, Y_CARRY_SELECT, PIPELINED_BTB, MUL_FAST_WB, IBUF_SPARSE, DBG_PARALLEL, INSTRET_FAST, TRIGGER_EARLY, STALL_PARALLEL, RV32A, PMP_ENTRIES, BUS_ERR_EN]
     flow: lint
     flow_options:
       tool: verilator
@@ -68,6 +80,14 @@ targets:
     filesets: [rtl]
     toplevel: magpie_m1b_soc_top
     parameters: [MEM_READ_LATENCY=1, MEM_FASTPATH=1, FASTPATH_FETCH_REG=0, LOCKSTEP=1]
+    flow: lint
+    flow_options:
+      tool: verilator
+      verilator_options: [-Wno-fatal]
+  lint_dual_dcls:
+    filesets: [rtl]
+    toplevel: magpie_m1b_soc_top
+    parameters: [ISSUE_WIDTH=2, FETCH64=1, BUS_ERR_EN=1, MEM_READ_LATENCY=1, MEM_FASTPATH=1, FASTPATH_FETCH_REG=0, LOCKSTEP=1, LOCKSTEP_OFFSET=2, RV32A=1, PMP_ENTRIES=8, RF_LATCH=1, IBUF_LATCH=1, Y_CARRY_SELECT=1, PIPELINED_BTB=1, MUL_FAST_WB=1, IBUF_SPARSE=1, DBG_PARALLEL=1, INSTRET_FAST=1, TRIGGER_EARLY=1, STALL_PARALLEL=1]
     flow: lint
     flow_options:
       tool: verilator

@@ -49,3 +49,29 @@ with that netlist and the corresponding functional cell models. Use VCS
 without initreg options. Expect the cold and warm reset PASS line.
 This is a zero-delay regression. Formal equivalence and physical timing
 verification are separate steps.
+
+## DCLS with dual issue and OFFSET=2
+
+Keep the original hierarchical `m1b_dcls_syn` DC scan netlist. The local SVT
+build needed explicit countdown reset gating in four-state simulation. The
+local LVT build passed reset without this step. Verify each new mapping before
+choosing the input to hold repair. Use matching Verilog libraries and run the
+simulation commands from the M1B root.
+
+```bash
+ECO=flow/asic/reference
+python3.12 "$ECO/dcls_reset.py" raw_svt.v reset_svt.v
+# Generate separate PrimeTime report_constraint -all_violators -nosplit
+# reports at the fast corner for reset_svt.v and raw_lvt.v.
+python3.12 "$ECO/dcls_hold.py" reset_svt.v svt_constraints.rpt final_svt.v
+python3.12 "$ECO/dcls_hold.py" raw_lvt.v lvt_constraints.rpt final_lvt.v
+bash dv/cpu/unit/dcls/run_mapped.sh final_svt.v "$SVT_VERILOG"
+bash dv/cpu/unit/dcls/run_mapped.sh final_lvt.v "$LVT_VERILOG"
+```
+
+The hold script expects one clock group and inserts cells at failing D pins.
+It edits module definitions, so review shared instances. Check both setup and
+hold again. The VCS test drives the mapped guard in isolation with zero delay.
+It needs the original DC net names and forces storage output nets until the
+checker blocks. Revalidate timing, reset and fault response after any remapping.
+See [measured results](../../../docs/safe12.md).

@@ -13,14 +13,14 @@ if [[ $# -eq 0 ]]; then set -- default p56 p78 safety; fi
 for PROFILE in "$@"; do
     case $PROFILE in
         default) ;;
-        p56|p78|safety) test -r "$ICG_LIB" || { echo 'Set ICG_LIB to the ICG Liberty file' >&2; exit 2; };;
+        p56|p78|safety|dcls) test -r "$ICG_LIB" || { echo 'Set ICG_LIB to the ICG Liberty file' >&2; exit 2; };;
         *) exit 2;;
     esac
     export PROFILE
     dir=$work/$PROFILE
     if [[ -e $dir ]]; then echo "Use a fresh WORK directory. Found $dir" >&2; exit 2; fi
     mkdir -p "$dir"
-    cp "$src"/{run.tcl,cpu.sgdc,latches.awl} "$dir/"
+    cp "$src"/{run.tcl,cpu.sgdc,dcls.sgdc,latches.awl} "$dir/"
     "${PYTHON:-python3.12}" "$src/review.py" "$PROFILE" >"$dir/reviewed.awl"
     sed -e "s|^rtl/|$root/rtl/|" -e "s|^+incdir+rtl|+incdir+$root/rtl|" "$root/rtl/filelist.f" >"$dir/files.f"
     (cd "$dir"; export TMPDIR=$PWD; sg_shell -tcl run.tcl </dev/null >sg.log 2>&1)

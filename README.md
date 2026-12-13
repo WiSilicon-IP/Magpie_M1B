@@ -23,9 +23,12 @@ bypass the AXI bridge.
 
 ![Default single-issue M1B SoC with optional shadow core, JTAG, AXI4 crossbar, memories, interrupts and APB4 peripherals](docs/images/soc.svg)
 
-For wide fetch on the SoC, set `FETCH64=1`, `BUS_ERR_EN=1` and `LOCKSTEP=0`.
-The [wide fetch adapter](docs/p2a.md) can use the wide memory path or split
-requests. Select the narrow configuration for dual-core lockstep.
+For wide fetch on the SoC, set `FETCH64=1` and `BUS_ERR_EN=1`. The
+[wide fetch adapter](docs/p2a.md) supports wide and split transactions.
+Set `ISSUE_WIDTH=2` for dual issue and `LOCKSTEP=1` for a delayed shadow core.
+[Lockstep verification and performance](docs/safe12.md) covers both retirement
+slots and the cost of checking CPU data requests before bus release.
+The performance figures below use lockstep disabled.
 
 ## CPU pipeline
 

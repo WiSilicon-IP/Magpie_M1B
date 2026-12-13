@@ -115,7 +115,8 @@ module core #(
     input             bp_ext_taken_i,
     input      [31:0] bp_ext_target_i,
     input             bp_ext_slot_i,
-    input             bp_ext_len32_i
+    input             bp_ext_len32_i,
+    output     [31:0] t_mtval
 );
     // synopsys translate_off
     initial begin
@@ -1091,6 +1092,7 @@ module core #(
     wire [31:0] trap_insn = w_berr ? w_raw : x_instr;   // for trace benches
     // synopsys translate_on
     assign t_cause  = trap_cause;
+    assign t_mtval  = trap_mtval;
     assign t_stop   = x_trap && !x_irq && !x_ifault && (x_illegal || x_is_ebreak);   // x_exc implied; not when an IRQ wins
     // the SoC gates the CPU clock while core_wfi is high, so the wake-up must not need a clock edge
     // here: irq_wake_pending (combinational from the interrupt inputs, as in M1A) drops it at once

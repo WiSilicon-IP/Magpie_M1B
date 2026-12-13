@@ -44,3 +44,7 @@ bash dv/formal/cpu/run.sh dual dual_reach
 ```
 
 兩個任務使用 64-bit 取指、雙發射與匯流排錯誤回應，關閉 PMP、RV32A 及除錯。預設檢查 20 步。斷言涵蓋第二筆提交的來源與順序、同對 RAW、取指額度與錯誤取消。覆蓋點包括同目的寫回、第二條分支、延遲回應、錯誤撤銷與分支取消。這些檢查有深度限制，不涵蓋完整 ISA 等價性與整機安全簽核。
+
+[DV9 與 DV10](../../../docs/dv910.md) 補入同暫存器寫回優先權及精確例外檢查。使用
+`FV_MODE=prove bash dv/formal/cpu/run.sh dual` 可用 ABC PDR 執行無界證明，
+另以 `bash dv/formal/cpu/run.sh dual_reach` 檢查 20 步內的可達情境。

@@ -7,7 +7,7 @@
 // Same structure and timing model as cpu_m1b_lockstep (v1.x); only the observed pins
 // differ (cpu_m1b_top has pipelined buses: req / gnt, then ready / rdata / err).
 // It sits beside an unmodified main cpu_m1b_top and contains
-//   * the shadow cpu_m1b_top (no BTB unless SHADOW_BP=1: the shadow takes the main core's
+//   * the shadow cpu_m1b_top (narrow mode shares predictions unless SHADOW_BP=1: the shadow takes the main core's
 //     fetch-address prediction as a delayed input; every prediction is still verified at
 //     execution by both cores, a wrong one costs only a redirect),
 //   * the input delay line  (OFFSET cycles, stored inverted),
@@ -24,7 +24,7 @@
 // lines have no reset on purpose, so the shadow sees the same in-reset input history.
 // reset_pc_i must be static.
 //
-// The main core is not touched: this module only observes its pins (the SoC-side bus
+// The main core is not touched: the checker now interposes on the data request/grant (the SoC-side bus
 // adapters are outside the sphere of replication; their core-facing signals are inputs here).
 // =============================================================================
 `default_nettype none
@@ -39,7 +39,10 @@ module cpu_m1b_lockstep #(
     parameter        BUS_ERR_EN      = 0,
     parameter integer BTB_ENTRIES    = 16,
     parameter integer OFFSET         = 2,    // temporal diversity, 1..3 cycles
-    parameter        SHADOW_BP       = 0     // 1 = shadow keeps its own BTB
+    parameter        SHADOW_BP       = 0,    // wide always uses independent prediction
+    parameter integer ISSUE_WIDTH=1, FETCH64=0, RF_LATCH=0, IBUF_LATCH=0,
+    parameter integer Y_CARRY_SELECT=0, PIPELINED_BTB=0, MUL_FAST_WB=0, IBUF_SPARSE=0,
+    parameter integer DBG_PARALLEL=0, INSTRET_FAST=0, TRIGGER_EARLY=0, STALL_PARALLEL=0
 )(
     input  wire        clk_i,          // free-running clock (delay lines, comparator)
     input  wire        shadow_clk_i,   // shadow-core clock = clk_i gated by shadow_clk_en_o
@@ -51,8 +54,8 @@ module cpu_m1b_lockstep #(
     // ---- main core inputs (observed) ----
     input  wire        ibus_gnt_i,
     input  wire        ibus_ready_i,
-    input  wire [31:0] ibus_rdata_i,
-    input  wire        ibus_err_i,
+    input  wire [32*(1+FETCH64)-1:0] ibus_rdata_i,
+    input  wire [FETCH64:0] ibus_err_i,
     input  wire        dbus_gnt_i,
     input  wire        dbus_ready_i,
     input  wire [31:0] dbus_rdata_i,
@@ -91,6 +94,13 @@ module cpu_m1b_lockstep #(
     input  wire [31:0] dbg_instr_i,
     input  wire [ 2:0] dbg_state_i,
 
+    input wire [300:0] retire_i,
+    input wire bus_gnt_i,
+    output wire cpu_gnt_o, bus_req_o,
+    output wire [31:0] bus_addr_o, bus_wdata_o,
+    output wire bus_we_o,
+    output wire [3:0] bus_wstrb_o,
+
     // ---- control / status ----
     input  wire        test_mode_i,        // scan/test: comparison masked
     input  wire        selftest_i,         // 1-cycle pulse: flip one compared bit (rotating index)
@@ -100,13 +110,15 @@ module cpu_m1b_lockstep #(
     output wire        err_pulse_o         // raw mismatch, one cycle per mismatching cycle
 );
 
-    localparam integer IW = 163;   // input vector width
-    localparam integer OW = 207;   // compared output vector width
+    localparam integer IW = 163 + 33*FETCH64;   // input vector width
+    localparam integer OW = 207 + 301;   // compared output vector width
 
+    // synopsys translate_off
     initial if (OFFSET < 1 || OFFSET > 3) begin
         $display("cpu_m1b_lockstep: OFFSET must be 1..3 (got %0d)", OFFSET); $finish;
     end
 
+    // synopsys translate_on
     // ------------------------------------------------------------------ inputs
     wire [IW-1:0] in_vec = {
         dbus_err_i, ibus_err_i,
@@ -130,10 +142,13 @@ module cpu_m1b_lockstep #(
     end
     wire [IW-1:0] s_in = ~in_dly_n[OFFSET-1];
 
-    wire        s_dbus_err, s_ibus_err, s_nmi, s_clk_en, s_bp_taken, s_bp_slot, s_bp_len32;
+    wire [FETCH64:0] s_ibus_err;
+    wire        s_dbus_err, s_nmi, s_clk_en, s_bp_taken, s_bp_slot, s_bp_len32;
     wire [31:0] s_bp_target;
     wire        s_ibus_gnt, s_ibus_ready, s_dbus_gnt, s_dbus_ready;
-    wire [31:0] s_ibus_rdata, s_dbus_rdata;
+    wire [32*(1+FETCH64)-1:0] s_ibus_rdata;
+    wire [31:0] s_dbus_rdata;
+    wire [300:0] s_retire;
     wire        s_irq_ext, s_mtip, s_msip, s_meip;
     wire        s_halt_req, s_resume_req, s_acc_en, s_acc_write;
     wire [15:0] s_acc_regno;
@@ -148,7 +163,7 @@ module cpu_m1b_lockstep #(
     reg [OFFSET-1:0] rst_sr;
     always @(posedge clk_i) begin
         if (!resetn_i) rst_sr <= {OFFSET{1'b0}};
-        else           rst_sr <= {rst_sr, 1'b1};
+        else           rst_sr <= (rst_sr << 1) | {{(OFFSET-1){1'b0}},1'b1};
     end
     wire shadow_resetn = rst_sr[OFFSET-1] & resetn_i;
 
@@ -164,11 +179,15 @@ module cpu_m1b_lockstep #(
     wire [ 2:0] s_dbg_state;
 
     cpu_m1b_top #(
+        .ISSUE_WIDTH(ISSUE_WIDTH), .FETCH64(FETCH64), .RF_LATCH(RF_LATCH), .IBUF_LATCH(IBUF_LATCH),
+        .Y_CARRY_SELECT(Y_CARRY_SELECT), .PIPELINED_BTB(PIPELINED_BTB),
+        .MUL_FAST_WB(MUL_FAST_WB), .IBUF_SPARSE(IBUF_SPARSE), .DBG_PARALLEL(DBG_PARALLEL),
+        .INSTRET_FAST(INSTRET_FAST), .TRIGGER_EARLY(TRIGGER_EARLY), .STALL_PARALLEL(STALL_PARALLEL),
         .RESET_PC(RESET_PC), .RV32A(RV32A), .PMP_ENTRIES(PMP_ENTRIES), .PMP_GRANULARITY(PMP_GRANULARITY),
         .NMI_EN(NMI_EN), .NMI_CAUSE(NMI_CAUSE), .MIMPID(MIMPID), .BUS_ERR_EN(BUS_ERR_EN),
-        .BTB_ENTRIES(BTB_ENTRIES), .BP_EXTERNAL(SHADOW_BP ? 0 : 1)
+        .BTB_ENTRIES(BTB_ENTRIES), .BP_EXTERNAL((SHADOW_BP != 0 || FETCH64 != 0) ? 0 : 1)
     ) u_shadow (
-        .clk(shadow_clk_i), .resetn(shadow_resetn), .reset_pc(reset_pc_i),
+        .retire_o(s_retire), .clk(shadow_clk_i), .resetn(shadow_resetn), .reset_pc(reset_pc_i),
         .trap(s_trap), .core_wfi(s_core_wfi),
         .ibus_req(s_ibus_req), .ibus_addr(s_ibus_addr), .ibus_gnt(s_ibus_gnt),
         .ibus_ready(s_ibus_ready), .ibus_rdata(s_ibus_rdata), .ibus_err(s_ibus_err),
@@ -189,16 +208,16 @@ module cpu_m1b_lockstep #(
 
     // ----------------------------------------------------------------- outputs
     wire [OW-1:0] m_out = {
-        trap_i, core_wfi_i,
+        retire_i, trap_i, core_wfi_i,
         ibus_req_i, ibus_addr_i,
-        dbus_req_i, dbus_addr_i, dbus_we_i, dbus_wstrb_i, dbus_wdata_i,
+        dbus_req_i, dbus_addr_i, dbus_we_i, dbus_wstrb_i, dbus_we_i ? dbus_wdata_i : 32'b0,
         dm_hart_halted_i, debug_mode_i, dm_acc_rdata_i, dm_acc_err_i,
         dbg_pc_i, dbg_instr_i, dbg_state_i
     };
     wire [OW-1:0] s_out = {
-        s_trap, s_core_wfi,
+        s_retire, s_trap, s_core_wfi,
         s_ibus_req, s_ibus_addr,
-        s_dbus_req, s_dbus_addr, s_dbus_we, s_dbus_wstrb, s_dbus_wdata,
+        s_dbus_req, s_dbus_addr, s_dbus_we, s_dbus_wstrb, s_dbus_we ? s_dbus_wdata : 32'b0,
         s_hart_halted, s_debug_mode, s_acc_rdata, s_acc_err,
         s_dbg_pc, s_dbg_instr, s_dbg_state
     };
@@ -221,7 +240,7 @@ module cpu_m1b_lockstep #(
     reg [CW-1:0] cmp_sr;
     always @(posedge clk_i) begin
         if (!resetn_i) cmp_sr <= {CW{1'b0}};
-        else           cmp_sr <= {cmp_sr, 1'b1};
+        else           cmp_sr <= {cmp_sr[CW-2:0], 1'b1};
     end
     wire cmp_en = cmp_sr[CW-1] & resetn_i & ~test_mode_i;
     assign cmp_en_o = cmp_en;
@@ -229,24 +248,42 @@ module cpu_m1b_lockstep #(
     // ----------------------------------------------------------------- selftest
     // Each selftest pulse flips one compared bit; the index walks over all bits so
     // repeated self-tests exercise every XNOR and the whole reduction tree.
-    reg [7:0] st_idx;
+    localparam integer SW = $clog2(OW);
+    localparam [SW-1:0] LAST = OW[SW-1:0] - 1'b1;
+    reg [SW-1:0] st_idx;
     always @(posedge clk_i) begin
-        if (!resetn_i)        st_idx <= 8'd0;
-        else if (selftest_i)  st_idx <= (st_idx >= OW-1) ? 8'd0 : st_idx + 8'd1;
+        if (!resetn_i)        st_idx <= {SW{1'b0}};
+        else if (selftest_i)  st_idx <= (st_idx >= LAST) ? {SW{1'b0}} : st_idx + 1'b1;
     end
     // An out-of-range index (only reachable through a fault) still selects a bit.
-    wire [7:0] st_sel = (st_idx >= OW) ? 8'd0 : st_idx;
-    reg [OW-1:0] st_mask;
-    integer b;
-    always @* begin
-        for (b = 0; b < OW; b = b + 1)
-            st_mask[b] = selftest_i && (st_sel == b);
-    end
+    wire [SW-1:0] st_sel = (st_idx > LAST) ? {SW{1'b0}} : st_idx;
+    wire [OW-1:0] st_mask;
+    generate for (genvar b=0; b<OW; b=b+1) begin : g_selftest
+        localparam [SW-1:0] INDEX = b;
+        assign st_mask[b] = selftest_i && (st_sel == INDEX);
+    end endgenerate
 
     // ---------------------------------------------------------------- compare
     // m_dly_n holds inverted main data: equal bits give 1 on the XOR.
     wire [OW-1:0] diff     = ~(m_dly_n[OFFSET] ^ s_out_q) ^ st_mask;
-    wire          mismatch = cmp_en & (|diff);
+    // Use the unmasked difference for containment. A diagnostic injection
+    // must neither conceal a real fault nor permanently stop healthy traffic.
+    wire [OW-1:0] aligned = ~m_dly_n[OFFSET];
+    wire divergence = cmp_en && (aligned != s_out_q);
+    wire guard_fault, guard_blocked;
+    // Keep the injected comparator observable. OR'ing raw divergence into
+    // this reduction makes the walking mask redundant in synthesis.
+    wire mismatch = (cmp_en && (|diff)) || guard_fault;
+    // Low 102 bits are debug outputs. The 70 bits above are the data port.
+    localparam integer DB_LO = 2 + 32 + 1 + 32 + 32 + 3;
+    m1b_dcls_guard #(.OFFSET(OFFSET)) u_guard (
+        .clk(clk_i), .resetn(resetn_i), .active(main_clk_en_i && !test_mode_i),
+        .compare_en(cmp_en), .divergence(divergence),
+        .req(dbus_req_i), .payload({dbus_addr_i,dbus_we_i,dbus_wstrb_i,dbus_we_i ? dbus_wdata_i : 32'b0}),
+        .checked_req(s_out_q[DB_LO+69]), .checked_payload(s_out_q[DB_LO+:69]),
+        .bus_gnt(bus_gnt_i), .cpu_gnt(cpu_gnt_o), .bus_req(bus_req_o),
+        .bus_payload({bus_addr_o,bus_we_o,bus_wstrb_o,bus_wdata_o}), .fault(guard_fault), .blocked(guard_blocked)
+    );
 
     // Dual-rail sticky flag: {err_p, ok_n}; 2'b01 = healthy.
     reg err_p, ok_n, err_pulse_q;
@@ -257,7 +294,7 @@ module cpu_m1b_lockstep #(
             err_pulse_q <= 1'b0;
         end else begin
             err_pulse_q <= mismatch;
-            if (mismatch) begin
+            if (mismatch || guard_blocked) begin
                 err_p <= 1'b1;
                 ok_n  <= 1'b0;
             end else if (err_clr_i) begin
@@ -269,5 +306,73 @@ module cpu_m1b_lockstep #(
     assign err_o       = {err_p, ok_n};
     assign err_pulse_o = err_pulse_q;
 
+endmodule
+// One outstanding authorization. The CPU holds its request until the real
+// downstream grant. No speculative acknowledgement or replay of side effects.
+module m1b_dcls_guard #(
+    parameter integer OFFSET = 2
+)(
+    input wire clk, resetn, active, compare_en, divergence,
+    input wire req, input wire [68:0] payload,
+    input wire checked_req, input wire [68:0] checked_payload,
+    input wire bus_gnt,
+    output wire cpu_gnt, bus_req, output wire [68:0] bus_payload,
+    output wire fault, output reg blocked
+);
+    // Even-parity state codes prevent a single state upset authorizing a transfer.
+    localparam [2:0] IDLE=3'b000, ALIGN=3'b011, OFFER=3'b101, STOP=3'b110;
+    reg [2:0] state, next_state;
+    reg saved_parity;
+    reg count_parity;
+    reg [1:0] remaining;
+    reg [68:0] saved;
+    wire checking = state == ALIGN && remaining == 0 && compare_en;
+    wire invalid = checking && (!checked_req || !req || saved != checked_payload ||
+                                 saved != payload);
+    wire corrupt = (^state) || ((^remaining) != count_parity) ||
+                   ((^saved) != saved_parity);
+    assign fault = invalid || corrupt;
+    assign bus_payload = saved;
+    assign bus_req = resetn && state == OFFER && !corrupt;
+    assign cpu_gnt = bus_req && bus_gnt;
+
+    // t: snapshot. t+OFFSET+1: both registered vectors represent t.
+    // Hold an authorized offer until grant, including under backpressure.
+    // A real discrepancy disallows new authorizations until system reset.
+    always @* begin
+        if (corrupt) next_state = STOP;
+        else case (state)
+            IDLE: if (blocked || divergence) next_state = STOP;
+                  else next_state = (active && req) ? ALIGN : IDLE;
+            ALIGN: if (blocked || divergence || invalid) next_state = STOP;
+                   else if (remaining != 0) next_state = ALIGN;
+                   else next_state = compare_en ? OFFER : IDLE;
+            OFFER: if (!bus_gnt) next_state = OFFER;
+                   else next_state = (blocked || divergence) ? STOP : IDLE;
+            default: next_state = STOP;
+        endcase
+    end
+    always @(posedge clk) begin
+        if (!resetn) begin
+            state <= IDLE;
+            blocked <= 0;
+            remaining <= 0;
+            saved <= 0;
+            saved_parity <= 0;
+            count_parity <= 0;
+        end else begin
+            state <= next_state;
+            if (divergence || invalid || corrupt) blocked <= 1;
+            if (state == IDLE && next_state == ALIGN) begin
+                remaining <= OFFSET[1:0];
+                saved <= payload;
+                saved_parity <= ^payload;
+                count_parity <= ^OFFSET[1:0];
+            end else if (state == ALIGN && remaining != 0) begin
+                remaining <= remaining - 1'b1;
+                count_parity <= ^(remaining - 2'd1);
+            end
+        end
+    end
 endmodule
 `default_nettype wire

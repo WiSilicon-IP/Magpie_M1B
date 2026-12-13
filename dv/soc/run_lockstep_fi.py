@@ -61,7 +61,7 @@ def main():
     runs = []
     for i in range(a.runs):
         t = rnd.choice(list(TESTS))
-        runs.append((i, t, rnd.randrange(60, length[t]), rnd.randrange(0, 22), rnd.randrange(0, 256), rnd.randrange(0, 64)))
+        runs.append((i, t, rnd.randrange(60, length[t]), rnd.randrange(0, 22), rnd.randrange(0, 508), rnd.randrange(0, 64)))
 
     def one(r):
         i, t, cyc, sel, bit, idx = r
